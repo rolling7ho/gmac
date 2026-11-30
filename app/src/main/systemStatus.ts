@@ -9,21 +9,37 @@ const GMAC_BUNDLE_ID = 'com.rolling7ho.Gmac'
 const WHISKY_BUNDLE_ID = 'com.isaacmarovitz.Whisky'
 const ROSETTA_RUNTIME_PATH = '/Library/Apple/usr/libexec/oah/libRosettaRuntime'
 
+// A status probe reads the same registry plist several times: once for the
+// registered paths, again for legacy detection and again for Steam detection.
+// Each read spawns `plutil` synchronously on the main thread, so repeating it
+// is the expensive part. The cache lives for one probe and is cleared when the
+// next one starts.
+const plistJsonCache = new Map<string, Record<string, unknown> | null>()
+
 function readPlistAsJson(filePath: string): Record<string, unknown> | null {
-  if (!existsSync(filePath)) {
-    return null
+  const cached = plistJsonCache.get(filePath)
+  if (cached !== undefined) {
+    return cached
   }
 
-  try {
-    const raw = execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', filePath], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore']
-    })
-    const parsed: unknown = JSON.parse(raw)
-    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : null
-  } catch {
-    return null
+  let parsed: Record<string, unknown> | null = null
+  if (existsSync(filePath)) {
+    try {
+      const raw = execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', filePath], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore']
+      })
+      const value: unknown = JSON.parse(raw)
+      if (typeof value === 'object' && value !== null) {
+        parsed = value as Record<string, unknown>
+      }
+    } catch {
+      parsed = null
+    }
   }
+
+  plistJsonCache.set(filePath, parsed)
+  return parsed
 }
 
 function parseUrlEntry(entry: unknown): string | null {
@@ -204,6 +220,7 @@ function detectSteamInstalled(home: string, gmacRegistryPlist: string): boolean 
 }
 
 export function getSystemStatus(): SystemStatus {
+  plistJsonCache.clear()
   const home = homedir()
   const detectedToolkit = findNewestDownloadedToolkit(join(home, 'Downloads'))
 

@@ -136,8 +136,32 @@ public enum GameMatcher {
         metadata: ProgramMetadata,
         against entries: [GameDBEntry]
     ) -> MatchResult? {
-        let results = match(metadata: metadata, against: entries)
-        guard let top = results.first, top.confidence >= bestMatchMinimum else {
+        // A single pass keeps only the two highest scores. Calling `match`
+        // would score every entry, materialise every result, and sort the lot
+        // to read two of them, which the library does once per program.
+        var best: MatchResult?
+        var second: MatchResult?
+
+        for entry in entries {
+            guard let result = scoreEntry(metadata: metadata, entry: entry) else { continue }
+
+            if let currentBest = best {
+                if result.confidence > currentBest.confidence {
+                    second = currentBest
+                    best = result
+                } else if let currentSecond = second {
+                    if result.confidence > currentSecond.confidence {
+                        second = result
+                    }
+                } else {
+                    second = result
+                }
+            } else {
+                best = result
+            }
+        }
+
+        guard let top = best, top.confidence >= bestMatchMinimum else {
             return nil
         }
 
@@ -147,11 +171,8 @@ public enum GameMatcher {
         }
 
         // Check for ambiguous close scores
-        if results.count >= 2 {
-            let second = results[1]
-            if top.confidence - second.confidence < ambiguityGap {
-                return nil
-            }
+        if let second, top.confidence - second.confidence < ambiguityGap {
+            return nil
         }
 
         return top
@@ -359,7 +380,7 @@ public enum GameMatcher {
     private static func selectVariant(from entry: GameDBEntry) -> GameConfigVariant? {
         guard !entry.variants.isEmpty else { return nil }
 
-        let currentArch = machineArchitecture()
+        let currentArch = machineArchitecture
 
         // Filter variants whose constraints match current machine
         // Sort variants: prefer those tested on current architecture
@@ -405,8 +426,11 @@ public enum GameMatcher {
 
     // MARK: - System Info
 
-    /// Returns the current machine's CPU architecture string.
-    private static func machineArchitecture() -> String {
+    /// The current machine's CPU architecture, resolved once.
+    ///
+    /// `uname` is a system call, and the architecture cannot change while the
+    /// process runs, so resolving it per matched entry was pure overhead.
+    private static let machineArchitecture: String = {
         var sysinfo = utsname()
         uname(&sysinfo)
         return withUnsafePointer(to: &sysinfo.machine) {
@@ -414,7 +438,7 @@ public enum GameMatcher {
                 String(cString: $0)
             }
         }
-    }
+    }()
 
     /// Returns the current macOS version string (e.g., "15.3.0").
     private static func operatingSystemVersion() -> String {

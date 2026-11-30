@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Steam library browsing no longer walks every game's art folder several times per refresh, nor ships full-resolution artwork for the whole library. One artwork index is built per scan, encoded images are cached until their source changes, and encoded artwork is bounded to 1024 pixels on its longest edge, which measured 6.6 times smaller per image. Steam status polling now reads both client process sets from one `ps` listing.
+- Performance work on the launch and library paths: the Steam VDF parser reads UTF-8 bytes instead of characters (measured at 3.2 times faster on a 467 KB document), the game database, crash patterns, troubleshooting flows, and the Steam library are decoded once and reused, game matching resolves the machine architecture once and inspects only the top two results, and repeated process-list polls share one `ps` reading.
+- Quitting Gmac or stopping a bottle now returns as soon as its Wine processes exit instead of waiting a fixed five seconds. The cleanup unit tests fell from about five seconds each to milliseconds.
 - Redesigned the Gmac application icon, Quick Look thumbnail badge, pure-vector wordmark, brand asset suite (`images/brand/`), OpenGraph card, and documentation site with system-adaptive light and dark appearances.
 - Rebranded the application, framework (`GmacKit`), CLI (`GmacCmd`), Quick Look extension (`GmacThumbnail`), Direct3D 12 bridge (`gmacmetal`), URL scheme (`gmac://`), accent color (`#713131`), app icon, and documentation site from Vodka to Gmac, with automatic first-launch migration from `com.rolling7ho.Vodka` and `com.rolling7ho.Whisky`.
 

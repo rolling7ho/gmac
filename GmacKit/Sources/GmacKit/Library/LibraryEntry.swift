@@ -135,16 +135,50 @@ public enum SteamLibrarySource: LibrarySource {
     /// it, which is the one part of building the library that touches disk.
     public static func entries(inBottleAt url: URL) -> [LibraryEntry] {
         let steamRoot = SteamLibrary.detectInstall(bottleURL: url)
-        return SteamLibrary.enumerate(bottleURL: url).map { game in
-            LibraryEntry(
+        let games = SteamLibrary.enumerate(bottleURL: url)
+        return entries(
+            games: games,
+            bottleURL: url,
+            steamRoot: steamRoot,
+            index: steamRoot.map { SteamArtworkIndex(steamRoot: $0) }
+        )
+    }
+
+    /// Entries for games the caller has already enumerated, optionally with an
+    /// artwork index it has already built.
+    ///
+    /// The index is the point: looking each game's art up one game at a time
+    /// walked that app's cache folder again for every URL, so a refresh of a
+    /// large library performed hundreds of directory walks.
+    public static func entries(
+        games: [SteamGame],
+        bottleURL url: URL,
+        steamRoot: URL?,
+        index: SteamArtworkIndex?
+    ) -> [LibraryEntry] {
+        games.map { game in
+            let icon: URL?
+            let artwork: URL?
+            if let index {
+                icon = index.iconURL(appID: game.appId)
+                artwork = index.artworkURL(appID: game.appId)
+            } else if let steamRoot {
+                icon = iconURL(appID: game.appId, steamRoot: steamRoot)
+                artwork = artworkURL(appID: game.appId, steamRoot: steamRoot)
+            } else {
+                icon = nil
+                artwork = nil
+            }
+
+            return LibraryEntry(
                 // Scoped to the bottle, because the same game can be installed
                 // in two of them and an id shared by two rows breaks the grid's
                 // diffing rather than merely looking odd. A pin is already
                 // scoped: its id carries the executable's full path.
                 id: "steam:\(url.path(percentEncoded: false)):\(game.appId)",
                 name: game.name,
-                iconURL: steamRoot.flatMap { iconURL(appID: game.appId, steamRoot: $0) },
-                artworkURL: steamRoot.flatMap { artworkURL(appID: game.appId, steamRoot: $0) },
+                iconURL: icon,
+                artworkURL: artwork,
                 bottleURL: url,
                 source: id,
                 launch: .steam(appID: game.appId)

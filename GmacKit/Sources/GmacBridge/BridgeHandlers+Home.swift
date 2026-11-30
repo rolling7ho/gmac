@@ -33,6 +33,7 @@ private struct BottleScanContext {
     let steamGames: [Int: SteamGame]
     let steamPlaytime: [Int: SteamPlaytime]
     let appIDByName: [String: Int]
+    let artworkIndex: SteamArtworkIndex?
 }
 
 private struct LauncherDescriptor {
@@ -71,7 +72,17 @@ extension BridgeRouter {
         LauncherDescriptor(id: "ubisoft", name: "Ubisoft Connect", launcherType: .ubisoft)
     ]
 
-    private static let maxArtworkBytes = 512 * 1_024
+    /// The largest source artwork file to read. Downscaling happens after
+    /// decoding, so this only rejects pathological files.
+    private static let maxArtworkBytes = 32 * 1_024 * 1_024
+
+    /// The longest edge of an encoded artwork image, in pixels.
+    ///
+    /// The summary ships up to three images per installed game. At full size a
+    /// large library produced tens of megabytes of base64 on every browse; the
+    /// screens never draw them larger than this, so decoding and re-encoding
+    /// once keeps the payload proportional to what is shown.
+    private static let maxArtworkPixelSize = 1_024
 
     @MainActor
     func homeSummary() async -> JSONValue {
@@ -178,11 +189,13 @@ extension BridgeRouter {
     ) -> (games: [HomeGameRecord], launchers: [String: DetectedLauncherInfo]) {
         let bottlePath = input.url.path(percentEncoded: false)
         let steamRoot = SteamLibrary.detectInstall(bottleURL: input.url)
+        let installed = SteamLibrary.enumerate(bottleURL: input.url)
         let steamGames = Dictionary(
-            SteamLibrary.enumerate(bottleURL: input.url).map { ($0.appId, $0) },
+            installed.map { ($0.appId, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let steamPlaytime = steamRoot.map(SteamPlaytimeReader.read(steamRoot:)) ?? [:]
+        let artworkIndex = steamRoot.map { SteamArtworkIndex(steamRoot: $0) }
         let appIDByName = Dictionary(
             steamGames.values.map { ($0.name.lowercased(), $0.appId) },
             uniquingKeysWith: { first, _ in first }
@@ -194,10 +207,16 @@ extension BridgeRouter {
             steamRoot: steamRoot,
             steamGames: steamGames,
             steamPlaytime: steamPlaytime,
-            appIDByName: appIDByName
+            appIDByName: appIDByName,
+            artworkIndex: artworkIndex
         )
 
-        let entries = LibraryCatalogue.merge([input.pinned, SteamLibrarySource.entries(inBottleAt: input.url)])
+        let entries = LibraryCatalogue.merge([
+            input.pinned,
+            SteamLibrarySource.entries(
+                games: installed, bottleURL: input.url, steamRoot: steamRoot, index: artworkIndex
+            )
+        ])
         let games = entries.filter { !$0.isLauncher }.map { entry in
             buildGameRecord(entry: entry, context: context)
         }
@@ -270,12 +289,7 @@ extension BridgeRouter {
         let lastPlayed = [steam?.lastPlayed, program?.lastPlayed, game?.manifest.lastPlayed]
             .compactMap { $0 }
             .max()
-        let portraitURL = resolvedAppID.flatMap { appID in
-            context.steamRoot.flatMap { SteamLibrarySource.iconArtworkURL(appID: appID, steamRoot: $0) }
-        }
-        let logoURL = resolvedAppID.flatMap { appID in
-            context.steamRoot.flatMap { findSteamLogoURL(appID: appID, steamRoot: $0) }
-        }
+        let (portraitURL, logoURL) = artworkLinks(for: resolvedAppID, index: context.artworkIndex)
 
         return HomeGameRecord(
             id: entry.id,
@@ -294,26 +308,11 @@ extension BridgeRouter {
         )
     }
 
-    private static func findSteamLogoURL(appID: Int, steamRoot: URL) -> URL? {
-        let cache = steamRoot.appending(path: "appcache").appending(path: "librarycache")
-        let appFolder = cache.appending(path: "\(appID)")
-        let walked = FileManager.default.enumerator(
-            at: appFolder,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        )?.compactMap { $0 as? URL } ?? []
-
-        if let nestedLogo = walked.first(where: {
-            $0.lastPathComponent == "logo.png" || $0.lastPathComponent == "\(appID)_logo.png"
-        }) {
-            return nestedLogo
-        }
-
-        let flatLogo = cache.appending(path: "\(appID)_logo.png")
-        if FileManager.default.fileExists(atPath: flatLogo.path(percentEncoded: false)) {
-            return flatLogo
-        }
-        return nil
+    private static func artworkLinks(
+        for appID: Int?, index: SteamArtworkIndex?
+    ) -> (portrait: URL?, logo: URL?) {
+        guard let appID, let index else { return (nil, nil) }
+        return (index.iconArtworkURL(appID: appID), index.logoURL(appID: appID))
     }
 
     private static func compareGamesForHome(_ lhs: HomeGameRecord, _ rhs: HomeGameRecord) -> Bool {
@@ -353,18 +352,12 @@ extension BridgeRouter {
     }
 
     private static func encodeArtworkDataURL(_ url: URL?) -> String? {
-        guard let url,
-              let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
-              let size = values.fileSize,
-              size > 0,
-              size <= maxArtworkBytes,
-              let data = try? Data(contentsOf: url)
-        else {
-            return nil
-        }
-
-        let ext = url.pathExtension.lowercased()
-        let mimeType = ext == "png" ? "image/png" : "image/jpeg"
-        return "data:\(mimeType);base64,\(data.base64EncodedString())"
+        guard let url else { return nil }
+        return artworkDataURLCache.value(
+            for: url, maxBytes: maxArtworkBytes, maxPixelSize: maxArtworkPixelSize
+        )
     }
+
+    /// Caches encoded artwork between summary requests. See ``ArtworkDataURLCache``.
+    private static let artworkDataURLCache = ArtworkDataURLCache()
 }

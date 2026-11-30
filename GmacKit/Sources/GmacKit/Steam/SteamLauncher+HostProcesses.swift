@@ -47,6 +47,19 @@ public extension SteamLauncher {
         return steamWebHelperPIDs(inProcessListing: output)
     }
 
+    /// The host process IDs of every `steam.exe` and `steamwebhelper.exe`,
+    /// read from one process listing.
+    ///
+    /// Status polling asked for both on every tick, and each request spawned
+    /// its own `ps`. They are two answers to the same reading.
+    static func hostSteamProcessIDs() async -> (steam: Set<Int32>, webHelper: Set<Int32>) {
+        let output = await hostProcessListing()
+        return (
+            steam: steamPIDs(inProcessListing: output),
+            webHelper: steamWebHelperPIDs(inProcessListing: output)
+        )
+    }
+
     private static func hostProcessListing() async -> String {
         await Task.detached {
             let process = Process()

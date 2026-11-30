@@ -42,11 +42,22 @@ public enum GameDBLoader {
         return file.entries
     }
 
+    /// The decoded bundled database, read once.
+    ///
+    /// The resource is immutable for the life of the process and callers
+    /// receive value copies, so decoding on every access wasted work: matching,
+    /// the GameDB tab and the bridge each asked for it independently.
+    private static let bundledEntries: [GameDBEntry] = loadBundledEntries()
+
     /// Loads the default bundled game database.
     ///
     /// Returns an empty array if the resource is missing or cannot be
     /// decoded. In debug builds, a missing resource triggers a fatal error.
     public static func loadDefaults() -> [GameDBEntry] {
+        bundledEntries
+    }
+
+    private static func loadBundledEntries() -> [GameDBEntry] {
         guard let url = Bundle.module.url(forResource: "GameDB", withExtension: "json") else {
             #if DEBUG
             fatalError("Missing resource: GameDB.json in Bundle.module")
