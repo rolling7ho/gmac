@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import type { BottleSummary, HomeGameItem, HomeLauncherItem, HomeSummary } from '../../../../shared/ipc'
+import type {
+  BottleSummary,
+  HomeGameItem,
+  HomeLauncherItem,
+  HomeSummary,
+  LauncherStatus
+} from '../../../../shared/ipc'
 import type { PcIconId } from '../icons/PcIcons'
 import { SidebarToggleIcon } from '../icons/SidebarIcons'
 import { ChangePcIconModal, CreatePcModal, DeletePcModal } from '../sidebar/PcModals'
@@ -73,6 +79,11 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const [isMockMode] = useState(resolveInitialMockMode)
   const [homeVisitKey, setHomeVisitKey] = useState(() => (enteredFromOnboarding ? 2 : 1))
   const [launchingId, setLaunchingId] = useState<string | null>(null)
+  const [steamStatus, setSteamStatus] = useState<LauncherStatus>({
+    steamRunning: false,
+    steamUiReady: false,
+    steamLaunching: false
+  })
   const [homeError, setHomeError] = useState<string | null>(null)
   const [favoriteGameIds, setFavoriteGameIds] = useState<string[]>(loadFavoriteGameIds)
   const [activeDestination, setActiveDestination] = useState<SidebarDestination>({ kind: 'home' })
@@ -88,6 +99,8 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const [deleteModalPc, setDeleteModalPc] = useState<BottleSummary | null>(null)
   const dragStartWidthRef = useRef(DEFAULT_SIDEBAR_WIDTH)
   const mockActionTimerRef = useRef<number | null>(null)
+  const steamPollTimerRef = useRef<number | null>(null)
+  const isMountedRef = useRef(true)
 
   const refreshHomeSummary = async () => {
     if (!window.gmac) {
@@ -104,7 +117,67 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     }
   }
 
+  const stopSteamPolling = () => {
+    if (steamPollTimerRef.current !== null) {
+      window.clearInterval(steamPollTimerRef.current)
+      steamPollTimerRef.current = null
+    }
+  }
+
+  const refreshSteamStatus = async (bottlePath: string | null) => {
+    if (isMockMode || !window.gmac) {
+      return
+    }
+    try {
+      const status = await window.gmac.getLauncherStatus(bottlePath)
+      if (!isMountedRef.current) {
+        return
+      }
+      setSteamStatus(status)
+    } catch {
+      // Ignore transient status polling failures.
+    }
+  }
+
+  const startSteamStatusPolling = (bottlePath: string | null) => {
+    stopSteamPolling()
+    const startedAt = Date.now()
+    steamPollTimerRef.current = window.setInterval(() => {
+      if (!window.gmac || !isMountedRef.current) {
+        stopSteamPolling()
+        return
+      }
+      void window.gmac
+        .getLauncherStatus(bottlePath)
+        .then((status) => {
+          if (!isMountedRef.current) {
+            return
+          }
+          setSteamStatus(status)
+          const elapsed = Date.now() - startedAt
+          const settled =
+            status.steamUiReady ||
+            elapsed >= 30_000 ||
+            (!status.steamRunning && !status.steamLaunching && elapsed >= 5_000)
+          if (settled) {
+            stopSteamPolling()
+            setLaunchingId((current) => (current === 'launcher:steam' ? null : current))
+          }
+        })
+        .catch(() => {
+          if (!isMountedRef.current) {
+            return
+          }
+          if (Date.now() - startedAt >= 30_000) {
+            stopSteamPolling()
+            setLaunchingId((current) => (current === 'launcher:steam' ? null : current))
+          }
+        })
+    }, 1500)
+  }
+
   useEffect(() => {
+    isMountedRef.current = true
     let cancelled = false
 
     Promise.all([
@@ -121,6 +194,8 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
 
     return () => {
       cancelled = true
+      isMountedRef.current = false
+      stopSteamPolling()
       if (mockActionTimerRef.current !== null) {
         window.clearTimeout(mockActionTimerRef.current)
       }
@@ -331,14 +406,42 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
 
   const handleOpenLauncher = async (launcher: HomeLauncherItem) => {
     setHomeError(null)
+    const launcherKey = `launcher:${launcher.id}`
     if (isMockMode) {
-      runMockTransientFeedback(`launcher:${launcher.id}`)
+      runMockTransientFeedback(launcherKey)
       return
     }
     if (!window.gmac || !launcher.bottlePath || !launcher.executablePath) {
       return
     }
-    setLaunchingId(`launcher:${launcher.id}`)
+    setLaunchingId(launcherKey)
+
+    if (launcher.id === 'steam') {
+      try {
+        const result = await window.gmac.launchHomeItem({
+          bottlePath: launcher.bottlePath,
+          launchKind: 'program',
+          programPath: launcher.executablePath
+        })
+        if (result.alreadyRunning) {
+          setSteamStatus({ steamRunning: true, steamUiReady: true, steamLaunching: false })
+          window.setTimeout(() => {
+            if (isMountedRef.current) {
+              setLaunchingId((current) => (current === launcherKey ? null : current))
+            }
+          }, 400)
+        } else {
+          setSteamStatus({ steamRunning: true, steamUiReady: false, steamLaunching: true })
+          startSteamStatusPolling(launcher.bottlePath)
+        }
+      } catch (err) {
+        stopSteamPolling()
+        setHomeError(err instanceof Error ? err.message : `Unable to open ${launcher.name}.`)
+        setLaunchingId(null)
+      }
+      return
+    }
+
     try {
       await window.gmac.launchHomeItem({
         bottlePath: launcher.bottlePath,
@@ -406,6 +509,23 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   }
 
   const displayedSummary = isMockMode ? MOCK_HOME_SUMMARY : homeSummary
+  const steamBottlePath =
+    displayedSummary?.launchers.find((launcher) => launcher.id === 'steam' && launcher.installed)
+      ?.bottlePath ?? null
+
+  useEffect(() => {
+    if (isMockMode || !window.gmac) {
+      return
+    }
+    void refreshSteamStatus(steamBottlePath)
+    const handleFocus = () => {
+      void refreshSteamStatus(steamBottlePath)
+    }
+    window.addEventListener('focus', handleFocus)
+    return () => {
+      window.removeEventListener('focus', handleFocus)
+    }
+  }, [isMockMode, steamBottlePath])
   const allGames =
     displayedSummary?.allGames && displayedSummary.allGames.length > 0
       ? displayedSummary.allGames
@@ -505,6 +625,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
             isLoading={isHomeLoading}
             visitKey={homeVisitKey}
             launchingId={launchingId}
+            steamRunning={steamStatus.steamRunning}
             errorMessage={homeError}
             onPlayGame={handlePlayGame}
             onOpenGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
@@ -551,6 +672,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
             games={allGames}
             launchers={displayedSummary?.launchers ?? []}
             launchingId={launchingId}
+            steamRunning={steamStatus.steamRunning}
             errorMessage={homeError}
             isManagedPc={managedPc !== null}
             onPlayGame={handlePlayGame}

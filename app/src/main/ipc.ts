@@ -13,7 +13,9 @@ import {
   ImportBottlesResult,
   IPC_CHANNELS,
   LaunchHomeItemRequest,
+  LaunchHomeItemResult,
   LauncherSetupResult,
+  LauncherStatus,
   SystemStatus,
   ThemePreference,
   ToolkitInstallResult
@@ -239,16 +241,33 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
 
   ipcMain.handle(
     IPC_CHANNELS.LAUNCH_HOME_ITEM,
-    async (_event, request: LaunchHomeItemRequest): Promise<{ launched: boolean }> => {
+    async (_event, request: LaunchHomeItemRequest): Promise<LaunchHomeItemResult> => {
       if (process.env.GMAC_FRESH_INSTALL === '1') {
-        return { launched: true }
+        return { launched: true, alreadyRunning: false }
       }
-      return await bridge.request<{ launched: boolean }>('home.launch', {
+      return await bridge.request<LaunchHomeItemResult>('home.launch', {
         bottlePath: request.bottlePath,
         launchKind: request.launchKind,
         ...(request.steamAppId != null ? { steamAppId: request.steamAppId } : {}),
         ...(request.programPath ? { programPath: request.programPath } : {})
       })
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.GET_LAUNCHER_STATUS,
+    async (_event, bottlePath?: string | null): Promise<LauncherStatus> => {
+      if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
+        return { steamRunning: false, steamUiReady: false, steamLaunching: false }
+      }
+      try {
+        return await bridge.request<LauncherStatus>(
+          'home.launcherStatus',
+          bottlePath ? { bottlePath } : {}
+        )
+      } catch {
+        return { steamRunning: false, steamUiReady: false, steamLaunching: false }
+      }
     }
   )
 

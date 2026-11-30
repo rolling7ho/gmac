@@ -109,7 +109,7 @@ extension BridgeRouter {
     }
 
     @MainActor
-    func launchHomeItem(params: [String: JSONValue]) throws -> JSONValue {
+    func launchHomeItem(params: [String: JSONValue]) async throws -> JSONValue {
         guard let rawBottlePath = params["bottlePath"]?.stringValue, !rawBottlePath.isEmpty else {
             throw BridgeError.invalidParams("Missing PC path.")
         }
@@ -128,7 +128,7 @@ extension BridgeRouter {
         case "steam":
             return try launchSteamHomeItem(params: params, bottle: bottle)
         case "program":
-            return try launchProgramHomeItem(params: params, bottle: bottle)
+            return try await launchProgramHomeItem(params: params, bottle: bottle)
         default:
             throw BridgeError.invalidParams("Unsupported launch kind: \(launchKind)")
         }

@@ -12,6 +12,7 @@ export const IPC_CHANNELS = {
   REORDER_BOTTLES: 'gmac:reorder-bottles',
   GET_HOME_SUMMARY: 'gmac:get-home-summary',
   LAUNCH_HOME_ITEM: 'gmac:launch-home-item',
+  GET_LAUNCHER_STATUS: 'gmac:get-launcher-status',
   GET_BOTTLE_CONFIG: 'gmac:get-bottle-config',
   UPDATE_BOTTLE_CONFIG: 'gmac:update-bottle-config',
   GET_GAME_SETTINGS: 'gmac:get-game-settings',
@@ -166,6 +167,18 @@ export interface LaunchHomeItemRequest {
   launchKind: 'steam' | 'program'
   steamAppId?: number | null
   programPath?: string | null
+}
+
+export interface LaunchHomeItemResult {
+  launched: boolean
+  alreadyRunning?: boolean
+  alreadyLaunching?: boolean
+}
+
+export interface LauncherStatus {
+  steamRunning: boolean
+  steamUiReady: boolean
+  steamLaunching: boolean
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -498,7 +511,8 @@ export interface GmacApi {
   clearShaderCaches: () => Promise<{ cleared: boolean }>
   setThemePreference: (theme: ThemePreference) => Promise<{ theme: ThemePreference }>
   getHomeSummary: () => Promise<HomeSummary>
-  launchHomeItem: (request: LaunchHomeItemRequest) => Promise<{ launched: boolean }>
+  launchHomeItem: (request: LaunchHomeItemRequest) => Promise<LaunchHomeItemResult>
+  getLauncherStatus: (bottlePath?: string | null) => Promise<LauncherStatus>
   installEngine: () => Promise<{ installed: boolean }>
   pickToolkitFile: () => Promise<string | null>
   pickExecutableFile: (defaultPath?: string) => Promise<string | null>

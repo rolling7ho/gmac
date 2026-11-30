@@ -103,6 +103,7 @@ public class Wine {
         process.arguments = args
         process.currentDirectoryURL = directory ?? executableURL.deletingLastPathComponent()
         process.environment = environment
+        process.standardInput = FileHandle.nullDevice
         process.qualityOfService = .userInitiated
 
         return try process.runStream(

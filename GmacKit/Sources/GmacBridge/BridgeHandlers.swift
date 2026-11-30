@@ -127,6 +127,8 @@ struct BridgeRouter: Sendable {
             await homeSummary()
         case "home.launch":
             try await launchHomeItem(params: params)
+        case "home.launcherStatus":
+            await launcherStatus(params: params)
         default:
             nil
         }

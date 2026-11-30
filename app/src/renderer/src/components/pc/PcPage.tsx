@@ -27,6 +27,7 @@ interface PcPageProps {
   games: HomeGameItem[]
   launchers: HomeLauncherItem[]
   launchingId: string | null
+  steamRunning?: boolean
   errorMessage: string | null
   isManagedPc: boolean
   onPlayGame: (game: HomeGameItem) => void
@@ -155,6 +156,7 @@ export function PcPage({
   games,
   launchers,
   launchingId,
+  steamRunning = false,
   errorMessage,
   isManagedPc,
   onPlayGame,
@@ -675,7 +677,13 @@ export function PcPage({
                             {launcher.name}
                           </div>
                           <div className="text-[11.5px] text-[#5e5454]">
-                            {isBusy ? 'Opening...' : 'Open'}
+                            {isBusy
+                              ? launcher.id === 'steam'
+                                ? 'Starting...'
+                                : 'Opening...'
+                              : launcher.id === 'steam' && steamRunning
+                                ? 'Show'
+                                : 'Open'}
                           </div>
                         </div>
                       </button>
