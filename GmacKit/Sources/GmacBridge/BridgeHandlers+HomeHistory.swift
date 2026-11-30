@@ -212,8 +212,9 @@ extension BridgeRouter {
             $0.isEmpty ? nil : Self.canonicalBottlePath(URL(filePath: $0))
         }
 
-        let steamPIDs = await SteamLauncher.hostSteamPIDs()
-        let webHelperPIDs = await SteamLauncher.hostSteamWebHelperPIDs()
+        let hostProcesses = await SteamLauncher.hostSteamProcessIDs()
+        let steamPIDs = hostProcesses.steam
+        let webHelperPIDs = hostProcesses.webHelper
         let tracker = SteamLaunchTracker.shared
         let wasLaunching = if let canonicalBottle {
             tracker.isLaunching(bottlePath: canonicalBottle)

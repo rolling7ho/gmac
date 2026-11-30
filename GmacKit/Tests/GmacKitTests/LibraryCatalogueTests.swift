@@ -118,6 +118,33 @@ struct LibraryCatalogueTests {
         #expect(SteamLibrarySource.artworkURL(appID: 999, steamRoot: root)?.lastPathComponent == "999_header.jpg")
     }
 
+    @Test("The artwork index resolves nested, flat, icon and logo layouts in one pass")
+    func artworkIndexResolvesEveryLayout() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let cache = root.appending(path: "appcache").appending(path: "librarycache")
+        let appFolder = cache.appending(path: "12345")
+        // A numeric hash folder must not be mistaken for a different app.
+        let hashed = appFolder.appending(path: "999999")
+        try FileManager.default.createDirectory(at: hashed, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try Data().write(to: appFolder.appending(path: "icon.jpg"))
+        try Data().write(to: hashed.appending(path: "library_header.jpg"))
+        try Data().write(to: hashed.appending(path: "library_600x900.jpg"))
+        try Data().write(to: hashed.appending(path: "logo.png"))
+        try Data().write(to: cache.appending(path: "999_header.jpg"))
+
+        let index = SteamArtworkIndex(steamRoot: root)
+
+        #expect(index.artworkURL(appID: 12_345)?.lastPathComponent == "library_header.jpg")
+        #expect(index.iconArtworkURL(appID: 12_345)?.lastPathComponent == "library_600x900.jpg")
+        #expect(index.iconURL(appID: 12_345)?.lastPathComponent == "icon.jpg")
+        #expect(index.logoURL(appID: 12_345)?.lastPathComponent == "logo.png")
+        #expect(index.artworkURL(appID: 999)?.lastPathComponent == "999_header.jpg")
+        #expect(index.artworkURL(appID: 999_999) == nil)
+        #expect(index.artworkURL(appID: 1) == nil)
+    }
+
     @Test("An entry with no artwork says so rather than pointing at a missing file")
     func missingArtworkIsNil() {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
