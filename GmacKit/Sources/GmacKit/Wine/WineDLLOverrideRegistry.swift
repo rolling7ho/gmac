@@ -279,38 +279,6 @@ public extension Wine {
         )["WINEDLLOVERRIDES"] ?? ""
     }
 
-    /// The launcher executables a launch should write entries for ahead of
-    /// time, because something other than Gmac starts them.
-    ///
-    /// Rockstar's chain, when the game being launched is a Rockstar title,
-    /// whether or not Rockstar's launcher is installed yet: the first run of
-    /// one installs the launcher and starts it in the same session. Otherwise
-    /// it rides along with Steam and Rockstar launches only once the launcher
-    /// is installed in the bottle.
-    ///
-    /// `AppDefaults` is keyed on the file name alone, so the entry is the same
-    /// for any `Launcher.exe` in the bottle. Once Rockstar's launcher is there,
-    /// another program by that name gets the Rockstar layout until its own
-    /// launch from Gmac writes its own entry (and loses it again at the next
-    /// Steam launch). A game's own `Launcher.exe` keeps the game's plan during
-    /// that game's Steam launch, since game executables are written first.
-    static func chainExecutables(
-        for launcher: LauncherType?, descendantLaunchers: [LauncherType] = [], bottleURL: URL
-    ) -> [String] {
-        let rockstarSession = descendantLaunchers.contains(.rockstar)
-            || ((launcher == .steam || launcher == .rockstar) && rockstarInstalled(bottleURL: bottleURL))
-        return rockstarSession ? LauncherType.rockstar.chainExecutables : []
-    }
-
-    /// Whether the bottle has a `Rockstar Games` folder in either Program Files.
-    static func rockstarInstalled(bottleURL: URL) -> Bool {
-        let driveC = bottleURL.appending(path: "drive_c")
-        return ["Program Files", "Program Files (x86)"].contains { programFiles in
-            let folder = driveC.appending(path: programFiles).appending(path: "Rockstar Games")
-            return FileManager.default.fileExists(atPath: folder.path(percentEncoded: false))
-        }
-    }
-
     /// Renders a `.reg` leaving each key holding exactly `overrides`.
     ///
     /// `[-Key]` then `[Key]` is a replace, since `.reg` runs in order. That is
