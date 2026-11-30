@@ -69,6 +69,13 @@ public enum PatternLoader {
     ///
     /// - Returns: Tuple of patterns array and remediations dictionary.
     public static func loadDefaults() -> ([CrashPattern], [String: RemediationAction]) {
+        bundledDefaults
+    }
+
+    /// The decoded bundled patterns and remediations, read once.
+    private static let bundledDefaults: ([CrashPattern], [String: RemediationAction]) = loadBundledDefaults()
+
+    private static func loadBundledDefaults() -> ([CrashPattern], [String: RemediationAction]) {
         guard let patternsURL = Bundle.module.url(
             forResource: "patterns",
             withExtension: "json"

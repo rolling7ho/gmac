@@ -285,8 +285,10 @@ public final class ProcessRegistry: @unchecked Sendable {
             logger.debug("Sent SIGTERM to process '\(process.programName)' (PID: \(process.pid))")
         }
 
-        // Wait for processes to terminate
-        try? await Task.sleep(nanoseconds: 5_000_000_000) // 5 seconds
+        // Wait up to five seconds, but return the moment every process is gone.
+        // A fixed sleep made quitting or stopping a bottle pay the full timeout
+        // even when the processes exited in the first few milliseconds.
+        await waitUntilGone(processes.map(\.pid), timeout: 5)
 
         // Check if processes are still running. Use kill(pid, 0) to verify
         // OS-level liveness so already-exited processes don't receive SIGKILL.
@@ -304,8 +306,8 @@ public final class ProcessRegistry: @unchecked Sendable {
                 logger.debug("Sent SIGKILL to process '\(process.programName)' (PID: \(process.pid))")
             }
 
-            // Wait for force kill to complete
-            try? await Task.sleep(nanoseconds: 1_000_000_000) // 1 second
+            // Wait for force kill to complete, again returning as soon as it has.
+            await waitUntilGone(remainingProcesses.map(\.pid), timeout: 1)
         }
 
         // Clear registry for this bottle
@@ -376,7 +378,7 @@ public final class ProcessRegistry: @unchecked Sendable {
     /// Sends signal 0, which performs error checking without delivering a signal.
     /// `ESRCH` means the process is gone; any other result (including `EPERM`)
     /// means it is still around.
-    private static func isAlive(pid: Int32) -> Bool {
+    static func isAlive(pid: Int32) -> Bool {
         guard pid > 0 else { return false }
         if kill(pid, 0) == 0 { return true }
         return errno != ESRCH

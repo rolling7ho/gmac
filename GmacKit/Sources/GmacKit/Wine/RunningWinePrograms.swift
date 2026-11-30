@@ -36,12 +36,19 @@ public enum RunningWinePrograms {
         names(fromArguments: processList())
     }
 
+    /// Compiled once. Each evaluation of a regex literal builds a matcher, and
+    /// this one runs against every line of a process list that can be thousands
+    /// of entries long.
+    /// `Regex` is not marked `Sendable`, but this value is immutable and
+    /// `firstMatch` does not mutate it, so sharing the compiled matcher is safe.
+    nonisolated(unsafe) private static let wineImagePattern =
+        /[A-Za-z]:\\[^"]*?\\([^\\"]+?)\.exe/.ignoresCase()
+
     static func names(fromArguments arguments: [String]) -> [String] {
-        let pattern = /[A-Za-z]:\\[^"]*?\\([^\\"]+?)\.exe/.ignoresCase()
         var seen = Set<String>()
         var result: [String] = []
         for line in arguments {
-            guard let match = line.firstMatch(of: pattern) else { continue }
+            guard let match = line.firstMatch(of: wineImagePattern) else { continue }
             let image = String(match.1)
             guard ProcessKind.classify("\(image).exe") == .app,
                   !helperNames.contains(image.lowercased())
@@ -68,8 +75,26 @@ public enum RunningWinePrograms {
         return image.prefix(1).uppercased() + image.dropFirst().lowercased()
     }
 
+    /// A process list shared by callers that run within the same refresh.
+    ///
+    /// The sidebar asks `anyRunning` and `names()` in the same tick, and each
+    /// call used to spawn its own `ps`. A snapshot this short-lived cannot hide
+    /// a state change a person would notice, and it collapses the duplicate
+    /// spawns that a poll makes.
+    private static let snapshot = ProcessSnapshot()
+    private static let snapshotLifetime: TimeInterval = 0.5
+
     /// Each process's command line.
     private static func processList() -> [String] {
+        if let cached = snapshot.lines(youngerThan: snapshotLifetime) {
+            return cached
+        }
+        let lines = readProcessList()
+        snapshot.store(lines)
+        return lines
+    }
+
+    private static func readProcessList() -> [String] {
         let list = Process()
         list.executableURL = URL(filePath: "/bin/ps")
         list.arguments = ["-axww", "-o", "args="]
@@ -87,5 +112,26 @@ public enum RunningWinePrograms {
         // swiftlint:disable:next optional_data_string_conversion
         let output = String(decoding: data, as: UTF8.self)
         return output.split(separator: "\n").map(String.init)
+    }
+
+    /// Lock-protected, short-lived cache of one `ps` reading.
+    private final class ProcessSnapshot: @unchecked Sendable {
+        private let lock = NSLock()
+        private var storedLines: [String] = []
+        private var storedAt = Date.distantPast
+
+        func lines(youngerThan lifetime: TimeInterval) -> [String]? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard Date().timeIntervalSince(storedAt) < lifetime else { return nil }
+            return storedLines
+        }
+
+        func store(_ lines: [String]) {
+            lock.lock()
+            defer { lock.unlock() }
+            storedLines = lines
+            storedAt = Date()
+        }
     }
 }

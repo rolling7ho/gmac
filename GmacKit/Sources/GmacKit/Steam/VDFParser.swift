@@ -91,25 +91,58 @@ public enum VDFParser {
         case closeBrace
     }
 
+    /// A scanner over the document's UTF-8 bytes.
+    ///
+    /// Byte scanning matters: `Array(text)` segments the whole document into
+    /// grapheme clusters, which costs far more than reading bytes and allocates
+    /// a wide element per scalar. Steam keeps VDF documents in `config.vdf` and
+    /// one `appmanifest_*.acf` per installed game, and every library scan parses
+    /// all of them, so that constant factor dominated enumeration.
+    ///
+    /// The grammar is ASCII: braces, quotes, whitespace, and the `\\` and `\"`
+    /// escapes. Quoted values may contain any UTF-8, which is collected as bytes
+    /// and decoded once, so non-ASCII game names survive unchanged.
     private struct Scanner {
-        let characters: [Character]
+        let bytes: [UInt8]
         var index = 0
         var line = 1
 
         init(text: String) {
-            self.characters = Array(text)
+            self.bytes = Array(text.utf8)
         }
 
+        private static let lineFeed: UInt8 = 0x0A
+        private static let carriageReturn: UInt8 = 0x0D
+        private static let space: UInt8 = 0x20
+        private static let tab: UInt8 = 0x09
+        private static let verticalTab: UInt8 = 0x0B
+        private static let formFeed: UInt8 = 0x0C
+        private static let quote: UInt8 = 0x22
+        private static let backslash: UInt8 = 0x5C
+        private static let slash: UInt8 = 0x2F
+        private static let openBraceByte: UInt8 = 0x7B
+        private static let closeBraceByte: UInt8 = 0x7D
+
         mutating func skipWhitespaceAndComments() {
-            while index < characters.count {
-                let character = characters[index]
-                if character.isNewline {
+            let count = bytes.count
+            while index < count {
+                let byte = bytes[index]
+                if byte == Self.lineFeed {
                     line += 1
                     index += 1
-                } else if character.isWhitespace {
+                } else if byte == Self.carriageReturn
+                    || byte == Self.space
+                    || byte == Self.tab
+                    || byte == Self.verticalTab
+                    || byte == Self.formFeed {
                     index += 1
-                } else if character == "/", index + 1 < characters.count, characters[index + 1] == "/" {
-                    while index < characters.count, !characters[index].isNewline {
+                } else if byte == Self.slash,
+                          index + 1 < count,
+                          bytes[index + 1] == Self.slash {
+                    index += 2
+                    while index < count,
+                          bytes[index] != Self.lineFeed,
+                          bytes[index] != Self.carriageReturn {
                         index += 1
                     }
                 } else {
@@ -121,16 +154,16 @@ public enum VDFParser {
         /// Returns the next token, or `nil` at end of document.
         mutating func nextToken() throws -> Token? {
             skipWhitespaceAndComments()
-            guard index < characters.count else { return nil }
+            guard index < bytes.count else { return nil }
 
-            switch characters[index] {
-            case "{":
+            switch bytes[index] {
+            case Self.openBraceByte:
                 index += 1
                 return .openBrace
-            case "}":
+            case Self.closeBraceByte:
                 index += 1
                 return .closeBrace
-            case "\"":
+            case Self.quote:
                 return try .string(scanQuotedString())
             default:
                 throw VDFParseError.unexpectedToken(line: line)
@@ -140,26 +173,29 @@ public enum VDFParser {
         private mutating func scanQuotedString() throws -> String {
             let startLine = line
             index += 1 // consume the opening quote
-            var value = ""
+            var value: [UInt8] = []
+            let count = bytes.count
 
-            while index < characters.count {
-                let character = characters[index]
-                switch character {
-                case "\"":
+            while index < count {
+                let byte = bytes[index]
+                if byte == Self.quote {
                     index += 1
-                    return value
-                case "\\":
-                    // Escape: append the next character literally. This maps
+                    // Lossy decoding keeps a malformed manifest readable rather than
+                    // failing the whole library scan.
+                    // swiftlint:disable:next optional_data_string_conversion
+                    return String(decoding: value, as: UTF8.self)
+                } else if byte == Self.backslash {
+                    // Escape: append the next byte literally. This maps
                     // \\ to \ and \" to " — the two escapes Valve emits.
-                    guard index + 1 < characters.count else {
+                    guard index + 1 < count else {
                         throw VDFParseError.unterminatedString(line: startLine)
                     }
-                    value.append(characters[index + 1])
+                    value.append(bytes[index + 1])
                     index += 2
-                case _ where character.isNewline:
+                } else if byte == Self.lineFeed || byte == Self.carriageReturn {
                     throw VDFParseError.unterminatedString(line: startLine)
-                default:
-                    value.append(character)
+                } else {
+                    value.append(byte)
                     index += 1
                 }
             }

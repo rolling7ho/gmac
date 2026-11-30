@@ -42,6 +42,13 @@ public enum FlowLoader {
     ///
     /// - Returns: The decoded flow index, or `nil` if loading fails.
     public static func loadIndex() -> FlowIndex? {
+        cachedIndex
+    }
+
+    /// The flow index, read once from the immutable resource bundle.
+    private static let cachedIndex: FlowIndex? = readIndex()
+
+    private static func readIndex() -> FlowIndex? {
         guard let url = Bundle.module.url(forResource: "index", withExtension: "json") else {
             logger.error("Missing resource: index.json in Bundle.module")
             #if DEBUG
@@ -102,6 +109,13 @@ public enum FlowLoader {
     ///
     /// - Returns: A dictionary of flow definitions keyed by category ID.
     public static func loadAllFlows() -> [String: FlowDefinition] {
+        cachedFlows
+    }
+
+    /// Every flow the index references, decoded once.
+    private static let cachedFlows: [String: FlowDefinition] = readAllFlows()
+
+    private static func readAllFlows() -> [String: FlowDefinition] {
         guard let index = loadIndex() else {
             return [:]
         }
