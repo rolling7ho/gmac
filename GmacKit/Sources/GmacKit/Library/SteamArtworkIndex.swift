@@ -47,7 +47,8 @@ public struct SteamArtworkIndex: Sendable {
             at: cache,
             includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles]
-        ) else {
+        )
+        else {
             self.namesByApp = namesByApp
             self.directJPGByApp = directJPGByApp
             return

@@ -82,7 +82,8 @@ final class ArtworkDataURLCache: @unchecked Sendable {
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(
             source, 0, thumbnailOptions as CFDictionary
-        ) else {
+        )
+        else {
             return nil
         }
 
@@ -92,7 +93,8 @@ final class ArtworkDataURLCache: @unchecked Sendable {
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
             output, type.identifier as CFString, 1, nil
-        ) else {
+        )
+        else {
             return nil
         }
         let imageOptions: [CFString: Any] = isPNG

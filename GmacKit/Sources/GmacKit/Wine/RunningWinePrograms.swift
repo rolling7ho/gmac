@@ -41,7 +41,7 @@ public enum RunningWinePrograms {
     /// of entries long.
     /// `Regex` is not marked `Sendable`, but this value is immutable and
     /// `firstMatch` does not mutate it, so sharing the compiled matcher is safe.
-    nonisolated(unsafe) private static let wineImagePattern =
+    private nonisolated(unsafe) static let wineImagePattern =
         /[A-Za-z]:\\[^"]*?\\([^\\"]+?)\.exe/.ignoresCase()
 
     static func names(fromArguments arguments: [String]) -> [String] {
