@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their usual Option behavior.
 
 ### Fixed
+- Steam launches now pass `-no-cef-sandbox` and fast-bootstrap flags for bootstrapped installs, detach child process standard input, report startup and running status from `GmacBridge`, and route repeated clicks to `steam://open/games` with window activation instead of spawning duplicate processes.
 - Game database entries that set `"enhancedSync": "none"` now decode to `EnhancedSync.none` instead of
   being dropped as unset.
 - `VDFParser` now handles Windows CRLF line endings inside `//` comments, line numbers, and quoted

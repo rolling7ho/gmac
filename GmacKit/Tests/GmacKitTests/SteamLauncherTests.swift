@@ -284,3 +284,103 @@ struct SteamLauncherTests {
         #expect(SteamLauncher.steamPIDs(inProcessListing: listing) == [303, 505])
     }
 }
+
+@Suite("SteamLauncher Arguments Tests")
+struct SteamLauncherArgumentsTests {
+    private let tempRoot: URL
+
+    init() throws {
+        tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "steamargs_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+    }
+
+    private func makeSteamRoot(_ label: String) throws -> (root: URL, exe: URL) {
+        let steamRoot = tempRoot.appending(path: "\(label)-\(UUID().uuidString)")
+            .appending(path: "drive_c").appending(path: "Program Files (x86)").appending(path: "Steam")
+        try FileManager.default.createDirectory(at: steamRoot, withIntermediateDirectories: true)
+        let exe = steamRoot.appending(path: "steam.exe")
+        try Data().write(to: exe)
+        return (steamRoot, exe)
+    }
+
+    @Test("Steam webhelper host processes are found by their Windows image")
+    func steamWebHelperPIDsComeFromTheHostListing() {
+        let listing = """
+          101 /Users/me/Libraries/Wine/bin/wineserver
+          303 C:\\Program Files (x86)\\Steam\\steam.exe
+          404 C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win64\\steamwebhelper.exe
+          606 C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win64\\STEAMWEBHELPER.EXE
+        """
+        #expect(SteamLauncher.steamWebHelperPIDs(inProcessListing: listing) == [404, 606])
+    }
+
+    @Test("clientArguments prepends GPU and CEF sandbox flags only for Steam non-shutdown runs")
+    func clientArgumentsGPUAndSandboxFlags() {
+        let steam = tempRoot.appending(path: "steam.exe")
+        let game = tempRoot.appending(path: "Game.exe")
+
+        #expect(
+            SteamLauncher.clientArguments(for: steam, args: [], fastBootstrap: false)
+                == ["-cef-force-gpu", "-no-cef-sandbox"]
+        )
+        #expect(SteamLauncher.clientArguments(for: steam, args: ["-shutdown"], fastBootstrap: true) == ["-shutdown"])
+        #expect(SteamLauncher.clientArguments(for: game, args: ["-windowed"], fastBootstrap: true) == ["-windowed"])
+    }
+
+    @Test("clientArguments prepends fast-bootstrap flags when SteamUI.dll exists without package/tmp")
+    func clientArgumentsFastBootstrapWhenBootstrapped() throws {
+        let (steamRoot, steamExe) = try makeSteamRoot("bootstrapped")
+        try Data().write(to: steamRoot.appending(path: "SteamUI.dll"))
+
+        #expect(SteamLauncher.canSkipBootstrap(steamRoot: steamRoot))
+        #expect(
+            SteamLauncher.clientArguments(for: steamExe, args: ["steam://open/games"]) == [
+                "-cef-force-gpu", "-no-cef-sandbox", "-noverifyfiles",
+                "-nobootstrapperupdate", "-skipinitialbootstrap", "-norepairfiles", "steam://open/games"
+            ]
+        )
+    }
+
+    @Test("clientArguments omits fast-bootstrap flags when unbootstrapped, updating, or verifying")
+    func clientArgumentsOmitsFastBootstrapWhenUnsafeOrOverridden() throws {
+        let (steamRoot, steamExe) = try makeSteamRoot("fresh")
+
+        #expect(!SteamLauncher.canSkipBootstrap(steamRoot: steamRoot))
+        #expect(SteamLauncher.clientArguments(for: steamExe, args: []) == ["-cef-force-gpu", "-no-cef-sandbox"])
+
+        try Data().write(to: steamRoot.appending(path: "SteamUI.dll"))
+        let pendingTmp = steamRoot.appending(path: "package").appending(path: "tmp")
+        try FileManager.default.createDirectory(at: pendingTmp, withIntermediateDirectories: true)
+        #expect(!SteamLauncher.canSkipBootstrap(steamRoot: steamRoot))
+        #expect(SteamLauncher.clientArguments(for: steamExe, args: []) == ["-cef-force-gpu", "-no-cef-sandbox"])
+
+        try FileManager.default.removeItem(at: pendingTmp)
+        #expect(
+            SteamLauncher.clientArguments(for: steamExe, args: ["-verifyfiles"])
+                == ["-cef-force-gpu", "-no-cef-sandbox", "-verifyfiles"]
+        )
+        #expect(
+            SteamLauncher.clientArguments(for: steamExe, args: ["-forcesteamupdate"])
+                == ["-cef-force-gpu", "-no-cef-sandbox", "-forcesteamupdate"]
+        )
+        #expect(
+            SteamLauncher.clientArguments(for: steamExe, args: ["-installupdate"])
+                == ["-cef-force-gpu", "-no-cef-sandbox", "-installupdate"]
+        )
+    }
+
+    @Test("clientArguments does not duplicate flags already provided by caller")
+    func clientArgumentsDoesNotDuplicateExistingFlags() throws {
+        let (steamRoot, steamExe) = try makeSteamRoot("dedup")
+        try Data().write(to: steamRoot.appending(path: "SteamUI.dll"))
+
+        let args = ["-cef-force-gpu", "-no-cef-sandbox", "-noverifyfiles", "-silent"]
+        #expect(
+            SteamLauncher.clientArguments(for: steamExe, args: args) == [
+                "-nobootstrapperupdate", "-skipinitialbootstrap", "-norepairfiles",
+                "-cef-force-gpu", "-no-cef-sandbox", "-noverifyfiles", "-silent"
+            ]
+        )
+    }
+}

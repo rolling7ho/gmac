@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import AppKit
 import Foundation
 import GmacKit
 
@@ -157,31 +158,194 @@ extension BridgeRouter {
     }
 
     @MainActor
-    func launchProgramHomeItem(params: [String: JSONValue], bottle: Bottle) throws -> JSONValue {
-        guard let programPath = params["programPath"]?.stringValue, !programPath.isEmpty
-        else {
+    func launchProgramHomeItem(params: [String: JSONValue], bottle: Bottle) async throws -> JSONValue {
+        guard let programPath = params["programPath"]?.stringValue, !programPath.isEmpty else {
             throw BridgeError.invalidParams("Missing executable path.")
         }
         let programURL = URL(filePath: programPath)
-        guard FileManager.default.fileExists(atPath: programURL.path(percentEncoded: false))
-        else {
+        guard FileManager.default.fileExists(atPath: programURL.path(percentEncoded: false)) else {
             throw BridgeError.operationFailed("Executable does not exist on disk.")
         }
+
+        LauncherFixes.detectAndApply(from: programURL, for: bottle)
         let program = Program(url: programURL, bottle: bottle)
         let args = program.settings.arguments.split(separator: " ").map(String.init)
+
+        if LauncherType.detect(from: programURL) == .steam {
+            return try await launchSteamProgramItem(program: program, args: args, bottle: bottle)
+        }
+
+        try await startProgramUntilSpawned(program: program, args: args, bottle: bottle)
+        return .object(["launched": .bool(true)])
+    }
+
+    @MainActor
+    private func launchSteamProgramItem(program: Program, args: [String], bottle: Bottle) async throws -> JSONValue {
+        let bottleKey = Self.canonicalBottlePath(bottle.url)
+        let hostPIDs = await SteamLauncher.hostSteamPIDs()
+        if await SteamLauncher.isClientRunning(bottle: bottle, hostSteamPIDs: hostPIDs) {
+            SteamLaunchTracker.shared.clearLaunching(bottlePath: bottleKey)
+            try await startProgramUntilSpawned(program: program, args: ["steam://open/games"], bottle: bottle)
+            let webHelperPIDs = await SteamLauncher.hostSteamWebHelperPIDs()
+            activateRunningSteamWindows(steamPIDs: hostPIDs, webHelperPIDs: webHelperPIDs)
+            return .object(["launched": .bool(true), "alreadyRunning": .bool(true)])
+        }
+
+        if SteamLaunchTracker.shared.isLaunching(bottlePath: bottleKey) {
+            return .object(["launched": .bool(true), "alreadyLaunching": .bool(true)])
+        }
+
+        SteamLaunchTracker.shared.markLaunching(bottlePath: bottleKey)
+        do {
+            try await startProgramUntilSpawned(program: program, args: args, bottle: bottle)
+        } catch {
+            SteamLaunchTracker.shared.clearLaunching(bottlePath: bottleKey)
+            throw error
+        }
+        return .object(["launched": .bool(true), "alreadyRunning": .bool(false)])
+    }
+
+    @MainActor
+    func launcherStatus(params: [String: JSONValue]) async -> JSONValue {
+        let bottlePath = params["bottlePath"]?.stringValue
+        let canonicalBottle = bottlePath.flatMap {
+            $0.isEmpty ? nil : Self.canonicalBottlePath(URL(filePath: $0))
+        }
+
+        let steamPIDs = await SteamLauncher.hostSteamPIDs()
+        let webHelperPIDs = await SteamLauncher.hostSteamWebHelperPIDs()
+        let tracker = SteamLaunchTracker.shared
+        let wasLaunching = if let canonicalBottle {
+            tracker.isLaunching(bottlePath: canonicalBottle)
+        } else {
+            tracker.isAnyLaunching()
+        }
+
+        if !webHelperPIDs.isEmpty, wasLaunching {
+            if let canonicalBottle {
+                tracker.clearLaunching(bottlePath: canonicalBottle)
+            } else {
+                tracker.clearAllLaunching()
+            }
+            activateRunningSteamWindows(steamPIDs: steamPIDs, webHelperPIDs: webHelperPIDs)
+        }
+
+        let isLaunching = if let canonicalBottle {
+            tracker.isLaunching(bottlePath: canonicalBottle)
+        } else {
+            tracker.isAnyLaunching()
+        }
+
+        return .object([
+            "steamRunning": .bool(!steamPIDs.isEmpty),
+            "steamUiReady": .bool(!webHelperPIDs.isEmpty),
+            "steamLaunching": .bool(isLaunching)
+        ])
+    }
+
+    @MainActor
+    private func startProgramUntilSpawned(program: Program, args: [String], bottle: Bottle) async throws {
         let env = program.generateEnvironment()
         let overrides = program.settings.overrides
         let programSettings = program.settings
-        Task { @MainActor in
-            _ = try? await Wine.runProgram(
-                at: programURL,
-                args: args,
-                bottle: bottle,
-                environment: env,
-                programOverrides: overrides,
-                programSettings: programSettings
-            )
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            let gate = LaunchSpawnGate(continuation)
+            Task { @MainActor in
+                do {
+                    _ = try await Wine.runProgram(
+                        at: program.url,
+                        args: args,
+                        bottle: bottle,
+                        environment: env,
+                        programOverrides: overrides,
+                        programSettings: programSettings,
+                        onOutput: { output in
+                            if case .started = output {
+                                gate.resume(.success(()))
+                            }
+                        }
+                    )
+                    gate.resume(.success(()))
+                } catch {
+                    gate.resume(.failure(error))
+                }
+            }
         }
-        return .object(["launched": .bool(true)])
+    }
+
+    @MainActor
+    func activateRunningSteamWindows(steamPIDs: Set<Int32>, webHelperPIDs: Set<Int32>) {
+        let wineRoot = GmacWineInstaller.libraryFolder.path(percentEncoded: false)
+        var candidates: [NSRunningApplication] = []
+        for pid in steamPIDs.union(webHelperPIDs) {
+            if let app = NSRunningApplication(processIdentifier: pid) {
+                candidates.append(app)
+            }
+        }
+        for app in NSWorkspace.shared.runningApplications {
+            if let path = app.executableURL?.path(percentEncoded: false), path.hasPrefix(wineRoot) {
+                candidates.append(app)
+            }
+        }
+
+        var seen = Set<pid_t>()
+        for app in candidates where seen.insert(app.processIdentifier).inserted {
+            if app.activationPolicy == .regular {
+                app.activate(options: [.activateAllWindows])
+            }
+        }
+    }
+}
+
+@MainActor
+final class SteamLaunchTracker {
+    static let shared = SteamLaunchTracker()
+
+    private var launchingUntil: [String: Date] = [:]
+
+    private init() {}
+
+    func markLaunching(bottlePath: String, duration: TimeInterval = 30) {
+        launchingUntil[bottlePath] = Date.now.addingTimeInterval(duration)
+    }
+
+    func clearLaunching(bottlePath: String) {
+        launchingUntil.removeValue(forKey: bottlePath)
+    }
+
+    func clearAllLaunching() {
+        launchingUntil.removeAll()
+    }
+
+    func isLaunching(bottlePath: String) -> Bool {
+        pruneExpired()
+        return launchingUntil[bottlePath] != nil
+    }
+
+    func isAnyLaunching() -> Bool {
+        pruneExpired()
+        return !launchingUntil.isEmpty
+    }
+
+    private func pruneExpired() {
+        let now = Date.now
+        launchingUntil = launchingUntil.filter { $0.value > now }
+    }
+}
+
+@MainActor
+private final class LaunchSpawnGate {
+    private var continuation: CheckedContinuation<Void, any Error>?
+
+    init(_ continuation: CheckedContinuation<Void, any Error>) {
+        self.continuation = continuation
+    }
+
+    func resume(_ result: Result<Void, any Error>) {
+        guard let continuation else {
+            return
+        }
+        self.continuation = nil
+        continuation.resume(with: result)
     }
 }

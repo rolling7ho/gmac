@@ -11,6 +11,7 @@ interface HomeDashboardProps {
   isLoading: boolean
   visitKey: number
   launchingId: string | null
+  steamRunning?: boolean
   errorMessage: string | null
   onPlayGame: (game: HomeGameItem) => void
   onOpenGame: (gameId: string) => void
@@ -227,6 +228,7 @@ export function HomeDashboard({
   isLoading,
   visitKey,
   launchingId,
+  steamRunning = false,
   errorMessage,
   onPlayGame,
   onOpenGame,
@@ -446,7 +448,11 @@ export function HomeDashboard({
                       <LauncherBrandImage id="steam" className="h-4 w-4 object-contain" />
                     )}
                     <span>
-                      {launchingId === `launcher:${steamLauncher.id}` ? 'Opening...' : 'Open Steam'}
+                      {launchingId === `launcher:${steamLauncher.id}`
+                        ? 'Starting Steam...'
+                        : steamRunning
+                          ? 'Show Steam'
+                          : 'Open Steam'}
                     </span>
                   </button>
                 ) : (
@@ -575,7 +581,15 @@ export function HomeDashboard({
                           : 'font-medium text-[#8C2D2D]'
                       }`}
                     >
-                      {isBusy ? 'Opening...' : launcher.installed ? 'Open' : 'Set up'}
+                      {isBusy
+                        ? launcher.id === 'steam'
+                          ? 'Starting...'
+                          : 'Opening...'
+                        : launcher.installed
+                          ? launcher.id === 'steam' && steamRunning
+                            ? 'Show'
+                            : 'Open'
+                          : 'Set up'}
                     </div>
                   </div>
                 </button>

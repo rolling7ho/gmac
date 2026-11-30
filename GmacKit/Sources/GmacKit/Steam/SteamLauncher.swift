@@ -169,9 +169,57 @@ public enum SteamLauncher {
     /// so on Apple's GPU every page was rasterized on the CPU, under Rosetta,
     /// at the panel's full resolution: Big Picture mode lagged with it. Steam
     /// reads it only when the client starts; a running client ignores it.
-    static func clientArguments(for url: URL, args: [String]) -> [String] {
-        guard url.lastPathComponent.lowercased() == "steam.exe", !args.contains("-shutdown") else { return args }
-        return args.contains("-cef-force-gpu") ? args : ["-cef-force-gpu"] + args
+    ///
+    /// `-no-cef-sandbox` disables the Chromium sandbox in `steamwebhelper.exe`
+    /// via `--no-sandbox`. Setting `STEAM_DISABLE_CEF_SANDBOX=1` in the process
+    /// environment alone is ignored by Windows `steam.exe`, which otherwise
+    /// stalls CEF initialization for over 60 seconds under Wine.
+    ///
+    /// When the Steam client is already bootstrapped (indicated by `SteamUI.dll`
+    /// present and no staged `package/tmp` update), fast-bootstrap flags skip
+    /// the blocking manifest download and full executable hash check on every
+    /// start unless an update or file verification was explicitly requested.
+    static func clientArguments(
+        for url: URL,
+        args: [String],
+        fastBootstrap: Bool? = nil
+    ) -> [String] {
+        guard url.lastPathComponent.lowercased() == "steam.exe", !args.contains("-shutdown") else {
+            return args
+        }
+        let lowerArgs = Set(args.map { $0.lowercased() })
+        var prefix: [String] = []
+        if !lowerArgs.contains("-cef-force-gpu") {
+            prefix.append("-cef-force-gpu")
+        }
+        if !lowerArgs.contains("-no-cef-sandbox"), !lowerArgs.contains("-cef-disable-sandbox") {
+            prefix.append("-no-cef-sandbox")
+        }
+
+        let skipBootstrap = fastBootstrap ?? canSkipBootstrap(steamRoot: url.deletingLastPathComponent())
+        let updateRequested = lowerArgs.contains("-verifyfiles")
+            || lowerArgs.contains("-forcesteamupdate")
+            || lowerArgs.contains("-installupdate")
+        if skipBootstrap, !updateRequested {
+            let fastFlags = [
+                "-noverifyfiles",
+                "-nobootstrapperupdate",
+                "-skipinitialbootstrap",
+                "-norepairfiles"
+            ]
+            for flag in fastFlags where !lowerArgs.contains(flag) {
+                prefix.append(flag)
+            }
+        }
+        return prefix + args
+    }
+
+    /// Returns whether an existing Steam installation can safely skip the
+    /// blocking bootstrapper update check and file verification on startup.
+    static func canSkipBootstrap(steamRoot: URL, fileManager: FileManager = .default) -> Bool {
+        let steamUI = steamRoot.appending(path: "SteamUI.dll").path(percentEncoded: false)
+        let pendingTmp = steamRoot.appending(path: "package").appending(path: "tmp").path(percentEncoded: false)
+        return fileManager.fileExists(atPath: steamUI) && !fileManager.fileExists(atPath: pendingTmp)
     }
 
     /// Hands a `steam://` link, or a command such as `-shutdown`, to the
@@ -251,47 +299,6 @@ public enum SteamLauncher {
             }
         }
         return false
-    }
-
-    /// Whether `steam.exe` is running in the bottle.
-    ///
-    /// Without a `steam.exe` anywhere on the host the answer is no, and no Wine
-    /// process is started to find that out.
-    @MainActor
-    static func isClientRunning(bottle: Bottle, hostSteamPIDs: Set<Int32>) async -> Bool {
-        guard !hostSteamPIDs.isEmpty else { return false }
-        return await WineSteamClientDriver(bottle: bottle).processList()
-            .contains { $0.imageName.lowercased() == "steam.exe" }
-    }
-
-    /// The host process IDs of every process whose Windows image is `steam.exe`,
-    /// in any bottle. Wine's processes carry their Windows path in the host
-    /// process list, so this costs one `ps` and no Wine process.
-    static func hostSteamPIDs() async -> Set<Int32> {
-        await Task.detached {
-            let process = Process()
-            process.executableURL = URL(filePath: "/bin/ps")
-            process.arguments = ["-Ao", "pid=,comm="]
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
-            guard (try? process.run()) != nil else { return [] }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            return steamPIDs(inProcessListing: String(bytes: data, encoding: .utf8) ?? "")
-        }.value
-    }
-
-    /// The IDs in a `ps -Ao pid=,comm=` listing whose command is a Windows
-    /// `steam.exe`.
-    static func steamPIDs(inProcessListing output: String) -> Set<Int32> {
-        Set(output.split(whereSeparator: \.isNewline).compactMap { line -> Int32? in
-            let fields = line.trimmingCharacters(in: .whitespaces)
-                .split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
-            guard fields.count == 2, let pid = Int32(fields[0]) else { return nil }
-            let image = fields[1].split(separator: "\\").last ?? fields[1]
-            return image.lowercased() == "steam.exe" ? pid : nil
-        })
     }
 
     /// The user's persisted overrides for a game's executables, so settings
