@@ -160,6 +160,25 @@ enum SteamOrchestratorFixture {
         return (bottle, found)
     }
 
+    /// Installs one title into the bottle's Steam library: a manifest plus an
+    /// install folder holding `game.exe`.
+    static func installTitle(appId: Int, name: String, bottleURL: URL) throws {
+        let steamApps = bottleURL.appending(path: "drive_c/Program Files (x86)/Steam/steamapps")
+        let installDir = steamApps.appending(path: "common/\(name)")
+        try FileManager.default.createDirectory(at: installDir, withIntermediateDirectories: true)
+        try Data().write(to: installDir.appending(path: "game.exe"))
+        let acf = """
+        "AppState"
+        {
+            "appid"        "\(appId)"
+            "name"        "\(name)"
+            "installdir"        "\(name)"
+            "StateFlags"        "4"
+        }
+        """
+        try acf.write(to: steamApps.appending(path: "appmanifest_\(appId).acf"), atomically: true, encoding: .utf8)
+    }
+
     /// Waits for `condition` to hold, failing the test if it never does.
     ///
     /// The default outlasts a `patient` launch that runs both of its budgets

@@ -253,6 +253,27 @@ final class LauncherScopingTests {
         expectNoTranslationLayer(recorder.overrides(for: .bottle))
     }
 
+    @Test(
+        "A Steam launch writes Rockstar's entries for a library title before the launcher is installed"
+    )
+    func steamLaunchWritesRockstarChainForLibraryTitle() async throws {
+        let bottle = try makeBottle(.recommended)
+        // Grand Theft Auto V Enhanced installs Rockstar's launcher on its first run.
+        try SteamOrchestratorFixture.installTitle(
+            appId: 3_240_220, name: "Grand Theft Auto V Enhanced", bottleURL: bottle.url
+        )
+        let recorder = ScopeRecorder()
+
+        _ = try await prepareSteam(bottle, applaunch: false, recorder: recorder)
+
+        for executable in ["Launcher.exe", "SocialClubHelper.exe"] {
+            let entry = recorder.overrides(for: .program(executable))
+            expectDXVK(entry, executable)
+            #expect(entry?["d3d12"] == "", "\(executable) must not reach D3DMetal's d3d12")
+        }
+        #expect(recorder.overrides(for: .programDirect3D("Launcher.exe")) == ["renderer": "gl"])
+    }
+
     @Test("No Rockstar entries in a bottle without Rockstar's launcher")
     func noRockstarChainWithoutRockstar() async throws {
         let bottle = try makeBottle(.recommended)
