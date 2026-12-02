@@ -195,6 +195,18 @@ extension Wine {
         // Resolve the builder and capture provenance for launch logging
         let (resolved, provenance) = builder.resolve()
         var result = resolved
+        let effectiveShaderCache = programOverrides?.shaderCacheEnabled ?? bottle.settings.shaderCacheEnabled
+        let programUsesDXMT = programOverrides?.graphicsBackend == .dxmt
+            || programOverrides?.graphicsBackend == .dxmtD3D12
+        if effectiveShaderCache, result["DXMT_SHADER_CACHE"] == "1" || programUsesDXMT {
+            if result["DXMT_SHADER_CACHE"] == nil || programOverrides?.shaderCacheEnabled == true {
+                result["DXMT_SHADER_CACHE"] = "1"
+            }
+            if result["DXMT_SHADER_CACHE_PATH"] == nil {
+                let dxmtCacheDir = dxmtShaderCacheDirectory(for: bottle)
+                result["DXMT_SHADER_CACHE_PATH"] = "Z:\(dxmtCacheDir.path(percentEncoded: false))"
+            }
+        }
 
         // Compose WINEDLLOVERRIDES from DLLOverrideResolver (outside the builder)
         let (overrideString, _) = dllResolver.resolve()
@@ -465,25 +477,35 @@ extension Wine {
         )
     }
 
-    /// Persistent per-bottle directory for DXVK state cache files.
-    static func dxvkStateCacheDirectory(for bottle: Bottle) -> URL {
+    /// Persistent per-bottle directory for shader cache files scoped by translation backend.
+    private static func shaderCacheDirectory(for bottle: Bottle, backendFolder: String) -> URL {
         let cachesRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         return cachesRoot
             .appending(path: Bundle.gmacBundleIdentifier)
             .appending(path: "ShaderCache")
             .appending(path: bottle.url.lastPathComponent)
-            .appending(path: "dxvk")
+            .appending(path: backendFolder)
     }
 
-    private static let managedSteamDXVKConfig = """
-        [steamwebhelper.exe]
-        dxgi.syncInterval = 0
-        dxgi.numBackBuffers = 3
-        d3d11.cachedDynamicResources = a
-        d3d11.relaxedBarriers = True
-        dxvk.enableAsync = True
+    /// Persistent per-bottle directory for DXVK state cache files.
+    static func dxvkStateCacheDirectory(for bottle: Bottle) -> URL {
+        shaderCacheDirectory(for: bottle, backendFolder: "dxvk")
+    }
 
-        """
+    /// Persistent per-bottle directory for DXMT compiled Metal shader cache files.
+    static func dxmtShaderCacheDirectory(for bottle: Bottle) -> URL {
+        shaderCacheDirectory(for: bottle, backendFolder: "dxmt")
+    }
+
+    private static let managedSteamDXVKConfig = [
+        "[steamwebhelper.exe]",
+        "dxgi.syncInterval = 0",
+        "dxgi.numBackBuffers = 3",
+        "d3d11.cachedDynamicResources = a",
+        "d3d11.relaxedBarriers = True",
+        "dxvk.enableAsync = True",
+        ""
+    ].joined(separator: "\n")
 
     /// Writes a managed fallback `dxvk.conf` scoped solely to `steamwebhelper.exe`
     /// when a Steam bottle has no custom `dxvk.conf`, reducing frame queue lag

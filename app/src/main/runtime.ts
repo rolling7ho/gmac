@@ -29,13 +29,17 @@ export function initializeAppRuntime(
       bridge.dispose()
       return
     }
-    if (!cachedAskBeforeQuitting || !bridge.isAvailable() || process.env.GMAC_FRESH_INSTALL === '1') {
+    if (!bridge.isAvailable() || process.env.GMAC_FRESH_INSTALL === '1') {
       isConfirmedQuit = true
       bridge.dispose()
       return
     }
 
     event.preventDefault()
+    if (!cachedAskBeforeQuitting) {
+      void finalizeQuitAfterPrewarmCleanup(bridge)
+      return
+    }
     void confirmQuitWithRunningBottles(bridge)
   })
 
@@ -44,6 +48,12 @@ export function initializeAppRuntime(
   }
 
   void runStartupTasks(bridge, prefetchedSettings)
+}
+
+async function finalizeQuitAfterPrewarmCleanup(bridge: GmacBridgeClient): Promise<void> {
+  await bridge.request('home.cleanupPrewarm').catch(() => {})
+  isConfirmedQuit = true
+  app.quit()
 }
 
 async function confirmQuitWithRunningBottles(bridge: GmacBridgeClient): Promise<void> {
@@ -75,8 +85,7 @@ async function confirmQuitWithRunningBottles(bridge: GmacBridgeClient): Promise<
     // Allow quit if bridge query fails.
   }
 
-  isConfirmedQuit = true
-  app.quit()
+  await finalizeQuitAfterPrewarmCleanup(bridge)
 }
 
 async function runStartupTasks(
@@ -96,6 +105,10 @@ async function runStartupTasks(
 
     if (settings.openSteamAtLaunch) {
       void launchSteamAtStartup(bridge)
+    } else {
+      setTimeout(() => {
+        void bridge.request('home.prewarm').catch(() => {})
+      }, 800)
     }
 
     if (settings.autoCheckAppUpdates || settings.autoCheckEngineUpdates) {

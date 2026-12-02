@@ -1,7 +1,14 @@
 import { existsSync, readFileSync } from 'fs'
+import { enableCompileCache } from 'module'
 import { homedir } from 'os'
 import { join } from 'path'
 import { app, BrowserWindow, Menu, nativeImage, nativeTheme, session, shell } from 'electron'
+
+try {
+  enableCompileCache()
+} catch {
+  // Ignore compile cache initialization failures on read-only environments.
+}
 import { AppScreen, AppSettingsData, BottleSummary, HomeSummary, IPC_CHANNELS } from '../shared/ipc'
 import { GmacBridgeClient } from './bridge'
 import { registerIpcHandlers, type StartupPrefetch } from './ipc'
@@ -97,6 +104,10 @@ function configureApplicationMenu(): void {
 }
 
 app.setName('Gmac')
+app.commandLine.appendSwitch(
+  'disable-features',
+  'MediaRouter,HardwareMediaKeyHandling,SpareRendererForSitePerProcess,BackForwardCache,AutofillServerCommunication,OptimizationHints,Translate'
+)
 const bridgeClient = new GmacBridgeClient()
 const initialBootScreen = resolveInitialScreenFast(bridgeClient)
 const initialStartupPrefetch = createStartupPrefetch(bridgeClient, initialBootScreen)

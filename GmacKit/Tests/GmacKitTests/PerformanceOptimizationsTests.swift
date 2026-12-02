@@ -50,17 +50,17 @@ final class PerformanceOptimizationsTests {
         let macDriverKey = #"HKCU\Software\Wine\Mac Driver"#
         let desktopKey = #"HKCU\Control Panel\Desktop"#
 
-        let initial = """
-        WINE REGISTRY Version 2
-
-        [Software\\\\Wine\\\\Mac Driver] 1700000000
-        "RetinaMode"="y"
-        "LeftCommandIsCtrl"="Y"
-
-        [Control Panel\\\\Desktop] 1700000000
-        "LogPixels"=dword:000000c0
-
-        """
+        let initial = [
+            "WINE REGISTRY Version 2",
+            "",
+            #"[Software\\Wine\\Mac Driver] 1700000000"#,
+            #""RetinaMode"="y""#,
+            #""LeftCommandIsCtrl"="Y""#,
+            "",
+            #"[Control Panel\\Desktop] 1700000000"#,
+            #""LogPixels"=dword:000000c0"#,
+            ""
+        ].joined(separator: "\n")
         try initial.write(to: userReg, atomically: true, encoding: .utf8)
 
         #expect(WineRegistryFile.readValue(bottleURL: bottleURL, key: macDriverKey, valueName: "RetinaMode") == "y")
@@ -75,15 +75,15 @@ final class PerformanceOptimizationsTests {
         )
 
         // Modify file size and content to verify cache invalidation.
-        let updated = """
-        WINE REGISTRY Version 2
-
-        [Software\\\\Wine\\\\Mac Driver] 1700000001
-        "RetinaMode"="n"
-        "LeftCommandIsCtrl"="Y"
-        "ScrollMomentum"="n"
-
-        """
+        let updated = [
+            "WINE REGISTRY Version 2",
+            "",
+            #"[Software\\Wine\\Mac Driver] 1700000001"#,
+            #""RetinaMode"="n""#,
+            #""LeftCommandIsCtrl"="Y""#,
+            #""ScrollMomentum"="n""#,
+            ""
+        ].joined(separator: "\n")
         try updated.write(to: userReg, atomically: true, encoding: .utf8)
 
         #expect(WineRegistryFile.readValue(bottleURL: bottleURL, key: macDriverKey, valueName: "RetinaMode") == "n")
@@ -154,7 +154,7 @@ final class PerformanceOptimizationsTests {
         try Data([0xFF, 0xD8, 0xFF]).write(to: headerURL)
 
         let first = SteamArtworkIndex.cached(steamRoot: steamRoot)
-        #expect(first.artworkURL(appID: 12345)?.lastPathComponent == "header.jpg")
+        #expect(first.artworkURL(appID: 12_345)?.lastPathComponent == "header.jpg")
 
         // Adding another app folder updates librarycache's mtime and invalidates cache.
         let secondAppDir = cacheDir.appending(path: "67890")
@@ -167,7 +167,7 @@ final class PerformanceOptimizationsTests {
         try Data([0xFF, 0xD8, 0xFF]).write(to: secondHeader)
 
         let refreshed = SteamArtworkIndex.cached(steamRoot: steamRoot)
-        #expect(refreshed.artworkURL(appID: 67890)?.lastPathComponent == "header.jpg")
+        #expect(refreshed.artworkURL(appID: 67_890)?.lastPathComponent == "header.jpg")
     }
 
     @Test("Wine.isAlreadyImported overlays multiple recent scopes across sequential launches")
@@ -217,7 +217,7 @@ final class PerformanceOptimizationsTests {
         content += "[Software\\\\Wine\\\\DupTest] 1700000000\r\n"
         content += "\"First\"=\"one\"\r\n"
         content += "\"Shared\"=\"stale\"\r\n\r\n"
-        for idx in 0 ..< 8000 {
+        for idx in 0 ..< 8_000 {
             content += "[Software\\\\Classes\\\\CLSID\\\\{\(idx)-0000-0000-0000-000000000001}] 1700000000\r\n"
             content += "@=\"UnusedClass\(idx)\"\r\n"
             content += "\"ThreadingModel\"=\"Both\"\r\n\r\n"
@@ -256,7 +256,7 @@ final class PerformanceOptimizationsTests {
         let first = SteamPlaytimeReader.records(in: configURL)
         #expect(first.count == 1)
         #expect(first.first?.appID == 730)
-        #expect(first.first?.total == 7200)
+        #expect(first.first?.total == 7_200)
         #expect(SteamPlaytimeReader.records(in: configURL) == first)
 
         try Data(vdfForPlaytime(150).utf8).write(to: configURL)
@@ -264,7 +264,7 @@ final class PerformanceOptimizationsTests {
             [.modificationDate: Date().addingTimeInterval(2)],
             ofItemAtPath: configURL.path(percentEncoded: false)
         )
-        #expect(SteamPlaytimeReader.records(in: configURL).first?.total == 9000)
+        #expect(SteamPlaytimeReader.records(in: configURL).first?.total == 9_000)
     }
 
     @Test("Wine.listProcesses short-circuits idle bottles without spawning tasklist.exe")

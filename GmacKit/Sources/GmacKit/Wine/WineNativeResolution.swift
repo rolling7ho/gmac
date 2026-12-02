@@ -48,10 +48,58 @@ extension Wine {
     /// `LogPixels` for a 2x display: 192 DPI.
     static let nativeResolutionDPI = "dword:000000c0"
 
+    private struct CachedGamingImport {
+        let body: String
+        let importedAt: ContinuousClock.Instant
+    }
+
+    @MainActor
+    private static var recentGamingImports: [URL: CachedGamingImport] = [:]
+
+    private static let gamingImportMemoWindow: Duration = .seconds(30)
+
     /// 32-bit programs read the same key: Wine links its `Wow6432Node` twin to it.
     private static let executionOptionsKeys = [
         #"Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options"#
     ]
+
+    /// Clears the short-lived memoized gaming registry body after config edits.
+    @MainActor
+    public static func invalidateRecentGamingImport(for bottleURL: URL) {
+        recentGamingImports.removeValue(forKey: bottleURL.standardizedFileURL)
+    }
+
+    @MainActor
+    static func recordRecentGamingImport(for bottleURL: URL, body: String) {
+        guard !body.isEmpty else { return }
+        recentGamingImports[bottleURL.standardizedFileURL] = CachedGamingImport(
+            body: body,
+            importedAt: .now
+        )
+    }
+
+    /// Returns the unimported gaming registry section body, or empty when nothing changed
+    /// since the last successful import within `gamingImportMemoWindow`.
+    @MainActor
+    static func gamingDocumentBody(bottle: Bottle, gameExecutables: [String] = []) -> String {
+        WineGameMode.apply()
+        let executables = dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
+        let body = nativeResolutionDocument(bottle: bottle, resolvedExecutables: executables)
+            + steamAutostartRemoval(bottle: bottle)
+            + steamGPURecovery(bottle: bottle)
+            + steamSmoothScrollDefault(bottle: bottle)
+            + steamVideoDecodeDefault(bottle: bottle)
+            + commandKeyDocument(bottle: bottle)
+            + WineGameInput.document(bottle: bottle, resolvedExecutables: executables)
+        guard !body.isEmpty else { return "" }
+        let key = bottle.url.standardizedFileURL
+        if let cached = recentGamingImports[key],
+           cached.body == body,
+           cached.importedAt.duration(to: .now) < gamingImportMemoWindow {
+            return ""
+        }
+        return body
+    }
 
     /// Readies the runtime and the bottle for a game: the Game Mode bundle,
     /// then native resolution.

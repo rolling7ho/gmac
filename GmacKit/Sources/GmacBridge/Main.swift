@@ -52,6 +52,7 @@ struct GmacBridgeMain {
             }
             await group.waitForAll()
         }
+        await router.cleanupPrewarmedBottles()
     }
 
     private static func stdinLines() -> AsyncStream<Data> {

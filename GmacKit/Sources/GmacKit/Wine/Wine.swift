@@ -522,6 +522,58 @@ public class Wine {
     /// - Returns: The environment and `wine64` arguments the launch runs with.
     /// - Throws: An error if a backend's files cannot be deployed or the DLL override import
     ///   cannot be started. A failed font alias import is only logged.
+    /// Coalesces pending CJK font aliases and memoized gaming settings into a single `reg import`.
+    @MainActor
+    static func prepareStartupRegistry(
+        bottle: Bottle,
+        gameExecutables: [String] = [],
+        importer: RegistryImporter = { try await importRegistry(document: $0, bottle: $1) }
+    ) async {
+        let bottleURL = bottle.url
+        let fontBody = await Task.detached(priority: .userInitiated) {
+            CJKFontReplacements.pendingBody(bottleURL: bottleURL)
+        }.value
+        let gamingBody = gamingDocumentBody(bottle: bottle, gameExecutables: gameExecutables)
+
+        let combinedBody: String
+        switch (!fontBody.isEmpty, !gamingBody.isEmpty) {
+        case (true, true):
+            combinedBody = fontBody + "\r\n" + gamingBody
+        case (true, false):
+            combinedBody = fontBody
+        case (false, true):
+            combinedBody = gamingBody
+        case (false, false):
+            return
+        }
+
+        do {
+            try await importer("Windows Registry Editor Version 5.00\r\n\r\n" + combinedBody, bottle)
+            if !gamingBody.isEmpty {
+                recordRecentGamingImport(for: bottleURL, body: gamingBody)
+            }
+        } catch {
+            logger.error(
+                "Startup registry preparation failed for '\(bottle.settings.name)': \(error.localizedDescription)"
+            )
+        }
+    }
+
+    @MainActor
+    private static func prepareLaunchRegistry(
+        bottle: Bottle,
+        gameExecutables: [String],
+        importer: RegistryImporter?
+    ) async {
+        if let importer {
+            // Preserve separate import stages when tests inject a custom importer recorder.
+            await syncCJKFontReplacements(bottle: bottle, importer: importer)
+            await prepareGaming(bottle: bottle, gameExecutables: gameExecutables, importer: importer)
+        } else {
+            await prepareStartupRegistry(bottle: bottle, gameExecutables: gameExecutables)
+        }
+    }
+
     @MainActor
     static func prepareProgramLaunch(
         at url: URL, args: [String] = [], bottle: Bottle, environment: [String: String] = [:],
@@ -533,19 +585,10 @@ public class Wine {
         recommendedBackend: GraphicsBackend = GraphicsBackendResolver.resolve(),
         builtinD3D12IsD3DMetal: Bool = GPTKImporter.isDeployed(),
         overrideWriter: DLLOverrideWriter = { try await syncDLLOverrides(bottle: $0, scopes: $1) },
-        importer: RegistryImporter = { try await importRegistry(document: $0, bottle: $1) }
+        importer: RegistryImporter? = nil
     ) async throws -> PreparedLaunch {
-        // Font aliases first, before any setting is read: their import can take
-        // a few seconds, and a setting changed during it would leave this launch
-        // with one backend's files and another's environment. It must finish
-        // before the program starts, since a process reads the aliases once, and
-        // like every Wine process it reconciles the user profile before starting.
-        await syncCJKFontReplacements(bottle: bottle, importer: importer)
-
-        // Retina mode, DPI and the game bundle are read once per process too,
-        // so they go in before anything starts.
         let games = overridesApplyToDescendants ? descendantExecutables : []
-        await prepareGaming(bottle: bottle, gameExecutables: games, importer: importer)
+        await prepareLaunchRegistry(bottle: bottle, gameExecutables: games, importer: importer)
 
         // The effective backend for this launch: a program-level override wins
         // over the bottle setting, and `.recommended` resolves to its concrete
@@ -1014,6 +1057,81 @@ public class Wine {
         }
     }
 
+    /// Starts a persistent `wineserver` (`-p=180`) and completes initial service boot
+    /// (`cmd.exe /c exit 0`) so the next launch skips cold prefix bootstrap overhead.
+    @discardableResult
+    public nonisolated static func prewarmPrefix(at bottleURL: URL) -> Bool {
+        let fileManager = FileManager.default
+        let winePath = wineBinary.path(percentEncoded: false)
+        let wineserverPath = wineserverBinary.path(percentEncoded: false)
+        let userRegPath = bottleURL.appending(path: "user.reg").path(percentEncoded: false)
+        guard fileManager.isExecutableFile(atPath: winePath),
+              fileManager.isExecutableFile(atPath: wineserverPath),
+              fileManager.fileExists(atPath: userRegPath)
+        else {
+            return false
+        }
+
+        let prefixPath = bottleURL.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+        var environment = ProcessInfo.processInfo.environment
+        environment["WINEPREFIX"] = prefixPath
+        environment["WINEDEBUG"] = "-all"
+
+        guard runPrewarmProcess(
+            executableURL: wineserverBinary,
+            arguments: ["-p=180"],
+            environment: environment,
+            timeout: 1.0,
+            terminateOnTimeout: false
+        ) != nil
+        else {
+            return false
+        }
+
+        let exitStatus = runPrewarmProcess(
+            executableURL: wineBinary,
+            arguments: ["cmd.exe", "/c", "exit", "0"],
+            environment: environment,
+            timeout: 15.0,
+            terminateOnTimeout: true
+        )
+        return exitStatus == 0
+    }
+
+    private nonisolated static func runPrewarmProcess(
+        executableURL: URL,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval,
+        terminateOnTimeout: Bool
+    ) -> Int32? {
+        let process = Process()
+        process.executableURL = executableURL
+        process.arguments = arguments
+        process.currentDirectoryURL = executableURL.deletingLastPathComponent()
+        process.environment = environment
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return nil
+        }
+        let deadline = Date().addingTimeInterval(timeout)
+        while process.isRunning, Date() < deadline {
+            Thread.sleep(forTimeInterval: terminateOnTimeout ? 0.05 : 0.02)
+        }
+        if process.isRunning {
+            if terminateOnTimeout {
+                process.terminate()
+                return nil
+            }
+            return 0
+        }
+        return process.terminationStatus
+    }
+
     /// Installs DXVK libraries into a bottle's Windows system directories.
     ///
     /// DXVK translates DirectX 9/10/11 calls to Vulkan, often providing better
@@ -1460,6 +1578,10 @@ public class Wine {
     ///   graphics backend is `.dxmt`.
     @MainActor
     public static func enableDXMT(bottle: Bottle) throws {
+        if bottle.settings.shaderCacheEnabled {
+            let cacheDir = dxmtShaderCacheDirectory(for: bottle)
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        }
         try enableDXMT(payloadRoot: Wine.dxmtFolder, prefixRoot: bottle.url)
     }
 

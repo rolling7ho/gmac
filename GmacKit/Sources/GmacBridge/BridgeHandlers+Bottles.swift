@@ -121,6 +121,7 @@ extension BridgeRouter {
                 try? savePCIcons(icons)
             }
 
+            HomeSummaryCache.shared.invalidate()
             return encodeBottleSummary(bottle, icons: icons)
         } catch {
             try? FileManager.default.removeItem(at: newBottleURL)
@@ -150,6 +151,7 @@ extension BridgeRouter {
 
         bottle.settings.name = trimmedName
         bottle.saveBottleSettings()
+        HomeSummaryCache.shared.invalidate()
 
         let icons = loadPCIcons()
         return encodeBottleSummary(bottle, icons: icons)
@@ -183,6 +185,7 @@ extension BridgeRouter {
             try? savePCIcons(icons)
         }
 
+        HomeSummaryCache.shared.invalidate()
         return .object(["deleted": .bool(true)])
     }
 
@@ -199,6 +202,7 @@ extension BridgeRouter {
         var icons = loadPCIcons()
         icons[canonical] = icon
         try savePCIcons(icons)
+        HomeSummaryCache.shared.invalidate()
 
         return .object([
             "path": .string(rawPath),
@@ -236,6 +240,7 @@ extension BridgeRouter {
         }
 
         bottlesList.paths = reordered
+        HomeSummaryCache.shared.invalidate()
         let encodedPaths = bottlesList.paths.map { JSONValue.string($0.path(percentEncoded: false)) }
         return .object(["paths": .array(encodedPaths)])
     }

@@ -96,12 +96,24 @@ enum CJKFontReplacements {
         return missing(collectionInstalled: true, existingNames: existingNames)
     }
 
-    /// A `.reg` that adds `replacements` and leaves the key's other values alone.
-    static func registryDocument(for replacements: [FontReplacement]) -> String {
-        var lines = ["Windows Registry Editor Version 5.00", "", "[\(registryKey)]"]
+    /// A `.reg` body (without header) that adds `replacements` and leaves other values alone.
+    static func registryBody(for replacements: [FontReplacement]) -> String {
+        var lines = ["[\(registryKey)]"]
         lines += replacements.map { "\"\($0.alias)\"=\"\($0.font)\"" }
         lines.append("")
         return lines.joined(separator: "\r\n")
+    }
+
+    /// Pending font alias section body for `bottleURL`, or empty if nothing is missing.
+    static func pendingBody(bottleURL: URL) -> String {
+        let missing = pending(bottleURL: bottleURL)
+        guard !missing.isEmpty else { return "" }
+        return registryBody(for: missing)
+    }
+
+    /// A `.reg` that adds `replacements` and leaves the key's other values alone.
+    static func registryDocument(for replacements: [FontReplacement]) -> String {
+        "Windows Registry Editor Version 5.00\r\n\r\n" + registryBody(for: replacements)
     }
 }
 

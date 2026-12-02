@@ -88,6 +88,14 @@ extension BridgeRouter {
     func homeSummary() async -> JSONValue {
         var bottlesList = BottleData()
         let availableBottles = bottlesList.loadBottles().filter(\.isAvailable)
+        let bottleURLs = availableBottles.map(\.url)
+        let fingerprint = await Task.detached(priority: .userInitiated) {
+            HomeSummaryCache.computeFingerprint(for: bottleURLs)
+        }.value
+        if let cached = HomeSummaryCache.shared.lookup(matching: fingerprint) {
+            return cached
+        }
+
         let inputs = availableBottles.map { bottle in
             BottleHomeInput(
                 url: bottle.url,
@@ -102,7 +110,7 @@ extension BridgeRouter {
 
         let launcherEntries = Self.encodeLaunchers(detected: aggregation.launchers)
 
-        return .object([
+        let response: JSONValue = .object([
             "stats": .object([
                 "totalPlaytimeSeconds": .double(aggregation.totalPlaytimeSeconds),
                 "lastTwoWeeksSeconds": .double(aggregation.lastTwoWeeksSeconds),
@@ -117,6 +125,8 @@ extension BridgeRouter {
             "allGames": .array(aggregation.allGames.map { $0.toJSON() }),
             "launchers": .array(launcherEntries)
         ])
+        HomeSummaryCache.shared.store(fingerprint: fingerprint, response: response)
+        return response
     }
 
     @MainActor
@@ -134,6 +144,8 @@ extension BridgeRouter {
         guard let bottle = bottles.first(where: { Self.canonicalBottlePath($0.url) == targetCanonical }) else {
             throw BridgeError.operationFailed("PC not found.")
         }
+        SteamLaunchTracker.shared.clearPrewarmed(bottlePath: targetCanonical)
+        HomeSummaryCache.shared.invalidate()
 
         switch launchKind {
         case "steam":

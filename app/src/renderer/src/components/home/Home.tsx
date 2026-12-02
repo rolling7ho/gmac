@@ -804,7 +804,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const [mockHomeSummary, setMockHomeSummary] = useState<HomeSummary | null>(null)
 
   useEffect(() => {
-    if (!isMockMode) {
+    if (!isMockMode || !(import.meta.env.DEV || import.meta.env.VITE_ENABLE_MOCK_UI === '1')) {
       setMockHomeSummary(null)
       return
     }

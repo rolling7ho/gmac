@@ -54,6 +54,8 @@ extension BridgeRouter {
             bottle.settings.pinnedDeviceName
         )
         bottle.saveBottleSettings()
+        Wine.invalidateRecentGamingImport(for: bottle.url)
+        HomeSummaryCache.shared.invalidate()
         if currentAudio != previousAudio {
             await Wine.syncAudioRegistry(bottle: bottle)
         }

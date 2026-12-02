@@ -133,6 +133,10 @@ struct BridgeRouter: Sendable {
             try await launchHomeItem(requestID: requestID, params: params)
         case "home.launcherStatus":
             await launcherStatus(params: params)
+        case "home.prewarm":
+            await prewarmBottle(params: params)
+        case "home.cleanupPrewarm":
+            await cleanupPrewarmedBottles()
         default:
             nil
         }

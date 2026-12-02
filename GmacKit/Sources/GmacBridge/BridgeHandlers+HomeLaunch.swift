@@ -309,42 +309,6 @@ extension BridgeRouter {
     }
 }
 
-@MainActor
-final class SteamLaunchTracker {
-    static let shared = SteamLaunchTracker()
-
-    private var launchingUntil: [String: Date] = [:]
-
-    private init() {}
-
-    func markLaunching(bottlePath: String, duration: TimeInterval = 90) {
-        launchingUntil[bottlePath] = Date.now.addingTimeInterval(duration)
-    }
-
-    func clearLaunching(bottlePath: String) {
-        launchingUntil.removeValue(forKey: bottlePath)
-    }
-
-    func clearAllLaunching() {
-        launchingUntil.removeAll()
-    }
-
-    func isLaunching(bottlePath: String) -> Bool {
-        pruneExpired()
-        return launchingUntil[bottlePath] != nil
-    }
-
-    func isAnyLaunching() -> Bool {
-        pruneExpired()
-        return !launchingUntil.isEmpty
-    }
-
-    private func pruneExpired() {
-        let now = Date.now
-        launchingUntil = launchingUntil.filter { $0.value > now }
-    }
-}
-
 private final class LaunchSpawnGate: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, any Error>?

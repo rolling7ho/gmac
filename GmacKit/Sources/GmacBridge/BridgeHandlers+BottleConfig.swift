@@ -111,7 +111,8 @@ extension BridgeRouter {
             bottleURL: bottleURL,
             key: #"HKCU\Control Panel\Desktop"#,
             valueName: "LogPixels"
-        ) else {
+        )
+        else {
             return 96
         }
         let lower = raw.lowercased()

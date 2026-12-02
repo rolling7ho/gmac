@@ -80,7 +80,7 @@ extension Program {
     func prepareLaunch(
         args: [String],
         overrideWriter: Wine.DLLOverrideWriter = { try await Wine.syncDLLOverrides(bottle: $0, scopes: $1) },
-        importer: Wine.RegistryImporter = { try await Wine.importRegistry(document: $0, bottle: $1) },
+        importer: Wine.RegistryImporter? = nil,
         bootstrapper: Wine.PrefixBootstrapper = { try await Wine.bootstrapPrefix(bottle: $0) }
     ) async throws -> Wine.PreparedLaunch {
         try await Wine.prepareBottlePrefix(bottle: bottle, bootstrapper: bootstrapper)

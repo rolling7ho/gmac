@@ -203,9 +203,18 @@ extension BridgeRouter {
     func runningBottlesSummary() async -> JSONValue {
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles().filter(\.isAvailable)
+        let tracker = SteamLaunchTracker.shared
         var runningNames: [String] = []
         for bottle in bottles where await Wine.isWineserverRunning(for: bottle) {
-            runningNames.append(bottle.settings.name)
+            let canonical = Self.canonicalBottlePath(bottle.url)
+            let isUnusedPrewarm = !tracker.isLaunching(bottlePath: canonical) && (
+                tracker.isPrewarming(bottlePath: canonical)
+                    || (tracker.isPrewarmed(bottlePath: canonical)
+                        && HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0)
+            )
+            if !isUnusedPrewarm {
+                runningNames.append(bottle.settings.name)
+            }
         }
         return .object([
             "runningCount": .int(runningNames.count),

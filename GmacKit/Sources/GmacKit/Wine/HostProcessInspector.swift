@@ -107,21 +107,6 @@ public enum HostProcessInspector {
         return sawUnknownPrefix ? nil : false
     }
 
-    /// Returns the number of running Wine `.exe` processes on the host,
-    /// optionally scoped to `bottleURL`.
-    public static func runningWineExeCount(
-        inBottleAt bottleURL: URL? = nil,
-        maxAge: TimeInterval = defaultTTL
-    ) -> Int {
-        let targetPrefix = bottleURL.map(canonicalPath)
-        return snapshot(maxAge: maxAge).count { entry in
-            guard entry.argv0.lowercased().hasSuffix(".exe") else { return false }
-            guard let targetPrefix else { return true }
-            guard let rawPrefix = entry.winePrefix, !rawPrefix.isEmpty else { return false }
-            return canonicalPath(URL(filePath: rawPrefix)) == targetPrefix
-        }
-    }
-
     private static func isWineserverEntry(_ entry: Entry) -> Bool {
         entry.execPath.hasSuffix("/wineserver") || entry.commandLine.contains("/bin/wineserver")
     }
@@ -300,6 +285,59 @@ public enum HostProcessInspector {
             defer { lock.unlock() }
             stored = entries
             storedAt = Date()
+        }
+    }
+}
+
+extension HostProcessInspector {
+    /// Background Wine system processes spawned automatically during `wineserver` boot.
+    public static let wineSystemDaemons: Set<String> = [
+        "services.exe",
+        "winedevice.exe",
+        "plugplay.exe",
+        "svchost.exe",
+        "rpcss.exe",
+        "explorer.exe",
+        "conhost.exe",
+        "tabtip.exe"
+    ]
+
+    /// Returns the number of running Wine `.exe` processes on the host,
+    /// optionally scoped to `bottleURL`.
+    public static func runningWineExeCount(
+        inBottleAt bottleURL: URL? = nil,
+        maxAge: TimeInterval = defaultTTL
+    ) -> Int {
+        countWineExes(inBottleAt: bottleURL, maxAge: maxAge, excluding: [])
+    }
+
+    /// Returns the number of running user/game Wine `.exe` processes on the host,
+    /// excluding background Wine system daemons such as `services.exe` and `winedevice.exe`.
+    public static func runningUserWineExeCount(
+        inBottleAt bottleURL: URL? = nil,
+        maxAge: TimeInterval = defaultTTL
+    ) -> Int {
+        countWineExes(inBottleAt: bottleURL, maxAge: maxAge, excluding: wineSystemDaemons)
+    }
+
+    private static func countWineExes(
+        inBottleAt bottleURL: URL?,
+        maxAge: TimeInterval,
+        excluding ignoredImages: Set<String>
+    ) -> Int {
+        let targetPrefix = bottleURL.map(canonicalPath)
+        return snapshot(maxAge: maxAge).count { entry in
+            let lowerArgv0 = entry.argv0.lowercased()
+            guard lowerArgv0.hasSuffix(".exe") else { return false }
+            if !ignoredImages.isEmpty {
+                let image = lowerArgv0.split { $0 == "\\" || $0 == "/" }.last ?? Substring(lowerArgv0)
+                if ignoredImages.contains(String(image)) {
+                    return false
+                }
+            }
+            guard let targetPrefix else { return true }
+            guard let rawPrefix = entry.winePrefix, !rawPrefix.isEmpty else { return false }
+            return canonicalPath(URL(filePath: rawPrefix)) == targetPrefix
         }
     }
 }
