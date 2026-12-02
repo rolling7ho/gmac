@@ -200,13 +200,10 @@ public extension Process {
         switch kind {
         case .stdout:
             continuation.yield(.message(line))
-            guard !line.isEmpty else { return }
-            Logger.wineKit.info("\(line, privacy: .public)")
         case .stderr:
             continuation.yield(.error(line))
-            guard !line.isEmpty else { return }
-            Logger.wineKit.warning("\(line, privacy: .public)")
         }
+        guard !line.isEmpty else { return }
         fileHandle?.writeWineLog(line: line)
     }
 

@@ -69,25 +69,21 @@ open class WineSteamClientDriver: SteamClientDriver {
         self.bottle = bottle
     }
 
-    /// Reads `ps` rather than spawning `tasklist.exe`, which is a whole Wine
-    /// process: polled every couple of seconds, the wait for a cold Steam
-    /// client spent dozens of them competing with the client it was waiting
-    /// for. Wine's processes carry their Windows image name in the host
-    /// process list, so this answers "nothing is running yet" for free.
+    /// Reads host Wine `.exe` image names via Darwin process inspection rather
+    /// than spawning `/bin/ps` or `tasklist.exe` during polling.
     open func hostWineImageNames() async -> Set<String> {
-        await Task.detached {
-            let process = Process()
-            process.executableURL = URL(filePath: "/bin/ps")
-            process.arguments = ["-Ao", "comm="]
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
-            guard (try? process.run()) != nil else { return [] }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard let output = String(bytes: data, encoding: .utf8) else { return [] }
-            return Self.exeImageNames(inProcessListing: output)
-        }.value
+        let entries = HostProcessInspector.snapshot()
+        var names: Set<String> = []
+        for entry in entries {
+            let candidate = entry.argv0.isEmpty ? entry.execPath : entry.argv0
+            let name = (candidate.split(separator: "\\").last ?? Substring(candidate))
+                .split(separator: "/").last?
+                .lowercased() ?? ""
+            if name.hasSuffix(".exe") {
+                names.insert(name)
+            }
+        }
+        return names
     }
 
     /// The lower-cased `.exe` names in a `ps -Ao comm=` listing.

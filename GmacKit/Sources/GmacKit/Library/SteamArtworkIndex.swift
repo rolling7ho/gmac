@@ -35,6 +35,65 @@ public struct SteamArtworkIndex: Sendable {
     /// The first direct `.jpg` in each App ID's own folder, which is the icon.
     private let directJPGByApp: [Int: URL]
 
+    private struct IndexCacheEntry {
+        let mtimeSec: Int
+        let mtimeNsec: Int
+        let cachedAt: Date
+        let index: SteamArtworkIndex
+    }
+
+    private static let indexCache = IndexCache()
+
+    /// Returns a cached index for `steamRoot` when `appcache/librarycache` has
+    /// not changed within the short cache window, avoiding repeated tree walks
+    /// across rapid `home.summary` refreshes.
+    public static func cached(steamRoot: URL) -> SteamArtworkIndex {
+        let cacheDir = steamRoot.appending(path: "appcache").appending(path: "librarycache")
+        let key = cacheDir.standardizedFileURL.path(percentEncoded: false)
+        var dirStat = stat()
+        let hasStat = stat(key, &dirStat) == 0
+        let mtimeSec = hasStat ? dirStat.st_mtimespec.tv_sec : 0
+        let mtimeNsec = hasStat ? dirStat.st_mtimespec.tv_nsec : 0
+        if let existing = indexCache.get(key: key, mtimeSec: mtimeSec, mtimeNsec: mtimeNsec, maxAge: 10) {
+            return existing
+        }
+        let built = SteamArtworkIndex(steamRoot: steamRoot)
+        indexCache.store(built, key: key, mtimeSec: mtimeSec, mtimeNsec: mtimeNsec)
+        return built
+    }
+
+    private final class IndexCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var entries: [String: IndexCacheEntry] = [:]
+
+        func get(key: String, mtimeSec: Int, mtimeNsec: Int, maxAge: TimeInterval) -> SteamArtworkIndex? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard let entry = entries[key],
+                  entry.mtimeSec == mtimeSec,
+                  entry.mtimeNsec == mtimeNsec,
+                  Date().timeIntervalSince(entry.cachedAt) < maxAge
+            else {
+                return nil
+            }
+            return entry.index
+        }
+
+        func store(_ index: SteamArtworkIndex, key: String, mtimeSec: Int, mtimeNsec: Int) {
+            lock.lock()
+            defer { lock.unlock() }
+            if entries.count > 16 {
+                entries.removeAll(keepingCapacity: true)
+            }
+            entries[key] = IndexCacheEntry(
+                mtimeSec: mtimeSec,
+                mtimeNsec: mtimeNsec,
+                cachedAt: Date(),
+                index: index
+            )
+        }
+    }
+
     /// Builds an index of every file under the Steam library cache.
     ///
     /// - Parameter steamRoot: The directory that contains `appcache`.

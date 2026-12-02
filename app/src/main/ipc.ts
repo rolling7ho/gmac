@@ -170,12 +170,30 @@ function expandHomePath(targetPath: string): string {
   return targetPath
 }
 
-export function registerIpcHandlers(bridge: GmacBridgeClient): void {
+export interface StartupPrefetch {
+  bottles?: Promise<BottleSummary[]>
+  homeSummary?: Promise<HomeSummary | null>
+  settings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>
+}
+
+export function registerIpcHandlers(
+  bridge: GmacBridgeClient,
+  startupPrefetch: StartupPrefetch = {}
+): void {
   registerSupportIpcHandlers(bridge)
   let freshBottles: BottleSummary[] = []
   let freshAppSettings: AppSettingsData = defaultAppSettings()
   const freshBottleConfigs = new Map<string, BottleConfig>()
   const freshGameSettings = new Map<string, GameSettingsData>()
+  let pendingBottles = startupPrefetch.bottles
+  let pendingHomeSummary = startupPrefetch.homeSummary
+  let pendingSettings = startupPrefetch.settings
+
+  const invalidateStartupPrefetch = () => {
+    pendingBottles = undefined
+    pendingHomeSummary = undefined
+    pendingSettings = undefined
+  }
 
   bridge.onProgress((event) => {
     emitProgress(event)
@@ -221,6 +239,11 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
     if (!bridge.isAvailable()) {
       return []
     }
+    if (pendingBottles) {
+      const prefetched = pendingBottles
+      pendingBottles = undefined
+      return await prefetched
+    }
     try {
       return await bridge.request<BottleSummary[]>('library.list')
     } catch {
@@ -232,6 +255,14 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
     if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
       return defaultHomeSummary(freshBottles.length)
     }
+    if (pendingHomeSummary) {
+      const prefetched = pendingHomeSummary
+      pendingHomeSummary = undefined
+      const summary = await prefetched
+      if (summary) {
+        return summary
+      }
+    }
     try {
       return await bridge.request<HomeSummary>('home.summary')
     } catch {
@@ -242,6 +273,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.LAUNCH_HOME_ITEM,
     async (_event, request: LaunchHomeItemRequest): Promise<LaunchHomeItemResult> => {
+      invalidateStartupPrefetch()
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         return { launched: true, alreadyRunning: false }
       }
@@ -256,17 +288,39 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
 
   ipcMain.handle(
     IPC_CHANNELS.GET_LAUNCHER_STATUS,
-    async (_event, bottlePath?: string | null): Promise<LauncherStatus> => {
+    async (
+      _event,
+      bottlePath?: string | null,
+      programName?: string | null
+    ): Promise<LauncherStatus> => {
       if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
-        return { steamRunning: false, steamUiReady: false, steamLaunching: false }
+        return {
+          steamRunning: false,
+          steamUiReady: false,
+          steamLaunching: false,
+          wineserverRunning: false,
+          activeWineProcesses: 0,
+          programRunning: null
+        }
       }
       try {
-        return await bridge.request<LauncherStatus>(
-          'home.launcherStatus',
-          bottlePath ? { bottlePath } : {}
-        )
+        const params: Record<string, unknown> = {}
+        if (bottlePath) {
+          params.bottlePath = bottlePath
+        }
+        if (programName) {
+          params.programName = programName
+        }
+        return await bridge.request<LauncherStatus>('home.launcherStatus', params)
       } catch {
-        return { steamRunning: false, steamUiReady: false, steamLaunching: false }
+        return {
+          steamRunning: false,
+          steamUiReady: false,
+          steamLaunching: false,
+          wineserverRunning: false,
+          activeWineProcesses: 0,
+          programRunning: null
+        }
       }
     }
   )
@@ -274,6 +328,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.CREATE_BOTTLE,
     async (_event, name: string, icon?: string | null): Promise<BottleSummary> => {
+      invalidateStartupPrefetch()
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         const trimmed = name.trim()
         if (!trimmed) {
@@ -300,6 +355,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.RENAME_BOTTLE,
     async (_event, path: string, name: string): Promise<BottleSummary> => {
+      invalidateStartupPrefetch()
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         const trimmed = name.trim()
         if (!trimmed) {
@@ -320,6 +376,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.DELETE_BOTTLE,
     async (_event, path: string): Promise<{ deleted: boolean }> => {
+      invalidateStartupPrefetch()
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         freshBottles = freshBottles.filter((bottle) => bottle.path !== path)
         return { deleted: true }
@@ -347,6 +404,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.REORDER_BOTTLES,
     async (_event, paths: string[]): Promise<{ paths: string[] }> => {
+      invalidateStartupPrefetch()
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         const byPath = new Map(freshBottles.map((bottle) => [bottle.path, bottle]))
         const reordered: BottleSummary[] = []
@@ -441,9 +499,10 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
       return { ...freshAppSettings, openAtLogin: loginItem }
     }
     try {
-      const bridgeSettings = await bridge.request<Omit<AppSettingsData, 'openAtLogin'>>(
-        'settings.get'
-      )
+      const prefetched = pendingSettings ? await pendingSettings : null
+      pendingSettings = undefined
+      const bridgeSettings =
+        prefetched ?? (await bridge.request<Omit<AppSettingsData, 'openAtLogin'>>('settings.get'))
       return { ...bridgeSettings, openAtLogin: loginItem }
     } catch {
       return { ...defaultAppSettings(), openAtLogin: loginItem }
@@ -453,6 +512,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.UPDATE_APP_SETTINGS,
     async (_event, patch: Partial<AppSettingsData>): Promise<AppSettingsData> => {
+      pendingSettings = undefined
       if (typeof patch.openAtLogin === 'boolean' && process.platform === 'darwin') {
         app.setLoginItemSettings({ openAtLogin: patch.openAtLogin })
       }
@@ -630,6 +690,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.IMPORT_LEGACY_BOTTLES,
     async (_event, paths: string[]): Promise<ImportBottlesResult> => {
+      invalidateStartupPrefetch()
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         return { importedCount: paths.length }
       }
@@ -640,6 +701,7 @@ export function registerIpcHandlers(bridge: GmacBridgeClient): void {
   ipcMain.handle(
     IPC_CHANNELS.SETUP_LAUNCHER,
     async (_event, launcher: string, graphicsChoice: string): Promise<LauncherSetupResult> => {
+      invalidateStartupPrefetch()
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         emitProgress({
           requestMethod: 'launcher.setup',

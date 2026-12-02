@@ -21,60 +21,55 @@ import Foundation
 public extension SteamLauncher {
     /// Whether `steam.exe` is running in the bottle.
     ///
-    /// Without a `steam.exe` anywhere on the host the answer is no, and no Wine
-    /// process is started to find that out.
+    /// Resolves directly from `KERN_PROCARGS2` (`steam.exe` + `WINEPREFIX`)
+    /// when available, falling back to `tasklist.exe` only when a host
+    /// `steam.exe` has an unreadable `WINEPREFIX`.
     @MainActor
     static func isClientRunning(bottle: Bottle, hostSteamPIDs: Set<Int32>) async -> Bool {
         guard !hostSteamPIDs.isEmpty else {
             return false
+        }
+        if let running = HostProcessInspector.isProcessRunning(
+            imageName: "steam.exe",
+            inBottleAt: bottle.url
+        ) {
+            return running
         }
         return await WineSteamClientDriver(bottle: bottle).processList()
             .contains { $0.imageName.lowercased() == "steam.exe" }
     }
 
     /// The host process IDs of every process whose Windows image is `steam.exe`,
-    /// in any bottle. Wine's processes carry their Windows path in the host
-    /// process list, so this costs one `ps` and no Wine process.
+    /// in any bottle. Reads kernel process metadata directly without spawning `ps`.
     static func hostSteamPIDs() async -> Set<Int32> {
-        let output = await hostProcessListing()
-        return steamPIDs(inProcessListing: output)
+        imagePIDs(named: "steam.exe", in: HostProcessInspector.snapshot())
     }
 
     /// The host process IDs of every process whose Windows image is
     /// `steamwebhelper.exe`, in any bottle.
     static func hostSteamWebHelperPIDs() async -> Set<Int32> {
-        let output = await hostProcessListing()
-        return steamWebHelperPIDs(inProcessListing: output)
+        imagePIDs(named: "steamwebhelper.exe", in: HostProcessInspector.snapshot())
     }
 
     /// The host process IDs of every `steam.exe` and `steamwebhelper.exe`,
-    /// read from one process listing.
-    ///
-    /// Status polling asked for both on every tick, and each request spawned
-    /// its own `ps`. They are two answers to the same reading.
+    /// read from one process snapshot.
     static func hostSteamProcessIDs() async -> (steam: Set<Int32>, webHelper: Set<Int32>) {
-        let output = await hostProcessListing()
+        let entries = HostProcessInspector.snapshot()
         return (
-            steam: steamPIDs(inProcessListing: output),
-            webHelper: steamWebHelperPIDs(inProcessListing: output)
+            steam: imagePIDs(named: "steam.exe", in: entries),
+            webHelper: imagePIDs(named: "steamwebhelper.exe", in: entries)
         )
     }
 
-    private static func hostProcessListing() async -> String {
-        await Task.detached {
-            let process = Process()
-            process.executableURL = URL(filePath: "/bin/ps")
-            process.arguments = ["-Ao", "pid=,comm="]
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
-            guard (try? process.run()) != nil else {
-                return ""
-            }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            return String(bytes: data, encoding: .utf8) ?? ""
-        }.value
+    private static func imagePIDs(
+        named imageName: String,
+        in entries: [HostProcessInspector.Entry]
+    ) -> Set<Int32> {
+        let target = imageName.lowercased()
+        return Set(entries.compactMap { entry -> Int32? in
+            let image = entry.argv0.split(separator: "\\").last ?? Substring(entry.argv0)
+            return image.lowercased() == target ? entry.pid : nil
+        })
     }
 
     /// The IDs in a `ps -Ao pid=,comm=` listing whose command is a Windows

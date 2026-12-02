@@ -26,7 +26,8 @@ const gmacApi: GmacApi = {
   setThemePreference: (theme) => ipcRenderer.invoke(IPC_CHANNELS.SET_THEME_PREFERENCE, theme),
   getHomeSummary: () => ipcRenderer.invoke(IPC_CHANNELS.GET_HOME_SUMMARY),
   launchHomeItem: (request) => ipcRenderer.invoke(IPC_CHANNELS.LAUNCH_HOME_ITEM, request),
-  getLauncherStatus: (bottlePath) => ipcRenderer.invoke(IPC_CHANNELS.GET_LAUNCHER_STATUS, bottlePath),
+  getLauncherStatus: (bottlePath, programName) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_LAUNCHER_STATUS, bottlePath, programName),
   installEngine: () => ipcRenderer.invoke(IPC_CHANNELS.INSTALL_ENGINE),
   pickToolkitFile: () => ipcRenderer.invoke(IPC_CHANNELS.PICK_TOOLKIT_FILE),
   pickExecutableFile: (defaultPath?: string) =>
@@ -56,6 +57,15 @@ const gmacApi: GmacApi = {
     ipcRenderer.on(IPC_CHANNELS.UPDATE_STATUS, wrapped)
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.UPDATE_STATUS, wrapped)
+    }
+  },
+  onWindowActivity: (listener: (active: boolean) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, active: boolean) => {
+      listener(active)
+    }
+    ipcRenderer.on(IPC_CHANNELS.WINDOW_ACTIVITY, wrapped)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_ACTIVITY, wrapped)
     }
   },
   listBottleProcesses: (path) => ipcRenderer.invoke(IPC_CHANNELS.LIST_BOTTLE_PROCESSES, path),

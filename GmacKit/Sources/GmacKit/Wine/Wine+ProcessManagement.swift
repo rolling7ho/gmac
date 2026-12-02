@@ -37,10 +37,15 @@ public extension Wine {
     /// - Returns: `true` if the wineserver is active, `false` otherwise.
     @MainActor
     static func isWineserverRunning(for bottle: Bottle) async -> Bool {
+        // Fast path: check running wineserver processes and their WINEPREFIX
+        // directly from KERN_PROCARGS2 before spawning `wineserver -k0`.
+        if let running = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url) {
+            return running
+        }
+
         // Deliberately does NOT go through runWineserverProcess: a -k0 probe
         // only needs WINEPREFIX, while the full path builds the entire launch
-        // environment and creates + retention-scans a log file per call — the
-        // sidebar repeats this probe every 60 seconds for every visible bottle.
+        // environment and creates + retention-scans a log file per call.
         let running: Bool = await withCheckedContinuation { continuation in
             let process = Process()
             process.executableURL = GmacWineInstaller.binFolder.appending(path: "wineserver")
@@ -79,6 +84,9 @@ public extension Wine {
     /// - Throws: An error if `tasklist.exe` cannot be started.
     @MainActor
     static func listProcesses(for bottle: Bottle) async throws -> [WineProcess] {
+        if HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url) == false {
+            return []
+        }
         let output = try await runWineWithBottle(
             ["tasklist.exe", "/FO", "CSV"], bottle: bottle, createsLogFile: false
         )

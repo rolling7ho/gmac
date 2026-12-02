@@ -87,6 +87,17 @@ public enum WineGameMode {
         }
     }
 
+    private struct ApplyCacheEntry {
+        let enabled: Bool
+        let fitBelowNotch: Bool
+        let wineLibMtime: Date?
+        let infoPlistMtime: Date?
+        let isConverted: Bool
+    }
+
+    private static let applyCacheLock = NSLock()
+    private nonisolated(unsafe) static var applyCache: [String: ApplyCacheEntry] = [:]
+
     /// Brings the installed runtime's layout in line with the settings.
     ///
     /// Idempotent and cheap when nothing changed, so it runs at app launch,
@@ -96,16 +107,51 @@ public enum WineGameMode {
     public static func apply(libraryFolder: URL = GmacWineInstaller.libraryFolder) -> Bool {
         let layout = Layout(libraryFolder: libraryFolder)
         guard FileManager.default.fileExists(atPath: layout.unixDir.path) else { return false }
+
+        let enabled = isEnabled
+        let fitNotch = fitsBelowNotch
+        let cacheKey = libraryFolder.standardizedFileURL.path(percentEncoded: false)
+        let wineLibMtime = (try? layout.wineLib.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate
+        let infoPlistMtime = (try? layout.infoPlist.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate
+        let converted = layout.isConverted
+
+        applyCacheLock.lock()
+        let cached = applyCache[cacheKey]
+        applyCacheLock.unlock()
+        if let cached,
+           cached.enabled == enabled,
+           cached.fitBelowNotch == fitNotch,
+           cached.wineLibMtime == wineLibMtime,
+           cached.infoPlistMtime == infoPlistMtime,
+           cached.isConverted == converted {
+            return true
+        }
+
         do {
-            if isEnabled {
+            if enabled {
                 try convert(layout)
                 try syncLinks(layout)
-                if try writeInfoPlist(layout, fitBelowNotch: fitsBelowNotch) {
+                if try writeInfoPlist(layout, fitBelowNotch: fitNotch) {
                     register(layout.bundle)
                 }
             } else {
                 try revert(layout)
             }
+            let updatedWineLibMtime = (try? layout.wineLib.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
+            let updatedInfoMtime = (try? layout.infoPlist.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
+            applyCacheLock.lock()
+            applyCache[cacheKey] = ApplyCacheEntry(
+                enabled: enabled,
+                fitBelowNotch: fitNotch,
+                wineLibMtime: updatedWineLibMtime,
+                infoPlistMtime: updatedInfoMtime,
+                isConverted: layout.isConverted
+            )
+            applyCacheLock.unlock()
             return true
         } catch {
             logger.error("Could not update the Wine game bundle: \(error.localizedDescription)")

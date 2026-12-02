@@ -163,7 +163,9 @@ export function Onboarding({ onComplete }: OnboardingProps) {
     window.addEventListener('focus', handleFocus)
 
     const interval = window.setInterval(() => {
-      void syncSystemStatus()
+      if (!document.hidden) {
+        void syncSystemStatus()
+      }
     }, 3000)
 
     return () => {

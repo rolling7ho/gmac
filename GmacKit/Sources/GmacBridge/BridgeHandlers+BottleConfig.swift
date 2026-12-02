@@ -107,24 +107,21 @@ extension BridgeRouter {
     }
 
     static func readBottleDpiFromRegistryFile(bottleURL: URL) -> Int {
-        let userRegURL = bottleURL.appending(path: "user.reg")
-        guard let text = try? String(contentsOf: userRegURL, encoding: .utf8) else {
+        guard let raw = WineRegistryFile.readValue(
+            bottleURL: bottleURL,
+            key: #"HKCU\Control Panel\Desktop"#,
+            valueName: "LogPixels"
+        )
+        else {
             return 96
         }
-        var inDesktopSection = false
-        for rawLine in text.components(separatedBy: "\n") {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("[") {
-                inDesktopSection = line.lowercased().hasPrefix("[control panel\\\\desktop]")
-                continue
-            }
-            if inDesktopSection, line.hasPrefix("\"LogPixels\"=dword:") {
-                let hex = line.replacingOccurrences(of: "\"LogPixels\"=dword:", with: "")
-                    .trimmingCharacters(in: .whitespaces)
-                if let parsed = Int(hex, radix: 16), parsed >= 72, parsed <= 480 {
-                    return parsed
-                }
-            }
+        let lower = raw.lowercased()
+        guard lower.hasPrefix("dword:") else {
+            return 96
+        }
+        let hex = String(lower.dropFirst("dword:".count))
+        if let parsed = Int(hex, radix: 16), parsed >= 72, parsed <= 480 {
+            return parsed
         }
         return 96
     }

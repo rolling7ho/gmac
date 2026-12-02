@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 import os.log
 
@@ -54,11 +55,60 @@ public enum SteamPlaytimeReader {
         return merged
     }
 
+    private struct PlaytimeCacheEntry {
+        let size: off_t
+        let mtimeSec: Int
+        let mtimeNsec: Int
+        let records: [SteamPlaytime]
+        var lastAccessed: Date
+    }
+
+    private static let cacheLock = NSLock()
+    private nonisolated(unsafe) static var recordsCache: [String: PlaytimeCacheEntry] = [:]
+    private static let maxCacheEntries = 8
+
     static func records(in config: URL) -> [SteamPlaytime] {
+        let path = config.standardizedFileURL.path(percentEncoded: false)
+        var fileStat = stat()
+        guard stat(path, &fileStat) == 0 else {
+            return []
+        }
+        let size = fileStat.st_size
+        let mtimeSec = fileStat.st_mtimespec.tv_sec
+        let mtimeNsec = fileStat.st_mtimespec.tv_nsec
+        let now = Date()
+
+        cacheLock.lock()
+        if var cached = recordsCache[path],
+           cached.size == size,
+           cached.mtimeSec == mtimeSec,
+           cached.mtimeNsec == mtimeNsec {
+            cached.lastAccessed = now
+            recordsCache[path] = cached
+            cacheLock.unlock()
+            return cached.records
+        }
+        cacheLock.unlock()
+
         guard let text = try? String(contentsOf: config, encoding: .utf8),
               let document = try? VDFParser.parse(text)
         else { return [] }
-        return records(fromDocument: document)
+        let parsed = records(fromDocument: document)
+
+        cacheLock.lock()
+        if recordsCache.count >= maxCacheEntries,
+           let oldest = recordsCache.min(by: { $0.value.lastAccessed < $1.value.lastAccessed })?.key {
+            recordsCache.removeValue(forKey: oldest)
+        }
+        recordsCache[path] = PlaytimeCacheEntry(
+            size: size,
+            mtimeSec: mtimeSec,
+            mtimeNsec: mtimeNsec,
+            records: parsed,
+            lastAccessed: now
+        )
+        cacheLock.unlock()
+        return parsed
     }
 
     /// The parser lowercases keys, so Valve's "Software/Valve/Steam" is found

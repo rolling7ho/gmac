@@ -1,0 +1,169 @@
+//
+//  BridgeHandlers+HomePrewarm.swift
+//  GmacBridge
+//
+//  This file is part of Gmac, a fork of Whisky.
+//
+//  Gmac is free software: you can redistribute it and/or modify it under the terms
+//  of the GNU General Public License as published by the Free Software Foundation,
+//  either version 3 of the License, or (at your option) any later version.
+//
+//  Gmac is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+//  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+//  See the GNU General Public License for more details.
+//
+//  You should have received a copy of the GNU General Public License along with Gmac.
+//  If not, see https://www.gnu.org/licenses/.
+//
+
+import Foundation
+import GmacKit
+
+extension BridgeRouter {
+    @MainActor
+    func prewarmBottle(params: [String: JSONValue]) async -> JSONValue {
+        var bottlesList = BottleData()
+        let bottles = bottlesList.loadBottles().filter(\.isAvailable)
+        let targetBottle: Bottle? = if let rawPath = params["bottlePath"]?.stringValue, !rawPath.isEmpty {
+            bottles.first { Self.canonicalBottlePath($0.url) == Self.canonicalBottlePath(URL(filePath: rawPath)) }
+        } else {
+            SteamInstaller.steamBottle(in: bottles) ?? bottles.first
+        }
+        guard let bottle = targetBottle else {
+            return .object(["prewarmed": .bool(false), "reason": .string("no_bottle")])
+        }
+
+        let canonical = Self.canonicalBottlePath(bottle.url)
+        let tracker = SteamLaunchTracker.shared
+        guard !tracker.isLaunching(bottlePath: canonical),
+              !tracker.isPrewarming(bottlePath: canonical),
+              HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url) != true
+        else {
+            return .object(["prewarmed": .bool(false), "reason": .string("already_active")])
+        }
+
+        let bottleURL = bottle.url
+        let task = Task.detached(priority: .utility) {
+            Wine.prewarmPrefix(at: bottleURL)
+        }
+        tracker.beginPrewarm(bottlePath: canonical, task: task)
+        let succeeded = await task.value
+        let userExes = HostProcessInspector.runningUserWineExeCount(inBottleAt: bottleURL, maxAge: 0)
+        tracker.endPrewarm(
+            bottlePath: canonical,
+            markPrewarmed: succeeded && userExes == 0 && !tracker.isLaunching(bottlePath: canonical)
+        )
+        return .object([
+            "prewarmed": .bool(succeeded),
+            "bottlePath": .string(canonical)
+        ])
+    }
+
+    @discardableResult
+    @MainActor
+    func cleanupPrewarmedBottles() async -> JSONValue {
+        let tracker = SteamLaunchTracker.shared
+        await tracker.awaitActivePrewarms()
+        let candidatePaths = tracker.takeAllPrewarmedPaths()
+        guard !candidatePaths.isEmpty else {
+            return .object(["stoppedCount": .int(0)])
+        }
+
+        var bottlesList = BottleData()
+        let bottles = bottlesList.loadBottles()
+        let byPath = Dictionary(
+            bottles.map { (Self.canonicalBottlePath($0.url), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        var stoppedCount = 0
+        for path in candidatePaths {
+            guard let bottle = byPath[path],
+                  HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true,
+                  HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0,
+                  !tracker.isLaunching(bottlePath: path)
+            else {
+                continue
+            }
+            Wine.killBottleAndWait(bottle: bottle, timeout: 3)
+            stoppedCount += 1
+        }
+        return .object(["stoppedCount": .int(stoppedCount)])
+    }
+}
+
+@MainActor
+final class SteamLaunchTracker {
+    static let shared = SteamLaunchTracker()
+
+    private var launchingUntil: [String: Date] = [:]
+    private var prewarmTasks: [String: Task<Bool, Never>] = [:]
+    private var prewarmedBottles: Set<String> = []
+
+    private init() {}
+
+    func isPrewarming(bottlePath: String) -> Bool {
+        prewarmTasks[bottlePath] != nil
+    }
+
+    func isPrewarmed(bottlePath: String) -> Bool {
+        prewarmedBottles.contains(bottlePath)
+    }
+
+    func beginPrewarm(bottlePath: String, task: Task<Bool, Never>) {
+        prewarmTasks[bottlePath] = task
+    }
+
+    func endPrewarm(bottlePath: String, markPrewarmed: Bool) {
+        prewarmTasks.removeValue(forKey: bottlePath)
+        if markPrewarmed {
+            prewarmedBottles.insert(bottlePath)
+        } else {
+            prewarmedBottles.remove(bottlePath)
+        }
+    }
+
+    func clearPrewarmed(bottlePath: String) {
+        prewarmedBottles.remove(bottlePath)
+    }
+
+    func awaitActivePrewarms() async {
+        let tasks = Array(prewarmTasks.values)
+        for task in tasks {
+            _ = await task.value
+        }
+    }
+
+    func takeAllPrewarmedPaths() -> [String] {
+        let paths = Array(prewarmedBottles)
+        prewarmedBottles.removeAll()
+        return paths
+    }
+
+    func markLaunching(bottlePath: String, duration: TimeInterval = 90) {
+        launchingUntil[bottlePath] = Date.now.addingTimeInterval(duration)
+    }
+
+    func clearLaunching(bottlePath: String) {
+        launchingUntil.removeValue(forKey: bottlePath)
+    }
+
+    func clearAllLaunching() {
+        launchingUntil.removeAll()
+    }
+
+    func isLaunching(bottlePath: String) -> Bool {
+        pruneExpired()
+        return launchingUntil[bottlePath] != nil
+    }
+
+    func isAnyLaunching() -> Bool {
+        pruneExpired()
+        return !launchingUntil.isEmpty
+    }
+
+    private func pruneExpired() {
+        let now = Date.now
+        launchingUntil = launchingUntil.filter { $0.value > now }
+    }
+}

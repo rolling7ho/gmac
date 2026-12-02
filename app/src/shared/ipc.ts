@@ -33,6 +33,7 @@ export const IPC_CHANNELS = {
   BRIDGE_PROGRESS: 'gmac:bridge-progress',
   CHECK_UPDATES: 'gmac:check-updates',
   UPDATE_STATUS: 'gmac:update-status',
+  WINDOW_ACTIVITY: 'gmac:window-activity',
   LIST_BOTTLE_PROCESSES: 'gmac:list-bottle-processes',
   KILL_BOTTLE_PROCESS: 'gmac:kill-bottle-process',
   KILL_BOTTLE: 'gmac:kill-bottle',
@@ -179,6 +180,9 @@ export interface LauncherStatus {
   steamRunning: boolean
   steamUiReady: boolean
   steamLaunching: boolean
+  wineserverRunning?: boolean
+  activeWineProcesses?: number
+  programRunning?: boolean | null
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -512,7 +516,10 @@ export interface GmacApi {
   setThemePreference: (theme: ThemePreference) => Promise<{ theme: ThemePreference }>
   getHomeSummary: () => Promise<HomeSummary>
   launchHomeItem: (request: LaunchHomeItemRequest) => Promise<LaunchHomeItemResult>
-  getLauncherStatus: (bottlePath?: string | null) => Promise<LauncherStatus>
+  getLauncherStatus: (
+    bottlePath?: string | null,
+    programName?: string | null
+  ) => Promise<LauncherStatus>
   installEngine: () => Promise<{ installed: boolean }>
   pickToolkitFile: () => Promise<string | null>
   pickExecutableFile: (defaultPath?: string) => Promise<string | null>
@@ -525,6 +532,7 @@ export interface GmacApi {
   onBridgeProgress: (listener: (event: BridgeProgressEvent) => void) => () => void
   checkUpdates: () => Promise<UpdateCheckResult>
   onUpdateStatus: (listener: (status: UpdateCheckResult) => void) => () => void
+  onWindowActivity: (listener: (active: boolean) => void) => () => void
   listBottleProcesses: (path: string) => Promise<BottleProcessesResult>
   killBottleProcess: (path: string, pid: number, force?: boolean) => Promise<{ killed: boolean }>
   killBottle: (path: string) => Promise<{ killed: boolean }>

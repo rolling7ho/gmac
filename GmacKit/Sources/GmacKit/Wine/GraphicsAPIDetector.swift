@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 
 /// The graphics API a Windows game renders with.
@@ -87,22 +88,34 @@ public enum GraphicsAPIDetector {
         }
     }
 
+    private struct FileStamp: Equatable {
+        let size: off_t
+        let mtimeSec: Int
+        let mtimeNsec: Int
+    }
+
     private static let cacheLock = NSLock()
-    private nonisolated(unsafe) static var cache: [String: (modified: Date, dlls: Set<String>)] = [:]
+    private nonisolated(unsafe) static var cache: [String: (stamp: FileStamp, dlls: Set<String>)] = [:]
 
     /// Lowercased names of the DLLs `url` imports, directly or delay-loaded.
     /// Remembered per file until it changes, since every launch asks again.
     static func importedDLLs(of url: URL) -> Set<String> {
-        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate ?? .distantPast
-        let key = url.standardizedFileURL.path
+        let key = url.standardizedFileURL.path(percentEncoded: false)
+        var fileStat = stat()
+        guard stat(key, &fileStat) == 0 else { return [] }
+        let stamp = FileStamp(
+            size: fileStat.st_size,
+            mtimeSec: fileStat.st_mtimespec.tv_sec,
+            mtimeNsec: fileStat.st_mtimespec.tv_nsec
+        )
+
         cacheLock.lock()
         let cached = cache[key]
         cacheLock.unlock()
-        if let cached, cached.modified == modified { return cached.dlls }
+        if let cached, cached.stamp == stamp { return cached.dlls }
         let dlls = readImportedDLLs(of: url)
         cacheLock.lock()
-        cache[key] = (modified, dlls)
+        cache[key] = (stamp, dlls)
         cacheLock.unlock()
         return dlls
     }

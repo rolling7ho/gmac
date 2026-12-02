@@ -1,0 +1,123 @@
+//
+//  Round6PerformanceTests.swift
+//  GmacKitTests
+//
+//  This file is part of Gmac, a fork of Whisky.
+//
+//  Gmac is free software: you can redistribute it and/or modify it under the terms
+//  of the GNU General Public License as published by the Free Software Foundation,
+//  either version 3 of the License, or (at your option) any later version.
+//
+//  Gmac is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+//  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+//  See the GNU General Public License for more details.
+//
+//  You should have received a copy of the GNU General Public License along with Gmac.
+//  If not, see https://www.gnu.org/licenses/.
+//
+
+import Foundation
+@testable import GmacKit
+import Testing
+
+@Suite("Round 6 performance optimizations")
+final class Round6PerformanceTests {
+    private let tempRoot: URL
+
+    init() throws {
+        tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "gmac_r6_perf_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: tempRoot)
+    }
+
+    @Test("Wine.constructWineEnvironment sets DXMT_SHADER_CACHE_PATH when DXMT and shader cache are active")
+    @MainActor
+    func dxmtShaderCachePathInjection() throws {
+        let bottleURL = tempRoot.appending(path: "DXMTCacheBottle")
+        try FileManager.default.createDirectory(at: bottleURL, withIntermediateDirectories: true)
+        let bottle = Bottle(bottleUrl: bottleURL, inFlight: false, isAvailable: true)
+
+        bottle.settings.graphicsBackend = .dxmt
+        bottle.settings.shaderCacheEnabled = true
+        let dxmtEnv = Wine.constructWineEnvironment(for: bottle)
+        let expectedSuffix = "/ShaderCache/\(bottleURL.lastPathComponent)/dxmt"
+        #expect(dxmtEnv["DXMT_SHADER_CACHE"] == "1")
+        #expect(dxmtEnv["DXMT_SHADER_CACHE_PATH"]?.hasPrefix("Z:") == true)
+        #expect(dxmtEnv["DXMT_SHADER_CACHE_PATH"]?.hasSuffix(expectedSuffix) == true)
+
+        bottle.settings.graphicsBackend = .dxvk
+        var dxmtOverride = ProgramOverrides()
+        dxmtOverride.graphicsBackend = .dxmt
+        let programOverrideEnv = Wine.constructWineEnvironment(
+            for: bottle,
+            programOverrides: dxmtOverride
+        )
+        #expect(programOverrideEnv["DXMT_SHADER_CACHE"] == "1")
+        #expect(programOverrideEnv["DXMT_SHADER_CACHE_PATH"]?.hasSuffix(expectedSuffix) == true)
+
+        bottle.settings.shaderCacheEnabled = false
+        let disabledEnv = Wine.constructWineEnvironment(
+            for: bottle,
+            programOverrides: dxmtOverride
+        )
+        #expect(disabledEnv["DXMT_SHADER_CACHE"] == "0")
+        #expect(disabledEnv["DXMT_SHADER_CACHE_PATH"] == nil)
+    }
+
+    @Test("Wine.prepareStartupRegistry coalesces imports and memoizes repeated gaming launches")
+    @MainActor
+    func prepareStartupRegistryCoalescesAndMemoizes() async throws {
+        let bottleURL = tempRoot.appending(path: "CoalesceBottle")
+        let fontsDir = bottleURL.appending(path: "drive_c/windows/Fonts")
+        try FileManager.default.createDirectory(at: fontsDir, withIntermediateDirectories: true)
+        try Data("font".utf8).write(to: fontsDir.appending(path: "SourceHanSans.ttc"))
+        try "WINE REGISTRY Version 2\n\n".write(
+            to: bottleURL.appending(path: "user.reg"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let bottle = Bottle(bottleUrl: bottleURL, inFlight: false, isAvailable: true)
+        bottle.settings.nativeResolution = true
+        defer { Wine.invalidateRecentGamingImport(for: bottleURL) }
+
+        var importedDocs: [String] = []
+        let recorder: Wine.RegistryImporter = { doc, _ in
+            importedDocs.append(doc)
+        }
+
+        await Wine.prepareStartupRegistry(bottle: bottle, gameExecutables: ["game.exe"], importer: recorder)
+        #expect(importedDocs.count == 1)
+        #expect(importedDocs[0].contains(CJKFontReplacements.registryKey))
+        #expect(importedDocs[0].contains(#""RetinaMode"="y""#))
+
+        // Repeated identical launch before wineserver flushes user.reg reuses memoized gaming body
+        // and only includes pending CJK aliases if still absent from user.reg.
+        importedDocs.removeAll()
+        try? FileManager.default.removeItem(at: fontsDir.appending(path: "SourceHanSans.ttc"))
+        await Wine.prepareStartupRegistry(bottle: bottle, gameExecutables: ["game.exe"], importer: recorder)
+        #expect(importedDocs.isEmpty)
+
+        Wine.invalidateRecentGamingImport(for: bottleURL)
+        await Wine.prepareStartupRegistry(bottle: bottle, gameExecutables: ["game.exe"], importer: recorder)
+        #expect(importedDocs.count == 1)
+        #expect(importedDocs[0].contains(#""RetinaMode"="y""#))
+    }
+
+    @Test("HostProcessInspector.runningUserWineExeCount excludes system daemons cleanly")
+    func userWineExeCountExcludesDaemons() {
+        #expect(HostProcessInspector.wineSystemDaemons.contains("services.exe"))
+        #expect(HostProcessInspector.wineSystemDaemons.contains("winedevice.exe"))
+        #expect(HostProcessInspector.wineSystemDaemons.contains("plugplay.exe"))
+        #expect(HostProcessInspector.wineSystemDaemons.contains("svchost.exe"))
+
+        let allCount = HostProcessInspector.runningWineExeCount(maxAge: 0)
+        let userCount = HostProcessInspector.runningUserWineExeCount(maxAge: 0)
+        #expect(userCount >= 0)
+        #expect(userCount <= allCount)
+    }
+}

@@ -16,33 +16,43 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 
 @main
 struct GmacBridgeMain {
     static func main() async {
+        signal(SIGPIPE, SIG_IGN)
         let writer = BridgeWriter()
         let router = BridgeRouter(writer: writer)
-        let decoder = JSONDecoder()
 
-        for await lineData in stdinLines() {
-            do {
-                let request = try decoder.decode(BridgeRequest.self, from: lineData)
-                let response = await router.handle(request)
-                writer.sendResponse(response)
-            } catch {
-                writer.sendResponse(
-                    BridgeResponse(
-                        id: 0,
-                        result: nil,
-                        error: BridgeErrorPayload(
-                            code: "parse_error",
-                            message: error.localizedDescription
+        await withTaskGroup(of: Void.self) { group in
+            for await lineData in stdinLines() {
+                group.addTask {
+                    let decoder = JSONDecoder()
+                    do {
+                        let request = try decoder.decode(BridgeRequest.self, from: lineData)
+                        let response = await router.handle(request)
+                        writer.sendResponse(response)
+                    } catch {
+                        let jsonObject = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
+                        let extractedID = jsonObject?["id"] as? Int
+                        writer.sendResponse(
+                            BridgeResponse(
+                                id: extractedID ?? 0,
+                                result: nil,
+                                error: BridgeErrorPayload(
+                                    code: "parse_error",
+                                    message: error.localizedDescription
+                                )
+                            )
                         )
-                    )
-                )
+                    }
+                }
             }
+            await group.waitForAll()
         }
+        await router.cleanupPrewarmedBottles()
     }
 
     private static func stdinLines() -> AsyncStream<Data> {

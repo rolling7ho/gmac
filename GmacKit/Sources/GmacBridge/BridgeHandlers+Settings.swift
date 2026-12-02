@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 import GmacKit
 
@@ -82,36 +83,48 @@ extension BridgeRouter {
         }
     }
 
-    @MainActor
-    func clearShaderCaches() -> JSONValue {
+    func clearShaderCaches() async -> JSONValue {
         var bottlesList = BottleData()
-        for bottle in bottlesList.loadBottles() where bottle.isAvailable {
-            Wine.killBottle(bottle: bottle)
+        let bottles = await MainActor.run {
+            bottlesList.loadBottles().filter(\.isAvailable)
         }
-
-        let getconf = Process()
-        getconf.executableURL = URL(fileURLWithPath: "/usr/bin/getconf")
-        getconf.arguments = ["DARWIN_USER_CACHE_DIR"]
-        let pipe = Pipe()
-        getconf.standardOutput = pipe
-
-        if (try? getconf.run()) != nil {
-            getconf.waitUntilExit()
-            if let data = try? pipe.fileHandleForReading.readToEnd(),
-               let rawDir = String(data: data, encoding: .utf8)?
-               .trimmingCharacters(in: .whitespacesAndNewlines),
-               !rawDir.isEmpty {
-                let d3dmPath = URL(fileURLWithPath: rawDir).appending(path: "d3dm")
-                if FileManager.default.fileExists(atPath: d3dmPath.path(percentEncoded: false)) {
-                    try? FileManager.default.removeItem(at: d3dmPath)
-                }
+        for bottle in bottles {
+            await MainActor.run {
+                Wine.killBottle(bottle: bottle)
             }
         }
+
+        await Task.detached(priority: .utility) {
+            var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+            let length = confstr(_CS_DARWIN_USER_CACHE_DIR, &buffer, buffer.count)
+            if length > 1, length <= buffer.count,
+               let rawDir = String(
+                   bytes: buffer.prefix(length - 1).map { UInt8(bitPattern: $0) },
+                   encoding: .utf8
+               )?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawDir.isEmpty {
+                let userCacheRoot = URL(fileURLWithPath: rawDir)
+                for subDir in ["d3dm", "dxmt"] {
+                    let cacheSubDir = userCacheRoot.appending(path: subDir)
+                    if FileManager.default.fileExists(atPath: cacheSubDir.path(percentEncoded: false)) {
+                        try? FileManager.default.removeItem(at: cacheSubDir)
+                    }
+                }
+            }
+
+            let cachesRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            if let gmacShaderCache = cachesRoot?
+                .appending(path: Bundle.gmacBundleIdentifier)
+                .appending(path: "ShaderCache"),
+                FileManager.default.fileExists(atPath: gmacShaderCache.path(percentEncoded: false)) {
+                try? FileManager.default.removeItem(at: gmacShaderCache)
+            }
+        }.value
 
         return .object(["cleared": .bool(true)])
     }
 
-    func pruneLogs() -> JSONValue {
+    func pruneLogs() async -> JSONValue {
         let defaults = UserDefaults.standard
         let retentionDays = defaults.object(forKey: "logRetentionDays") as? Int ?? 7
         guard retentionDays > 0 else {
@@ -120,36 +133,49 @@ extension BridgeRouter {
 
         let cutoffDate = Date.now.addingTimeInterval(-TimeInterval(retentionDays) * 86_400)
         let folder = Self.bridgeLogsFolder
-        let items = (try? FileManager.default.contentsOfDirectory(
-            at: folder,
-            includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey]
-        )) ?? []
+        let deletedCount = await Task.detached(priority: .utility) {
+            let items = (try? FileManager.default.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey]
+            )) ?? []
 
-        var deletedCount = 0
-        for item in items {
-            let values = try? item.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
-            if values?.isRegularFile == true, let modified = values?.contentModificationDate, modified < cutoffDate {
-                if (try? FileManager.default.removeItem(at: item)) != nil {
-                    deletedCount += 1
+            var deleted = 0
+            for item in items {
+                let values = try? item.resourceValues(
+                    forKeys: [.contentModificationDateKey, .isRegularFileKey]
+                )
+                if values?.isRegularFile == true,
+                   let modified = values?.contentModificationDate,
+                   modified < cutoffDate {
+                    if (try? FileManager.default.removeItem(at: item)) != nil {
+                        deleted += 1
+                    }
                 }
             }
-        }
+            return deleted
+        }.value
         return .object(["deletedCount": .int(deletedCount)])
     }
 
     func checkUpdates(params: [String: JSONValue]) async -> JSONValue {
         let currentAppVersion = params["currentAppVersion"]?.stringValue ?? "0.1.0"
-        let (engineNeedsUpdate, latestEngineSemver) = await GmacWineInstaller.shouldUpdateGmacWine()
+        async let engineUpdateTask = GmacWineInstaller.shouldUpdateGmacWine()
+
+        let feedURL = URL(string: "https://rolling7ho.github.io/gmac/appcast.xml")
+        async let appcastDataTask: (Data, URLResponse)? = {
+            guard let feedURL else { return nil }
+            return try? await URLSession.shared.data(from: feedURL)
+        }()
+
+        let (engineNeedsUpdate, latestEngineSemver) = await engineUpdateTask
         let currentEngineVersion = GmacWineInstaller.gmacWineVersion()?.description
         let latestEngineVersion = latestEngineSemver.description
 
-        let feedURL = URL(string: "https://rolling7ho.github.io/gmac/appcast.xml")
         var latestAppVersion: String?
         var appReleaseTitle: String?
         var appReleaseURL: String?
 
-        if let feedURL,
-           let (data, _) = try? await URLSession.shared.data(from: feedURL),
+        if let (data, _) = await appcastDataTask,
            let xml = String(data: data, encoding: .utf8) {
             let parsed = Self.parseAppcastFirstItem(xml: xml)
             latestAppVersion = parsed.version
@@ -177,9 +203,18 @@ extension BridgeRouter {
     func runningBottlesSummary() async -> JSONValue {
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles().filter(\.isAvailable)
+        let tracker = SteamLaunchTracker.shared
         var runningNames: [String] = []
         for bottle in bottles where await Wine.isWineserverRunning(for: bottle) {
-            runningNames.append(bottle.settings.name)
+            let canonical = Self.canonicalBottlePath(bottle.url)
+            let isUnusedPrewarm = !tracker.isLaunching(bottlePath: canonical) && (
+                tracker.isPrewarming(bottlePath: canonical)
+                    || (tracker.isPrewarmed(bottlePath: canonical)
+                        && HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0)
+            )
+            if !isUnusedPrewarm {
+                runningNames.append(bottle.settings.name)
+            }
         }
         return .object([
             "runningCount": .int(runningNames.count),

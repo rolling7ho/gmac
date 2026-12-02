@@ -96,7 +96,7 @@ public class Wine {
     /// Run a process on a executable file given by the `executableURL`
     private static func runProcess(
         name: String? = nil, args: [String], environment: [String: String], executableURL: URL, directory: URL? = nil,
-        fileHandle: FileHandle?
+        fileHandle: FileHandle?, qualityOfService: QualityOfService = .userInitiated
     ) throws -> AsyncStream<ProcessOutput> {
         let process = Process()
         process.executableURL = executableURL
@@ -104,7 +104,7 @@ public class Wine {
         process.currentDirectoryURL = directory ?? executableURL.deletingLastPathComponent()
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
-        process.qualityOfService = .userInitiated
+        process.qualityOfService = qualityOfService
 
         return try process.runStream(
             name: name ?? args.joined(separator: " "), fileHandle: fileHandle
@@ -282,7 +282,36 @@ public class Wine {
         descendantLaunchers: [LauncherType] = [],
         onOutput: (@MainActor (ProcessOutput) -> Void)? = nil
     ) async throws -> ProgramRunResult {
-        try await runProgram(at: url, bottle: bottle, programSettings: programSettings, onOutput: onOutput) {
+        try await runProgram(
+            at: url, bottle: bottle, programSettings: programSettings,
+            onOutput: onOutput, onStarted: nil
+        ) {
+            try await prepareProgramLaunch(
+                at: url, args: args, bottle: bottle, environment: environment,
+                programOverrides: programOverrides, programSettings: programSettings,
+                gameProfileEnvironment: gameProfileEnvironment,
+                overridesApplyToDescendants: overridesApplyToDescendants,
+                descendantExecutables: descendantExecutables,
+                descendantLaunchers: descendantLaunchers
+            )
+        }
+    }
+
+    @discardableResult
+    @MainActor
+    public static func runProgram(
+        at url: URL, args: [String] = [], bottle: Bottle, environment: [String: String] = [:],
+        programOverrides: ProgramOverrides? = nil, programSettings: ProgramSettings? = nil,
+        gameProfileEnvironment: [String: String] = [:],
+        overridesApplyToDescendants: Bool = false,
+        descendantExecutables: [String] = [],
+        descendantLaunchers: [LauncherType] = [],
+        onStarted: (@Sendable () -> Void)?
+    ) async throws -> ProgramRunResult {
+        try await runProgram(
+            at: url, bottle: bottle, programSettings: programSettings,
+            onOutput: nil, onStarted: onStarted
+        ) {
             try await prepareProgramLaunch(
                 at: url, args: args, bottle: bottle, environment: environment,
                 programOverrides: programOverrides, programSettings: programSettings,
@@ -306,6 +335,7 @@ public class Wine {
     ///   - bottle: The ``Bottle`` in which to run the program.
     ///   - programSettings: The program's settings, whose `WINEDEBUG` preset the run log records.
     ///   - onOutput: Receives each output event of the `wine64` process as it arrives.
+    ///   - onStarted: Optional sendable notification fired once the `wine64` process starts.
     ///   - prepare: Prepares the bottle for the launch and returns what the launch runs.
     /// - Returns: The exit code and log file of the run.
     /// - Throws: An error if the bottle cannot be prepared or the program cannot be started.
@@ -313,6 +343,7 @@ public class Wine {
     static func runProgram(
         at url: URL, bottle: Bottle, programSettings: ProgramSettings?,
         onOutput: (@MainActor (ProcessOutput) -> Void)?,
+        onStarted: (@Sendable () -> Void)? = nil,
         prepare: @MainActor () async throws -> PreparedLaunch
     ) async throws -> ProgramRunResult {
         // Note: Launcher detection and fix application happen before this method
@@ -371,7 +402,8 @@ public class Wine {
         DiscordIntegration.shared.programLaunching(url, bottle: bottle)
 
         let exitCode = try await executeRunProcess(
-            entry: runLogEntry, launch: launch, fileHandle: fileHandle, bottle: bottle, onOutput: onOutput
+            entry: runLogEntry, launch: launch, fileHandle: fileHandle,
+            bottle: bottle, onOutput: onOutput, onStarted: onStarted
         )
         finishRun(
             runLogEntry.id, programName: programName, bottle: bottle,
@@ -384,13 +416,15 @@ public class Wine {
     @MainActor
     private static func executeRunProcess(
         entry: RunLogEntry, launch: PreparedLaunch, fileHandle: FileHandle,
-        bottle: Bottle, onOutput: (@MainActor (ProcessOutput) -> Void)?
+        bottle: Bottle, onOutput: (@MainActor (ProcessOutput) -> Void)?,
+        onStarted: (@Sendable () -> Void)? = nil
     ) async throws -> Int32 {
         let stream: AsyncStream<ProcessOutput>
         do {
             stream = try runProcess(
                 name: entry.programName, args: launch.arguments,
-                environment: launch.environment, executableURL: wineBinary, fileHandle: fileHandle
+                environment: launch.environment, executableURL: wineBinary,
+                fileHandle: fileHandle, qualityOfService: .userInteractive
             )
         } catch {
             try? fileHandle.closeWineLog()
@@ -401,14 +435,36 @@ public class Wine {
             throw error
         }
 
-        var exitCode: Int32 = 0
-        for await output in stream {
-            onOutput?(output)
-            if case let .terminated(code) = output {
-                exitCode = code
+        if let onOutput {
+            var exitCode: Int32 = 0
+            for await output in stream {
+                if case .started = output {
+                    onStarted?()
+                }
+                onOutput(output)
+                if case let .terminated(code) = output {
+                    exitCode = code
+                }
             }
+            return exitCode
         }
-        return exitCode
+
+        // Consume long-running program output off the main actor so stdout/stderr
+        // from games or Chromium helpers does not contend with UI/bridge responsiveness.
+        return await Task.detached(priority: .utility) {
+            var exitCode: Int32 = 0
+            for await output in stream {
+                switch output {
+                case .started:
+                    onStarted?()
+                case let .terminated(code):
+                    exitCode = code
+                case .message, .error:
+                    break
+                }
+            }
+            return exitCode
+        }.value
     }
 
     /// Closes a run's log entry with its exit information and adds the run to
@@ -466,6 +522,58 @@ public class Wine {
     /// - Returns: The environment and `wine64` arguments the launch runs with.
     /// - Throws: An error if a backend's files cannot be deployed or the DLL override import
     ///   cannot be started. A failed font alias import is only logged.
+    /// Coalesces pending CJK font aliases and memoized gaming settings into a single `reg import`.
+    @MainActor
+    static func prepareStartupRegistry(
+        bottle: Bottle,
+        gameExecutables: [String] = [],
+        importer: RegistryImporter = { try await importRegistry(document: $0, bottle: $1) }
+    ) async {
+        let bottleURL = bottle.url
+        let fontBody = await Task.detached(priority: .userInitiated) {
+            CJKFontReplacements.pendingBody(bottleURL: bottleURL)
+        }.value
+        let gamingBody = gamingDocumentBody(bottle: bottle, gameExecutables: gameExecutables)
+
+        let combinedBody: String
+        switch (!fontBody.isEmpty, !gamingBody.isEmpty) {
+        case (true, true):
+            combinedBody = fontBody + "\r\n" + gamingBody
+        case (true, false):
+            combinedBody = fontBody
+        case (false, true):
+            combinedBody = gamingBody
+        case (false, false):
+            return
+        }
+
+        do {
+            try await importer("Windows Registry Editor Version 5.00\r\n\r\n" + combinedBody, bottle)
+            if !gamingBody.isEmpty {
+                recordRecentGamingImport(for: bottleURL, body: gamingBody)
+            }
+        } catch {
+            logger.error(
+                "Startup registry preparation failed for '\(bottle.settings.name)': \(error.localizedDescription)"
+            )
+        }
+    }
+
+    @MainActor
+    private static func prepareLaunchRegistry(
+        bottle: Bottle,
+        gameExecutables: [String],
+        importer: RegistryImporter?
+    ) async {
+        if let importer {
+            // Preserve separate import stages when tests inject a custom importer recorder.
+            await syncCJKFontReplacements(bottle: bottle, importer: importer)
+            await prepareGaming(bottle: bottle, gameExecutables: gameExecutables, importer: importer)
+        } else {
+            await prepareStartupRegistry(bottle: bottle, gameExecutables: gameExecutables)
+        }
+    }
+
     @MainActor
     static func prepareProgramLaunch(
         at url: URL, args: [String] = [], bottle: Bottle, environment: [String: String] = [:],
@@ -477,19 +585,10 @@ public class Wine {
         recommendedBackend: GraphicsBackend = GraphicsBackendResolver.resolve(),
         builtinD3D12IsD3DMetal: Bool = GPTKImporter.isDeployed(),
         overrideWriter: DLLOverrideWriter = { try await syncDLLOverrides(bottle: $0, scopes: $1) },
-        importer: RegistryImporter = { try await importRegistry(document: $0, bottle: $1) }
+        importer: RegistryImporter? = nil
     ) async throws -> PreparedLaunch {
-        // Font aliases first, before any setting is read: their import can take
-        // a few seconds, and a setting changed during it would leave this launch
-        // with one backend's files and another's environment. It must finish
-        // before the program starts, since a process reads the aliases once, and
-        // like every Wine process it reconciles the user profile before starting.
-        await syncCJKFontReplacements(bottle: bottle, importer: importer)
-
-        // Retina mode, DPI and the game bundle are read once per process too,
-        // so they go in before anything starts.
         let games = overridesApplyToDescendants ? descendantExecutables : []
-        await prepareGaming(bottle: bottle, gameExecutables: games, importer: importer)
+        await prepareLaunchRegistry(bottle: bottle, gameExecutables: games, importer: importer)
 
         // The effective backend for this launch: a program-level override wins
         // over the bottle setting, and `.recommended` resolves to its concrete
@@ -958,6 +1057,81 @@ public class Wine {
         }
     }
 
+    /// Starts a persistent `wineserver` (`-p=180`) and completes initial service boot
+    /// (`cmd.exe /c exit 0`) so the next launch skips cold prefix bootstrap overhead.
+    @discardableResult
+    public nonisolated static func prewarmPrefix(at bottleURL: URL) -> Bool {
+        let fileManager = FileManager.default
+        let winePath = wineBinary.path(percentEncoded: false)
+        let wineserverPath = wineserverBinary.path(percentEncoded: false)
+        let userRegPath = bottleURL.appending(path: "user.reg").path(percentEncoded: false)
+        guard fileManager.isExecutableFile(atPath: winePath),
+              fileManager.isExecutableFile(atPath: wineserverPath),
+              fileManager.fileExists(atPath: userRegPath)
+        else {
+            return false
+        }
+
+        let prefixPath = bottleURL.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+        var environment = ProcessInfo.processInfo.environment
+        environment["WINEPREFIX"] = prefixPath
+        environment["WINEDEBUG"] = "-all"
+
+        guard runPrewarmProcess(
+            executableURL: wineserverBinary,
+            arguments: ["-p=180"],
+            environment: environment,
+            timeout: 1.0,
+            terminateOnTimeout: false
+        ) != nil
+        else {
+            return false
+        }
+
+        let exitStatus = runPrewarmProcess(
+            executableURL: wineBinary,
+            arguments: ["cmd.exe", "/c", "exit", "0"],
+            environment: environment,
+            timeout: 15.0,
+            terminateOnTimeout: true
+        )
+        return exitStatus == 0
+    }
+
+    private nonisolated static func runPrewarmProcess(
+        executableURL: URL,
+        arguments: [String],
+        environment: [String: String],
+        timeout: TimeInterval,
+        terminateOnTimeout: Bool
+    ) -> Int32? {
+        let process = Process()
+        process.executableURL = executableURL
+        process.arguments = arguments
+        process.currentDirectoryURL = executableURL.deletingLastPathComponent()
+        process.environment = environment
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return nil
+        }
+        let deadline = Date().addingTimeInterval(timeout)
+        while process.isRunning, Date() < deadline {
+            Thread.sleep(forTimeInterval: terminateOnTimeout ? 0.05 : 0.02)
+        }
+        if process.isRunning {
+            if terminateOnTimeout {
+                process.terminate()
+                return nil
+            }
+            return 0
+        }
+        return process.terminationStatus
+    }
+
     /// Installs DXVK libraries into a bottle's Windows system directories.
     ///
     /// DXVK translates DirectX 9/10/11 calls to Vulkan, often providing better
@@ -971,6 +1145,10 @@ public class Wine {
     ///   when DXVK is enabled in the bottle settings.
     @MainActor
     public static func enableDXVK(bottle: Bottle) throws {
+        if bottle.settings.shaderCacheEnabled {
+            let cacheDir = dxvkStateCacheDirectory(for: bottle)
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        }
         try FileManager.default.replaceDLLs(
             in: bottle.url.appending(path: "drive_c").appending(path: "windows").appending(path: "system32"),
             withContentsIn: Wine.dxvkFolder.appending(path: "x64")
@@ -1134,20 +1312,67 @@ public class Wine {
         }
     }
 
+    private struct StrippedCopyCacheEntry {
+        let destSize: off_t
+        let destMtimeSec: Int
+        let destMtimeNsec: Int
+        let srcSize: off_t
+        let srcMtimeSec: Int
+        let srcMtimeNsec: Int
+    }
+
+    private static let strippedCopyCacheLock = NSLock()
+    private nonisolated(unsafe) static var strippedCopyCache: [String: StrippedCopyCacheEntry] = [:]
+
     /// Whether `deployed` is already what ``deployCleanDXGI(prefixRoot:from:)``
     /// would write: a native PE that matches `original` byte for byte outside
     /// the 16-byte marker window at 0x40, the only bytes the strip rewrites.
     private static func isStrippedCopy(_ deployed: URL, of original: URL) -> Bool {
-        guard FileManager.default.fileExists(atPath: deployed.path(percentEncoded: false)),
-              (try? isNativePE(deployed)) == true,
-              let existing = try? Data(contentsOf: deployed),
-              let source = try? Data(contentsOf: original),
+        let path = deployed.path(percentEncoded: false)
+        let origPath = original.path(percentEncoded: false)
+        var destStat = stat()
+        var srcStat = stat()
+        guard stat(path, &destStat) == 0,
+              stat(origPath, &srcStat) == 0,
+              destStat.st_size == srcStat.st_size,
+              destStat.st_size >= 0x50
+        else { return false }
+
+        strippedCopyCacheLock.lock()
+        let cached = strippedCopyCache[path]
+        strippedCopyCacheLock.unlock()
+        if let cached,
+           cached.destSize == destStat.st_size,
+           cached.destMtimeSec == destStat.st_mtimespec.tv_sec,
+           cached.destMtimeNsec == destStat.st_mtimespec.tv_nsec,
+           cached.srcSize == srcStat.st_size,
+           cached.srcMtimeSec == srcStat.st_mtimespec.tv_sec,
+           cached.srcMtimeNsec == srcStat.st_mtimespec.tv_nsec {
+            return true
+        }
+
+        guard (try? isNativePE(deployed)) == true,
+              let existing = try? Data(contentsOf: deployed, options: .mappedIfSafe),
+              let source = try? Data(contentsOf: original, options: .mappedIfSafe),
               existing.count == source.count,
               existing.count >= 0x50
         else { return false }
         let window = 0x40 ..< 0x50
-        return existing[..<window.lowerBound] == source[..<window.lowerBound]
+        let matches = existing[..<window.lowerBound] == source[..<window.lowerBound]
             && existing[window.upperBound...] == source[window.upperBound...]
+        if matches {
+            strippedCopyCacheLock.lock()
+            strippedCopyCache[path] = StrippedCopyCacheEntry(
+                destSize: destStat.st_size,
+                destMtimeSec: destStat.st_mtimespec.tv_sec,
+                destMtimeNsec: destStat.st_mtimespec.tv_nsec,
+                srcSize: srcStat.st_size,
+                srcMtimeSec: srcStat.st_mtimespec.tv_sec,
+                srcMtimeNsec: srcStat.st_mtimespec.tv_nsec
+            )
+            strippedCopyCacheLock.unlock()
+        }
+        return matches
     }
 
     /// Errors thrown by ``enableDXMT(bottle:)``.
@@ -1353,6 +1578,10 @@ public class Wine {
     ///   graphics backend is `.dxmt`.
     @MainActor
     public static func enableDXMT(bottle: Bottle) throws {
+        if bottle.settings.shaderCacheEnabled {
+            let cacheDir = dxmtShaderCacheDirectory(for: bottle)
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        }
         try enableDXMT(payloadRoot: Wine.dxmtFolder, prefixRoot: bottle.url)
     }
 
@@ -1586,6 +1815,9 @@ public extension Wine {
     /// running in parallel never share a logs folder.
     @TaskLocal internal static var logsFolderOverride: URL?
 
+    private static let logRetentionLock = NSLock()
+    private nonisolated(unsafe) static var lastDefaultLogRetentionAt = Date.distantPast
+
     /// Creates a new log file in `folder`, named for `date`, and opens it for writing.
     ///
     /// The name is the ISO 8601 timestamp to the millisecond, with `-2`, `-3` and so on
@@ -1607,8 +1839,25 @@ public extension Wine {
         }
 
         // Enforce retention before creating a new log file.
-        // This is best-effort and only impacts Gmac's own log directory.
-        enforceLogRetention(in: folder, maxTotalBytes: maxLogsFolderBytes)
+        // Throttle scans on the shared default logs folder so rapid consecutive
+        // launches do not repeatedly stat hundreds of log files.
+        let shouldScanRetention: Bool
+        if logsFolderOverride != nil || folder.standardizedFileURL != logsFolder.standardizedFileURL {
+            shouldScanRetention = true
+        } else {
+            let now = Date()
+            logRetentionLock.lock()
+            if now.timeIntervalSince(lastDefaultLogRetentionAt) >= 60 {
+                lastDefaultLogRetentionAt = now
+                shouldScanRetention = true
+            } else {
+                shouldScanRetention = false
+            }
+            logRetentionLock.unlock()
+        }
+        if shouldScanRetention {
+            enforceLogRetention(in: folder, maxTotalBytes: maxLogsFolderBytes)
+        }
 
         let timestamp = date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
         for attempt in 1 ... maxLogNameAttempts {

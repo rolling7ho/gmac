@@ -88,6 +88,14 @@ extension BridgeRouter {
     func homeSummary() async -> JSONValue {
         var bottlesList = BottleData()
         let availableBottles = bottlesList.loadBottles().filter(\.isAvailable)
+        let bottleURLs = availableBottles.map(\.url)
+        let fingerprint = await Task.detached(priority: .userInitiated) {
+            HomeSummaryCache.computeFingerprint(for: bottleURLs)
+        }.value
+        if let cached = HomeSummaryCache.shared.lookup(matching: fingerprint) {
+            return cached
+        }
+
         let inputs = availableBottles.map { bottle in
             BottleHomeInput(
                 url: bottle.url,
@@ -102,7 +110,7 @@ extension BridgeRouter {
 
         let launcherEntries = Self.encodeLaunchers(detected: aggregation.launchers)
 
-        return .object([
+        let response: JSONValue = .object([
             "stats": .object([
                 "totalPlaytimeSeconds": .double(aggregation.totalPlaytimeSeconds),
                 "lastTwoWeeksSeconds": .double(aggregation.lastTwoWeeksSeconds),
@@ -117,10 +125,12 @@ extension BridgeRouter {
             "allGames": .array(aggregation.allGames.map { $0.toJSON() }),
             "launchers": .array(launcherEntries)
         ])
+        HomeSummaryCache.shared.store(fingerprint: fingerprint, response: response)
+        return response
     }
 
     @MainActor
-    func launchHomeItem(params: [String: JSONValue]) async throws -> JSONValue {
+    func launchHomeItem(requestID: Int, params: [String: JSONValue]) async throws -> JSONValue {
         guard let rawBottlePath = params["bottlePath"]?.stringValue, !rawBottlePath.isEmpty else {
             throw BridgeError.invalidParams("Missing PC path.")
         }
@@ -134,12 +144,14 @@ extension BridgeRouter {
         guard let bottle = bottles.first(where: { Self.canonicalBottlePath($0.url) == targetCanonical }) else {
             throw BridgeError.operationFailed("PC not found.")
         }
+        SteamLaunchTracker.shared.clearPrewarmed(bottlePath: targetCanonical)
+        HomeSummaryCache.shared.invalidate()
 
         switch launchKind {
         case "steam":
-            return try launchSteamHomeItem(params: params, bottle: bottle)
+            return try await launchSteamHomeItem(requestID: requestID, params: params, bottle: bottle)
         case "program":
-            return try await launchProgramHomeItem(params: params, bottle: bottle)
+            return try await launchProgramHomeItem(requestID: requestID, params: params, bottle: bottle)
         default:
             throw BridgeError.invalidParams("Unsupported launch kind: \(launchKind)")
         }
@@ -194,8 +206,8 @@ extension BridgeRouter {
             installed.map { ($0.appId, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        let steamPlaytime = steamRoot.map(SteamPlaytimeReader.read(steamRoot:)) ?? [:]
-        let artworkIndex = steamRoot.map { SteamArtworkIndex(steamRoot: $0) }
+        let steamPlaytime = (!installed.isEmpty ? steamRoot.map(SteamPlaytimeReader.read(steamRoot:)) : nil) ?? [:]
+        let artworkIndex = !installed.isEmpty ? steamRoot.map { SteamArtworkIndex.cached(steamRoot: $0) } : nil
         let appIDByName = Dictionary(
             steamGames.values.map { ($0.name.lowercased(), $0.appId) },
             uniquingKeysWith: { first, _ in first }

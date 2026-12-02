@@ -49,7 +49,9 @@ struct BridgeRouter: Sendable {
 
     private func dispatch(_ request: BridgeRequest) async throws -> JSONValue {
         let params = request.params ?? [:]
-        if let domainResult = try await dispatchDomainMethod(request.method, params: params) {
+        if let domainResult = try await dispatchDomainMethod(
+            request.method, requestID: request.id, params: params
+        ) {
             return domainResult
         }
 
@@ -75,12 +77,13 @@ struct BridgeRouter: Sendable {
 
     private func dispatchDomainMethod(
         _ method: String,
+        requestID: Int,
         params: [String: JSONValue]
     ) async throws -> JSONValue? {
         if let bottleResult = try await dispatchBottleMethod(method, params: params) {
             return bottleResult
         }
-        if let homeResult = try await dispatchHomeMethod(method, params: params) {
+        if let homeResult = try await dispatchHomeMethod(method, requestID: requestID, params: params) {
             return homeResult
         }
         if let configResult = try await dispatchConfigMethod(method, params: params) {
@@ -120,15 +123,20 @@ struct BridgeRouter: Sendable {
 
     private func dispatchHomeMethod(
         _ method: String,
+        requestID: Int,
         params: [String: JSONValue]
     ) async throws -> JSONValue? {
         switch method {
         case "home.summary":
             await homeSummary()
         case "home.launch":
-            try await launchHomeItem(params: params)
+            try await launchHomeItem(requestID: requestID, params: params)
         case "home.launcherStatus":
             await launcherStatus(params: params)
+        case "home.prewarm":
+            await prewarmBottle(params: params)
+        case "home.cleanupPrewarm":
+            await cleanupPrewarmedBottles()
         default:
             nil
         }
@@ -154,7 +162,7 @@ struct BridgeRouter: Sendable {
         case "settings.clearShaderCaches":
             await clearShaderCaches()
         case "settings.pruneLogs":
-            pruneLogs()
+            await pruneLogs()
         case "settings.checkUpdates":
             await checkUpdates(params: params)
         default:
@@ -163,11 +171,19 @@ struct BridgeRouter: Sendable {
     }
 
     @MainActor
-    private func systemStatus() -> JSONValue {
+    private func systemStatus() async -> JSONValue {
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles()
-        let legacyBottles = LegacyBottleImport.importableBottles(existingPaths: bottlesList.paths)
-        let toolkitFile = findNewestDownloadedToolkit()
+        let existingPaths = bottlesList.paths
+        let (legacyBottles, toolkitFile, rosettaInstalled, engineInstalled, toolkitInstalled) =
+            await Task.detached(priority: .userInitiated) {
+                let legacy = LegacyBottleImport.importableBottles(existingPaths: existingPaths)
+                let toolkit = Self.findNewestDownloadedToolkit()
+                let rosetta = Rosetta2.isRosettaInstalled
+                let engine = GmacWineInstaller.isGmacWineInstalled()
+                let gptk = GPTKImporter.isDeployed()
+                return (legacy, toolkit, rosetta, engine, gptk)
+            }.value
 
         let encodedBottles: [JSONValue] = legacyBottles.map { bottle in
             let path = bottle.url.path(percentEncoded: false)
@@ -179,9 +195,9 @@ struct BridgeRouter: Sendable {
         }
 
         return .object([
-            "rosettaInstalled": .bool(Rosetta2.isRosettaInstalled),
-            "engineInstalled": .bool(GmacWineInstaller.isGmacWineInstalled()),
-            "toolkitInstalled": .bool(GPTKImporter.isDeployed()),
+            "rosettaInstalled": .bool(rosettaInstalled),
+            "engineInstalled": .bool(engineInstalled),
+            "toolkitInstalled": .bool(toolkitInstalled),
             "detectedToolkitFile": toolkitFile.map { .string($0.lastPathComponent) } ?? .null,
             "detectedToolkitPath": toolkitFile.map { .string($0.path(percentEncoded: false)) } ?? .null,
             "legacyWhiskyBottles": .array(encodedBottles),
@@ -189,7 +205,7 @@ struct BridgeRouter: Sendable {
         ])
     }
 
-    private func findNewestDownloadedToolkit() -> URL? {
+    private nonisolated static func findNewestDownloadedToolkit() -> URL? {
         guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
               let items = try? FileManager.default.contentsOfDirectory(
                   at: downloads,

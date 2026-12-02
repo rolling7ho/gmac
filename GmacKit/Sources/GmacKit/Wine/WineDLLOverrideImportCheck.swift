@@ -19,59 +19,82 @@
 import Foundation
 
 extension Wine {
-    /// The last document each bottle was sent, and when, from this process.
-    @MainActor static var lastImports: [URL: (document: String, at: Date)] = [:]
+    /// Per-scope overrides recently imported for each bottle, used while
+    /// wineserver may not yet have flushed `user.reg` to disk.
+    @MainActor static var recentImportedScopes: [URL: [String: (overrides: [String: String], at: Date)]] = [:]
+
+    @MainActor
+    static func recordImportedScopes(
+        _ parsed: [(key: String, overrides: [String: String])],
+        bottle: Bottle
+    ) {
+        let now = Date()
+        var bottleScopes = recentImportedScopes[bottle.url] ?? [:]
+        for scope in parsed {
+            let expected = normalizedOverrides(scope.overrides)
+            bottleScopes[scope.key.lowercased()] = (expected, now)
+        }
+        recentImportedScopes[bottle.url] = bottleScopes
+    }
 
     /// Whether the registry already holds `document`, so a launch can skip the
     /// import, which is a whole wine process ahead of the program it starts.
     ///
     /// wineserver writes `user.reg` some time after a change, up to half a
     /// minute, so for a while after an import the file still shows what was
-    /// there before. Then the import itself is the answer: same document, same
-    /// registry. Later the file is, and it also catches a change made outside
-    /// Gmac, from winecfg say.
+    /// there before. Overlaying recent per-scope writes from this process onto
+    /// the disk snapshot avoids redundant `reg import` spawns even when two
+    /// different programs launch within the same minute.
     @MainActor
     static func isAlreadyImported(
         _ document: String, scopes: [(key: String, overrides: [String: String])], bottle: Bottle
     ) -> Bool {
-        if let last = lastImports[bottle.url], Date().timeIntervalSince(last.at) < 60 {
-            return last.document == document
+        let now = Date()
+        let recent = (recentImportedScopes[bottle.url] ?? [:]).filter {
+            now.timeIntervalSince($0.value.at) < 60
         }
-        let current = dllOverrideSections(bottleURL: bottle.url)
+        recentImportedScopes[bottle.url] = recent.isEmpty ? nil : recent
+
+        var current: [String: [String: String]]?
         return scopes.allSatisfy { scope in
-            let expected = Dictionary(
-                scope.overrides
-                    .filter { isRenderable(dll: $0.key, mode: $0.value) }
-                    .map { ($0.key.lowercased(), $0.value.lowercased()) },
-                uniquingKeysWith: { _, last in last }
-            )
-            return (current[scope.key.lowercased()] ?? [:]) == expected
+            let scopeKey = scope.key.lowercased()
+            let expected = normalizedOverrides(scope.overrides)
+            if let recentEntry = recent[scopeKey] {
+                return recentEntry.overrides == expected
+            }
+            let diskSections = current ?? dllOverrideSections(bottleURL: bottle.url)
+            current = diskSections
+            return (diskSections[scopeKey] ?? [:]) == expected
         }
+    }
+
+    private static func normalizedOverrides(_ overrides: [String: String]) -> [String: String] {
+        Dictionary(
+            overrides
+                .filter { isRenderable(dll: $0.key, mode: $0.value) }
+                .map { ($0.key.lowercased(), $0.value.lowercased()) },
+            uniquingKeysWith: { _, last in last }
+        )
     }
 
     /// Every `DllOverrides` key in the prefix's `user.reg`, and every per-program
     /// `Direct3D` key the sync also writes, keyed by its lower-cased `HKCU\…`
     /// path, with each value lower-cased.
     static func dllOverrideSections(bottleURL: URL) -> [String: [String: String]] {
-        guard let text = try? String(contentsOf: bottleURL.appending(path: "user.reg"), encoding: .utf8)
-        else { return [:] }
+        guard let snap = WineRegistryFile.snapshot(bottleURL: bottleURL, hiveFileName: "user.reg") else {
+            return [:]
+        }
         var sections: [String: [String: String]] = [:]
-        var section: String?
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
-            if line.first == "[" {
-                // Wine's own files double each backslash in a key's name.
-                let path = line.dropFirst().prefix { $0 != "]" }.lowercased()
-                    .replacingOccurrences(of: "\\\\", with: "\\")
-                let synced = path.hasSuffix("\\dlloverrides")
-                    || (path.hasPrefix("software\\wine\\appdefaults\\") && path.hasSuffix("\\direct3d"))
-                section = synced ? #"hkcu\"# + path : nil
-                if let section { sections[section] = [:] }
-            } else if let section, line.first == "\"" {
-                let parts = line.dropFirst().split(separator: "\"", omittingEmptySubsequences: false)
-                // "name"="value": the name, "=", the value, then the end of the line.
-                guard parts.count >= 3, parts[1] == "=" else { continue }
-                sections[section]?[parts[0].lowercased()] = parts[2].lowercased()
+        for path in snap.sectionKeys {
+            let synced = path.hasSuffix("\\dlloverrides")
+                || (path.hasPrefix("software\\wine\\appdefaults\\") && path.hasSuffix("\\direct3d"))
+            guard synced, let entries = snap.entries(subkeyLowercased: path) else { continue }
+            var lowerEntries: [String: String] = [:]
+            lowerEntries.reserveCapacity(entries.count)
+            for (name, value) in entries {
+                lowerEntries[name] = value.lowercased()
             }
+            sections[#"hkcu\"# + path] = lowerEntries
         }
         return sections
     }

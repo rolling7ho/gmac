@@ -205,7 +205,9 @@ public enum SteamLauncher {
                 "-noverifyfiles",
                 "-nobootstrapperupdate",
                 "-skipinitialbootstrap",
-                "-norepairfiles"
+                "-norepairfiles",
+                "-no-hardware-updater",
+                "-nodircheck"
             ]
             for flag in fastFlags where !lowerArgs.contains(flag) {
                 prefix.append(flag)
@@ -292,8 +294,17 @@ public enum SteamLauncher {
         }
         start()
         let deadline = ContinuousClock.now.advanced(by: timeout)
+        var attempt = 0
         while ContinuousClock.now < deadline {
-            try? await Task.sleep(for: pollInterval)
+            let stepDelay: Duration = if attempt < 4 {
+                min(pollInterval, .milliseconds(250))
+            } else if attempt < 8 {
+                min(pollInterval, .milliseconds(500))
+            } else {
+                pollInterval
+            }
+            attempt += 1
+            try? await Task.sleep(for: stepDelay)
             if await hasStarted() {
                 return true
             }

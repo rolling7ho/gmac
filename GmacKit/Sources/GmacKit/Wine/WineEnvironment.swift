@@ -68,12 +68,17 @@ extension Wine {
         builder.set("GST_DEBUG", "1", layer: .base)
         // MoltenVK logs every pipeline at info level, which costs frames in
         // Vulkan games; errors are all a game needs. Async submits keep the
-        // render thread from waiting on Metal, and a lost device is resumed
+        // render thread from waiting on Metal, concurrent compilation uses all
+        // CPU cores to reduce shader stutter, and a lost device is resumed
         // rather than ending the game.
         builder.set("MVK_CONFIG_LOG_LEVEL", "1", layer: .base)
         builder.set("MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", "0", layer: .base)
+        builder.set("MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION", "1", layer: .base)
+        builder.set("MVK_CONFIG_USE_COMMAND_POOLING", "1", layer: .base)
+        builder.set("MVK_CONFIG_PERFORMANCE_TRACKING", "0", layer: .base)
         builder.set("MVK_CONFIG_RESUME_LOST_DEVICE", "1", layer: .base)
-        builder.set("DXVK_LOG_LEVEL", "warn", layer: .base)
+        builder.set("MTL_SHADER_VALIDATION", "0", layer: .base)
+        builder.set("DXVK_LOG_LEVEL", "error", layer: .base)
 
         // Layer 2: Platform -- macOS compatibility fixes
         // Apply fixes from the MacOSCompatibilityFixes registry with reason strings.
@@ -116,6 +121,20 @@ extension Wine {
             builder.set(
                 "DXVK_CONFIG_FILE", "Z:\(dxvkConf.path(percentEncoded: false))",
                 layer: .bottleManaged, reason: "dxvk.conf present in the bottle"
+            )
+        } else if bottle.settings.detectedLauncher == .steam
+            || SteamLibrary.detectInstall(bottleURL: bottle.url) != nil,
+            let steamDXVKConf = ensureSteamDXVKConfigFile() {
+            builder.set(
+                "DXVK_CONFIG_FILE", "Z:\(steamDXVKConf.path(percentEncoded: false))",
+                layer: .bottleManaged, reason: "Managed DXVK frame latency tuning for steamwebhelper.exe"
+            )
+        }
+        if bottle.settings.shaderCacheEnabled {
+            let dxvkCacheDir = dxvkStateCacheDirectory(for: bottle)
+            builder.set(
+                "DXVK_STATE_CACHE_PATH", "Z:\(dxvkCacheDir.path(percentEncoded: false))",
+                layer: .bottleManaged, reason: "Persistent per-bottle DXVK shader cache"
             )
         }
 
@@ -176,6 +195,18 @@ extension Wine {
         // Resolve the builder and capture provenance for launch logging
         let (resolved, provenance) = builder.resolve()
         var result = resolved
+        let effectiveShaderCache = programOverrides?.shaderCacheEnabled ?? bottle.settings.shaderCacheEnabled
+        let programUsesDXMT = programOverrides?.graphicsBackend == .dxmt
+            || programOverrides?.graphicsBackend == .dxmtD3D12
+        if effectiveShaderCache, result["DXMT_SHADER_CACHE"] == "1" || programUsesDXMT {
+            if result["DXMT_SHADER_CACHE"] == nil || programOverrides?.shaderCacheEnabled == true {
+                result["DXMT_SHADER_CACHE"] = "1"
+            }
+            if result["DXMT_SHADER_CACHE_PATH"] == nil {
+                let dxmtCacheDir = dxmtShaderCacheDirectory(for: bottle)
+                result["DXMT_SHADER_CACHE_PATH"] = "Z:\(dxmtCacheDir.path(percentEncoded: false))"
+            }
+        }
 
         // Compose WINEDLLOVERRIDES from DLLOverrideResolver (outside the builder)
         let (overrideString, _) = dllResolver.resolve()
@@ -365,12 +396,14 @@ extension Wine {
             }
         }
 
-        // Shader cache override, on the variable DXVK actually reads.
+        // Shader cache override, on the variables DXVK and DXMT actually read.
         if let shaderCache = overrides.shaderCacheEnabled {
             if !shaderCache {
                 builder.set("DXVK_STATE_CACHE", "0", layer: .programUser)
+                builder.set("DXMT_SHADER_CACHE", "0", layer: .programUser)
             } else {
                 builder.remove("DXVK_STATE_CACHE", layer: .programUser)
+                builder.remove("DXMT_SHADER_CACHE", layer: .programUser)
             }
         }
 
@@ -442,6 +475,57 @@ extension Wine {
         envLogger.info(
             "Launch: bottle=\(bottleName), layers=[\(layerNames.joined(separator: ","))], \(safeValues)"
         )
+    }
+
+    /// Persistent per-bottle directory for shader cache files scoped by translation backend.
+    private static func shaderCacheDirectory(for bottle: Bottle, backendFolder: String) -> URL {
+        let cachesRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return cachesRoot
+            .appending(path: Bundle.gmacBundleIdentifier)
+            .appending(path: "ShaderCache")
+            .appending(path: bottle.url.lastPathComponent)
+            .appending(path: backendFolder)
+    }
+
+    /// Persistent per-bottle directory for DXVK state cache files.
+    static func dxvkStateCacheDirectory(for bottle: Bottle) -> URL {
+        shaderCacheDirectory(for: bottle, backendFolder: "dxvk")
+    }
+
+    /// Persistent per-bottle directory for DXMT compiled Metal shader cache files.
+    static func dxmtShaderCacheDirectory(for bottle: Bottle) -> URL {
+        shaderCacheDirectory(for: bottle, backendFolder: "dxmt")
+    }
+
+    private static let managedSteamDXVKConfig = [
+        "[steamwebhelper.exe]",
+        "dxgi.syncInterval = 0",
+        "dxgi.numBackBuffers = 3",
+        "d3d11.cachedDynamicResources = a",
+        "d3d11.relaxedBarriers = True",
+        "dxvk.enableAsync = True",
+        ""
+    ].joined(separator: "\n")
+
+    /// Writes a managed fallback `dxvk.conf` scoped solely to `steamwebhelper.exe`
+    /// when a Steam bottle has no custom `dxvk.conf`, reducing frame queue lag
+    /// without affecting any game executable.
+    static func ensureSteamDXVKConfigFile() -> URL? {
+        let fileManager = FileManager.default
+        let cachesRoot = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let appCacheDir = cachesRoot.appending(path: Bundle.gmacBundleIdentifier)
+        let configURL = appCacheDir.appending(path: "steamwebhelper-dxvk.conf")
+        let expectedData = Data(managedSteamDXVKConfig.utf8)
+        if let existing = try? Data(contentsOf: configURL), existing == expectedData {
+            return configURL
+        }
+        try? fileManager.createDirectory(at: appCacheDir, withIntermediateDirectories: true)
+        do {
+            try expectedData.write(to: configURL, options: .atomic)
+            return configURL
+        } catch {
+            return nil
+        }
     }
 }
 

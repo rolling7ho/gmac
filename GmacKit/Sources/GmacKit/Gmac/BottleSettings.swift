@@ -926,6 +926,10 @@ public struct BottleSettings: Codable, Equatable {
             if metal4Enabled {
                 builder.set("D3DM_MTL4", "1", layer: .bottleManaged)
             }
+            if resolvedBackend == .dxmtD3D12 {
+                builder.set("DXMT_LOG_LEVEL", "error", layer: .bottleManaged)
+                builder.set("DXMT_SHADER_CACHE", shaderCacheEnabled ? "1" : "0", layer: .bottleManaged)
+            }
 
         case .dxvk:
             // DXVK: DLL overrides + env vars
@@ -945,14 +949,19 @@ public struct BottleSettings: Codable, Equatable {
             if dxvkAsync {
                 builder.set("DXVK_ASYNC", "1", layer: .bottleManaged)
             }
+            if shaderCacheEnabled {
+                builder.set("DXVK_STATE_CACHE", "1", layer: .bottleManaged)
+            }
 
         case .dxmt:
             // DXMT: native overrides for the D3D11 trio plus the builtin
-            // winemetal bridge. No env vars in v1; the file placement happens
-            // in `Wine.enableDXMT` at launch.
+            // winemetal bridge. The file placement happens in `Wine.enableDXMT`
+            // at launch.
             for entry in DLLOverrideResolver.dxmtPreset(builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal) {
                 managedDLLOverrides.append((entry: entry, source: .dxmt))
             }
+            builder.set("DXMT_LOG_LEVEL", "error", layer: .bottleManaged)
+            builder.set("DXMT_SHADER_CACHE", shaderCacheEnabled ? "1" : "0", layer: .bottleManaged)
 
         case .wined3d:
             // Disable D3DMetal, forcing Wine's OpenGL-based wined3d path
@@ -1014,6 +1023,7 @@ public struct BottleSettings: Codable, Equatable {
         // driver variable) changed nothing on this platform.
         if !shaderCacheEnabled {
             builder.set("DXVK_STATE_CACHE", "0", layer: .bottleManaged)
+            builder.set("DXMT_SHADER_CACHE", "0", layer: .bottleManaged)
         }
 
         return managedDLLOverrides
