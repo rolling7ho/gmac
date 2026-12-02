@@ -84,6 +84,9 @@ public extension Wine {
     /// - Throws: An error if `tasklist.exe` cannot be started.
     @MainActor
     static func listProcesses(for bottle: Bottle) async throws -> [WineProcess] {
+        if HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url) == false {
+            return []
+        }
         let output = try await runWineWithBottle(
             ["tasklist.exe", "/FO", "CSV"], bottle: bottle, createsLogFile: false
         )

@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useEffect,
   useMemo,
   useRef,
@@ -19,7 +21,10 @@ import {
   PlusIcon,
   SettingsGearIcon
 } from '../icons/SidebarIcons'
-import { PcContextMenu } from './PcModals'
+
+const PcContextMenu = lazy(() =>
+  import('./PcModals').then((m) => ({ default: m.PcContextMenu }))
+)
 
 export const DEFAULT_SIDEBAR_WIDTH = 232
 export const MIN_SIDEBAR_WIDTH = 180
@@ -531,19 +536,21 @@ export function Sidebar({
       )}
 
       {contextMenu && (
-        <PcContextMenu
-          key={contextMenu.id}
-          pc={contextMenu.pc}
-          x={contextMenu.x}
-          y={contextMenu.y}
-          onClose={() =>
-            setContextMenu((current) => (current?.id === contextMenu.id ? null : current))
-          }
-          onRename={startInlineRename}
-          onChangeIcon={onRequestChangeIcon}
-          onSelectIcon={(targetPc, icon) => void onSelectPcIcon(targetPc, icon)}
-          onDelete={onRequestDeletePc}
-        />
+        <Suspense fallback={null}>
+          <PcContextMenu
+            key={contextMenu.id}
+            pc={contextMenu.pc}
+            x={contextMenu.x}
+            y={contextMenu.y}
+            onClose={() =>
+              setContextMenu((current) => (current?.id === contextMenu.id ? null : current))
+            }
+            onRename={startInlineRename}
+            onChangeIcon={onRequestChangeIcon}
+            onSelectIcon={(targetPc, icon) => void onSelectPcIcon(targetPc, icon)}
+            onDelete={onRequestDeletePc}
+          />
+        </Suspense>
       )}
     </div>
   )

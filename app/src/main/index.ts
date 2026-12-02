@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import { app, BrowserWindow, Menu, nativeImage, nativeTheme, session, shell } from 'electron'
-import { AppScreen, BottleSummary, HomeSummary, IPC_CHANNELS } from '../shared/ipc'
+import { AppScreen, AppSettingsData, BottleSummary, HomeSummary, IPC_CHANNELS } from '../shared/ipc'
 import { GmacBridgeClient } from './bridge'
 import { registerIpcHandlers, type StartupPrefetch } from './ipc'
 import { checkUpdatesAndBroadcast, initializeAppRuntime } from './runtime'
@@ -38,18 +38,19 @@ function resolveInitialScreenFast(bridge: GmacBridgeClient): AppScreen {
 }
 
 function createStartupPrefetch(bridge: GmacBridgeClient, initialScreen: AppScreen): StartupPrefetch {
-  if (
-    initialScreen !== 'home' ||
-    process.env.GMAC_FRESH_INSTALL === '1' ||
-    process.env.GMAC_MOCK_UI === '1' ||
-    !bridge.isAvailable()
-  ) {
+  if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
     return {}
+  }
+
+  const settings = bridge.request<Omit<AppSettingsData, 'openAtLogin'>>('settings.get').catch(() => null)
+  if (initialScreen !== 'home' || process.env.GMAC_MOCK_UI === '1') {
+    return { settings }
   }
 
   return {
     bottles: bridge.request<BottleSummary[]>('library.list').catch(() => []),
-    homeSummary: bridge.request<HomeSummary>('home.summary').catch(() => null)
+    homeSummary: bridge.request<HomeSummary>('home.summary').catch(() => null),
+    settings
   }
 }
 
@@ -97,6 +98,8 @@ function configureApplicationMenu(): void {
 
 app.setName('Gmac')
 const bridgeClient = new GmacBridgeClient()
+const initialBootScreen = resolveInitialScreenFast(bridgeClient)
+const initialStartupPrefetch = createStartupPrefetch(bridgeClient, initialBootScreen)
 
 function buildContentSecurityPolicy(rendererUrl: string | undefined): string {
   if (rendererUrl) {
@@ -227,22 +230,10 @@ function createMainWindow(iconPath: string | undefined, initialScreen: AppScreen
 
 void app.whenReady().then(() => {
   const iconPath = resolveAppIconPath()
-  if (process.platform === 'darwin' && !app.isPackaged && iconPath) {
-    const dockIcon = nativeImage.createFromPath(iconPath)
-    if (!dockIcon.isEmpty()) {
-      app.dock?.setIcon(dockIcon)
-    }
-  }
-  app.setAboutPanelOptions({
-    applicationName: 'Gmac',
-    applicationVersion: app.getVersion(),
-    ...(iconPath ? { iconPath } : {})
-  })
-  configureApplicationMenu()
   configureContentSecurityPolicy()
-  const initialScreen = resolveInitialScreenFast(bridgeClient)
-  const prefetch = createStartupPrefetch(bridgeClient, initialScreen)
-  registerIpcHandlers(bridgeClient, prefetch)
+  registerIpcHandlers(bridgeClient, initialStartupPrefetch)
+  createMainWindow(iconPath, initialBootScreen)
+
   const showOrCreateWindow = () => {
     const existing = BrowserWindow.getAllWindows()[0]
     if (existing && !existing.isDestroyed()) {
@@ -253,8 +244,22 @@ void app.whenReady().then(() => {
     }
     createMainWindow(iconPath, resolveInitialScreenFast(bridgeClient))
   }
-  initializeAppRuntime(bridgeClient, showOrCreateWindow, iconPath)
-  createMainWindow(iconPath, initialScreen)
+
+  setImmediate(() => {
+    if (process.platform === 'darwin' && !app.isPackaged && iconPath) {
+      const dockIcon = nativeImage.createFromPath(iconPath)
+      if (!dockIcon.isEmpty()) {
+        app.dock?.setIcon(dockIcon)
+      }
+    }
+    app.setAboutPanelOptions({
+      applicationName: 'Gmac',
+      applicationVersion: app.getVersion(),
+      ...(iconPath ? { iconPath } : {})
+    })
+    configureApplicationMenu()
+    initializeAppRuntime(bridgeClient, showOrCreateWindow, iconPath, initialStartupPrefetch.settings)
+  })
 
   app.on('activate', () => {
     showOrCreateWindow()

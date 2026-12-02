@@ -17,7 +17,8 @@ let isConfirmedQuit = false
 export function initializeAppRuntime(
   bridge: GmacBridgeClient,
   showMainWindow: () => void,
-  iconPath?: string
+  iconPath?: string,
+  prefetchedSettings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>
 ): void {
   activeBridge = bridge
   resolveOrShowMainWindow = showMainWindow
@@ -42,7 +43,7 @@ export function initializeAppRuntime(
     return
   }
 
-  void runStartupTasks(bridge)
+  void runStartupTasks(bridge, prefetchedSettings)
 }
 
 async function confirmQuitWithRunningBottles(bridge: GmacBridgeClient): Promise<void> {
@@ -78,9 +79,14 @@ async function confirmQuitWithRunningBottles(bridge: GmacBridgeClient): Promise<
   app.quit()
 }
 
-async function runStartupTasks(bridge: GmacBridgeClient): Promise<void> {
+async function runStartupTasks(
+  bridge: GmacBridgeClient,
+  prefetchedSettings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>
+): Promise<void> {
   try {
-    const settings = await bridge.request<Omit<AppSettingsData, 'openAtLogin'>>('settings.get')
+    const settings =
+      (prefetchedSettings ? await prefetchedSettings : null) ??
+      (await bridge.request<Omit<AppSettingsData, 'openAtLogin'>>('settings.get'))
     cachedAskBeforeQuitting = settings.askBeforeQuitting
     updateTrayState(settings.showMenuBarExtra)
 

@@ -4,9 +4,21 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  main: {},
-  preload: {},
+  main: {
+    build: {
+      minify: true
+    }
+  },
+  preload: {
+    build: {
+      minify: true
+    }
+  },
   renderer: {
+    build: {
+      minify: true,
+      cssMinify: true
+    },
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer/src')

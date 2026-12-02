@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 import GmacKit
 
@@ -94,21 +95,19 @@ extension BridgeRouter {
         }
 
         await Task.detached(priority: .utility) {
-            let getconf = Process()
-            getconf.executableURL = URL(fileURLWithPath: "/usr/bin/getconf")
-            getconf.arguments = ["DARWIN_USER_CACHE_DIR"]
-            let pipe = Pipe()
-            getconf.standardOutput = pipe
-
-            if (try? getconf.run()) != nil {
-                getconf.waitUntilExit()
-                if let data = try? pipe.fileHandleForReading.readToEnd(),
-                   let rawDir = String(data: data, encoding: .utf8)?
-                   .trimmingCharacters(in: .whitespacesAndNewlines),
-                   !rawDir.isEmpty {
-                    let d3dmPath = URL(fileURLWithPath: rawDir).appending(path: "d3dm")
-                    if FileManager.default.fileExists(atPath: d3dmPath.path(percentEncoded: false)) {
-                        try? FileManager.default.removeItem(at: d3dmPath)
+            var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+            let length = confstr(_CS_DARWIN_USER_CACHE_DIR, &buffer, buffer.count)
+            if length > 1, length <= buffer.count,
+               let rawDir = String(
+                   bytes: buffer.prefix(length - 1).map { UInt8(bitPattern: $0) },
+                   encoding: .utf8
+               )?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawDir.isEmpty {
+                let userCacheRoot = URL(fileURLWithPath: rawDir)
+                for subDir in ["d3dm", "dxmt"] {
+                    let cacheSubDir = userCacheRoot.appending(path: subDir)
+                    if FileManager.default.fileExists(atPath: cacheSubDir.path(percentEncoded: false)) {
+                        try? FileManager.default.removeItem(at: cacheSubDir)
                     }
                 }
             }

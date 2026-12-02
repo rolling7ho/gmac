@@ -173,6 +173,7 @@ function expandHomePath(targetPath: string): string {
 export interface StartupPrefetch {
   bottles?: Promise<BottleSummary[]>
   homeSummary?: Promise<HomeSummary | null>
+  settings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>
 }
 
 export function registerIpcHandlers(
@@ -186,10 +187,12 @@ export function registerIpcHandlers(
   const freshGameSettings = new Map<string, GameSettingsData>()
   let pendingBottles = startupPrefetch.bottles
   let pendingHomeSummary = startupPrefetch.homeSummary
+  let pendingSettings = startupPrefetch.settings
 
   const invalidateStartupPrefetch = () => {
     pendingBottles = undefined
     pendingHomeSummary = undefined
+    pendingSettings = undefined
   }
 
   bridge.onProgress((event) => {
@@ -474,9 +477,10 @@ export function registerIpcHandlers(
       return { ...freshAppSettings, openAtLogin: loginItem }
     }
     try {
-      const bridgeSettings = await bridge.request<Omit<AppSettingsData, 'openAtLogin'>>(
-        'settings.get'
-      )
+      const prefetched = pendingSettings ? await pendingSettings : null
+      pendingSettings = undefined
+      const bridgeSettings =
+        prefetched ?? (await bridge.request<Omit<AppSettingsData, 'openAtLogin'>>('settings.get'))
       return { ...bridgeSettings, openAtLogin: loginItem }
     } catch {
       return { ...defaultAppSettings(), openAtLogin: loginItem }
@@ -486,6 +490,7 @@ export function registerIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.UPDATE_APP_SETTINGS,
     async (_event, patch: Partial<AppSettingsData>): Promise<AppSettingsData> => {
+      pendingSettings = undefined
       if (typeof patch.openAtLogin === 'boolean' && process.platform === 'darwin') {
         app.setLoginItemSettings({ openAtLogin: patch.openAtLogin })
       }

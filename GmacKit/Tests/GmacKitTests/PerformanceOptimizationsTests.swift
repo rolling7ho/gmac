@@ -128,6 +128,9 @@ final class PerformanceOptimizationsTests {
         bottle.settings.shaderCacheEnabled = true
         let dxmtEnv = Wine.constructWineEnvironment(for: bottle)
         #expect(dxmtEnv["MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION"] == "1")
+        #expect(dxmtEnv["MVK_CONFIG_USE_COMMAND_POOLING"] == "1")
+        #expect(dxmtEnv["MVK_CONFIG_PERFORMANCE_TRACKING"] == "0")
+        #expect(dxmtEnv["MTL_SHADER_VALIDATION"] == "0")
         #expect(dxmtEnv["DXVK_LOG_LEVEL"] == "error")
         #expect(dxmtEnv["DXMT_LOG_LEVEL"] == "error")
         #expect(dxmtEnv["DXMT_SHADER_CACHE"] == "1")
@@ -243,5 +246,46 @@ final class PerformanceOptimizationsTests {
                 bottleURL: bottleURL, key: #"HKLM\Software\テスト\NonASCII"#, valueName: "キー"
             ) == "値"
         )
+    }
+
+    @Test("SteamPlaytimeReader.records caches parsed VDF records and invalidates on change")
+    func steamPlaytimeReaderCachesAndInvalidates() throws {
+        let configURL = tempRoot.appending(path: "localconfig.vdf")
+        let vdfForPlaytime: (Int) -> String = { minutes in
+            [
+                "\"UserLocalConfigStore\"", "{",
+                "\"Software\"", "{",
+                "\"Valve\"", "{",
+                "\"Steam\"", "{",
+                "\"apps\"", "{",
+                "\"730\"", "{", "\"Playtime\" \"\(minutes)\"", "}",
+                "}", "}", "}", "}", "}"
+            ].joined(separator: "\n")
+        }
+        try Data(vdfForPlaytime(120).utf8).write(to: configURL)
+
+        let first = SteamPlaytimeReader.records(in: configURL)
+        #expect(first.count == 1)
+        #expect(first.first?.appID == 730)
+        #expect(first.first?.total == 7200)
+        #expect(SteamPlaytimeReader.records(in: configURL) == first)
+
+        try Data(vdfForPlaytime(150).utf8).write(to: configURL)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(2)],
+            ofItemAtPath: configURL.path(percentEncoded: false)
+        )
+        #expect(SteamPlaytimeReader.records(in: configURL).first?.total == 9000)
+    }
+
+    @Test("Wine.listProcesses short-circuits idle bottles without spawning tasklist.exe")
+    @MainActor
+    func listProcessesShortCircuitsIdleBottle() async throws {
+        let idleBottleURL = tempRoot.appending(path: "IdleBottle")
+        try FileManager.default.createDirectory(at: idleBottleURL, withIntermediateDirectories: true)
+        let bottle = Bottle(bottleUrl: idleBottleURL, inFlight: false, isAvailable: true)
+
+        let processes = try await Wine.listProcesses(for: bottle)
+        #expect(processes.isEmpty)
     }
 }
