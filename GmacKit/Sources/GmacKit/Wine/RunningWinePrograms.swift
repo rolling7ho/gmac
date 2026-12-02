@@ -27,13 +27,13 @@ public enum RunningWinePrograms {
     /// Whether any Wine server is up, which is true while anything at all runs
     /// in a PC, background services included.
     public static var anyRunning: Bool {
-        processList().contains { $0.contains("/bin/wineserver") }
+        HostProcessInspector.hasRunningWineserver()
     }
 
     /// The names of the programs a person would recognise as running, such as
     /// "Steam" and "Teardown", without Wine's services and Steam's helpers.
     public static func names() -> [String] {
-        names(fromArguments: processList())
+        names(fromArguments: HostProcessInspector.snapshot().map(\.commandLine))
     }
 
     /// Compiled once. Each evaluation of a regex literal builds a matcher, and
@@ -73,65 +73,5 @@ public enum RunningWinePrograms {
     static func displayName(for image: String) -> String {
         guard image == image.lowercased() || image == image.uppercased() else { return image }
         return image.prefix(1).uppercased() + image.dropFirst().lowercased()
-    }
-
-    /// A process list shared by callers that run within the same refresh.
-    ///
-    /// The sidebar asks `anyRunning` and `names()` in the same tick, and each
-    /// call used to spawn its own `ps`. A snapshot this short-lived cannot hide
-    /// a state change a person would notice, and it collapses the duplicate
-    /// spawns that a poll makes.
-    private static let snapshot = ProcessSnapshot()
-    private static let snapshotLifetime: TimeInterval = 0.5
-
-    /// Each process's command line.
-    private static func processList() -> [String] {
-        if let cached = snapshot.lines(youngerThan: snapshotLifetime) {
-            return cached
-        }
-        let lines = readProcessList()
-        snapshot.store(lines)
-        return lines
-    }
-
-    private static func readProcessList() -> [String] {
-        let list = Process()
-        list.executableURL = URL(filePath: "/bin/ps")
-        list.arguments = ["-axww", "-o", "args="]
-        let pipe = Pipe()
-        list.standardOutput = pipe
-        list.standardError = FileHandle.nullDevice
-        do {
-            try list.run()
-        } catch {
-            return []
-        }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        list.waitUntilExit()
-        // Lossy decoding ensures non-UTF-8 arguments in unrelated host processes do not hide Wine processes.
-        // swiftlint:disable:next optional_data_string_conversion
-        let output = String(decoding: data, as: UTF8.self)
-        return output.split(separator: "\n").map(String.init)
-    }
-
-    /// Lock-protected, short-lived cache of one `ps` reading.
-    private final class ProcessSnapshot: @unchecked Sendable {
-        private let lock = NSLock()
-        private var storedLines: [String] = []
-        private var storedAt = Date.distantPast
-
-        func lines(youngerThan lifetime: TimeInterval) -> [String]? {
-            lock.lock()
-            defer { lock.unlock() }
-            guard Date().timeIntervalSince(storedAt) < lifetime else { return nil }
-            return storedLines
-        }
-
-        func store(_ lines: [String]) {
-            lock.lock()
-            defer { lock.unlock() }
-            storedLines = lines
-            storedAt = Date()
-        }
     }
 }

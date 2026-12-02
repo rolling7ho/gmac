@@ -194,8 +194,8 @@ extension BridgeRouter {
             installed.map { ($0.appId, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        let steamPlaytime = steamRoot.map(SteamPlaytimeReader.read(steamRoot:)) ?? [:]
-        let artworkIndex = steamRoot.map { SteamArtworkIndex(steamRoot: $0) }
+        let steamPlaytime = (!installed.isEmpty ? steamRoot.map(SteamPlaytimeReader.read(steamRoot:)) : nil) ?? [:]
+        let artworkIndex = !installed.isEmpty ? steamRoot.map { SteamArtworkIndex.cached(steamRoot: $0) } : nil
         let appIDByName = Dictionary(
             steamGames.values.map { ($0.name.lowercased(), $0.appId) },
             uniquingKeysWith: { first, _ in first }

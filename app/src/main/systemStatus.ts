@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process'
-import { existsSync, readdirSync, statSync } from 'fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 import { homedir } from 'os'
 import { basename, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
@@ -9,12 +9,107 @@ const GMAC_BUNDLE_ID = 'com.rolling7ho.Gmac'
 const WHISKY_BUNDLE_ID = 'com.isaacmarovitz.Whisky'
 const ROSETTA_RUNTIME_PATH = '/Library/Apple/usr/libexec/oah/libRosettaRuntime'
 
-// A status probe reads the same registry plist several times: once for the
-// registered paths, again for legacy detection and again for Steam detection.
-// Each read spawns `plutil` synchronously on the main thread, so repeating it
-// is the expensive part. The cache lives for one probe and is cleared when the
-// next one starts.
 const plistJsonCache = new Map<string, Record<string, unknown> | null>()
+
+function decodeXmlEntities(text: string): string {
+  return text
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'")
+}
+
+function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
+  const tokenRegex = /<(\/?)(dict|array|key|string|integer|real|true|false)\s*\/?>/g
+  const stack: Array<{ kind: 'dict' | 'array'; value: Record<string, unknown> | unknown[]; pendingKey?: string }> = []
+  let root: Record<string, unknown> | null = null
+
+  const pushValue = (val: unknown) => {
+    const top = stack[stack.length - 1]
+    if (!top) {
+      if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
+        root = val as Record<string, unknown>
+      }
+      return
+    }
+    if (top.kind === 'array') {
+      ;(top.value as unknown[]).push(val)
+    } else if (top.pendingKey !== undefined) {
+      ;(top.value as Record<string, unknown>)[top.pendingKey] = val
+      top.pendingKey = undefined
+    }
+  }
+
+  let match: RegExpExecArray | null
+  while ((match = tokenRegex.exec(xml)) !== null) {
+    const isClosing = match[1] === '/'
+    const tag = match[2]
+    const isSelfClosing = match[0].endsWith('/>')
+
+    if (tag === 'true' || tag === 'false') {
+      pushValue(tag === 'true')
+      continue
+    }
+    if (tag === 'dict') {
+      if (!isClosing) {
+        const obj: Record<string, unknown> = {}
+        if (isSelfClosing) {
+          pushValue(obj)
+        } else {
+          stack.push({ kind: 'dict', value: obj })
+        }
+      } else {
+        const popped = stack.pop()
+        if (popped) pushValue(popped.value)
+      }
+      continue
+    }
+    if (tag === 'array') {
+      if (!isClosing) {
+        const arr: unknown[] = []
+        if (isSelfClosing) {
+          pushValue(arr)
+        } else {
+          stack.push({ kind: 'array', value: arr })
+        }
+      } else {
+        const popped = stack.pop()
+        if (popped) pushValue(popped.value)
+      }
+      continue
+    }
+
+    if (isClosing || isSelfClosing) {
+      if (isSelfClosing && tag === 'string') {
+        pushValue('')
+      }
+      continue
+    }
+
+    const closeTag = `</${tag}>`
+    const closeIdx = xml.indexOf(closeTag, tokenRegex.lastIndex)
+    if (closeIdx === -1) {
+      return null
+    }
+    const inner = decodeXmlEntities(xml.slice(tokenRegex.lastIndex, closeIdx))
+    tokenRegex.lastIndex = closeIdx + closeTag.length
+
+    if (tag === 'key') {
+      const top = stack[stack.length - 1]
+      if (top && top.kind === 'dict') {
+        top.pendingKey = inner
+      }
+    } else if (tag === 'string') {
+      pushValue(inner)
+    } else if (tag === 'integer' || tag === 'real') {
+      const num = Number(inner.trim())
+      pushValue(Number.isFinite(num) ? num : 0)
+    }
+  }
+
+  return root
+}
 
 function readPlistAsJson(filePath: string): Record<string, unknown> | null {
   const cached = plistJsonCache.get(filePath)
@@ -25,13 +120,20 @@ function readPlistAsJson(filePath: string): Record<string, unknown> | null {
   let parsed: Record<string, unknown> | null = null
   if (existsSync(filePath)) {
     try {
-      const raw = execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', filePath], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore']
-      })
-      const value: unknown = JSON.parse(raw)
-      if (typeof value === 'object' && value !== null) {
-        parsed = value as Record<string, unknown>
+      const rawBuffer = readFileSync(filePath)
+      const isBinary = rawBuffer.subarray(0, 6).toString('ascii') === 'bplist'
+      if (!isBinary) {
+        parsed = parseXmlPlistObject(rawBuffer.toString('utf8'))
+      }
+      if (!parsed) {
+        const raw = execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', filePath], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore']
+        })
+        const value: unknown = JSON.parse(raw)
+        if (typeof value === 'object' && value !== null) {
+          parsed = value as Record<string, unknown>
+        }
       }
     } catch {
       parsed = null

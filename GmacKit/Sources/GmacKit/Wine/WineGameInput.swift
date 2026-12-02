@@ -67,8 +67,14 @@ enum WineGameInput {
 
     /// The registry changes the bottle's games still need, or an empty string.
     @MainActor
-    static func document(bottle: Bottle, gameExecutables: [String]) -> String {
-        Wine.dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables).map { exe in
+    static func document(
+        bottle: Bottle,
+        gameExecutables: [String] = [],
+        resolvedExecutables: [String]? = nil
+    ) -> String {
+        let executables = resolvedExecutables
+            ?? Wine.dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
+        return executables.map { exe in
             let key = #"HKCU\Software\Wine\AppDefaults\"# + exe + #"\Mac Driver"#
             let missing = values(for: exe).filter { name, value in
                 WineRegistryFile.readValue(bottleURL: bottle.url, key: key, valueName: name)?.lowercased() != value

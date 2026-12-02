@@ -182,12 +182,16 @@ extension BridgeRouter {
     @MainActor
     private func launchSteamProgramItem(program: Program, args: [String], bottle: Bottle) async throws -> JSONValue {
         let bottleKey = Self.canonicalBottlePath(bottle.url)
-        let hostPIDs = await SteamLauncher.hostSteamPIDs()
+        let hostProcesses = await SteamLauncher.hostSteamProcessIDs()
+        let hostPIDs = hostProcesses.steam
         if await SteamLauncher.isClientRunning(bottle: bottle, hostSteamPIDs: hostPIDs) {
             SteamLaunchTracker.shared.clearLaunching(bottlePath: bottleKey)
-            try await startProgramUntilSpawned(program: program, args: ["steam://open/games"], bottle: bottle)
-            let webHelperPIDs = await SteamLauncher.hostSteamWebHelperPIDs()
-            activateRunningSteamWindows(steamPIDs: hostPIDs, webHelperPIDs: webHelperPIDs)
+            activateRunningSteamWindows(steamPIDs: hostPIDs, webHelperPIDs: hostProcesses.webHelper)
+            Task { @MainActor in
+                try? await startProgramUntilSpawned(
+                    program: program, args: ["steam://open/games"], bottle: bottle
+                )
+            }
             return .object(["launched": .bool(true), "alreadyRunning": .bool(true)])
         }
 
@@ -260,10 +264,8 @@ extension BridgeRouter {
                         environment: env,
                         programOverrides: overrides,
                         programSettings: programSettings,
-                        onOutput: { output in
-                            if case .started = output {
-                                gate.resume(.success(()))
-                            }
+                        onStarted: {
+                            gate.resume(.success(()))
                         }
                     )
                     gate.resume(.success(()))
@@ -334,8 +336,8 @@ final class SteamLaunchTracker {
     }
 }
 
-@MainActor
-private final class LaunchSpawnGate {
+private final class LaunchSpawnGate: @unchecked Sendable {
+    private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, any Error>?
 
     init(_ continuation: CheckedContinuation<Void, any Error>) {
@@ -343,10 +345,10 @@ private final class LaunchSpawnGate {
     }
 
     func resume(_ result: Result<Void, any Error>) {
-        guard let continuation else {
-            return
-        }
-        self.continuation = nil
-        continuation.resume(with: result)
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume(with: result)
     }
 }

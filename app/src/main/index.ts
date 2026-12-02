@@ -1,12 +1,13 @@
-import { existsSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
+import { homedir } from 'os'
 import { join } from 'path'
 import { app, BrowserWindow, Menu, nativeImage, nativeTheme, session, shell } from 'electron'
-import { AppScreen, BottleSummary, SystemStatus } from '../shared/ipc'
+import { AppScreen, BottleSummary, HomeSummary, IPC_CHANNELS } from '../shared/ipc'
 import { GmacBridgeClient } from './bridge'
-import { registerIpcHandlers } from './ipc'
+import { registerIpcHandlers, type StartupPrefetch } from './ipc'
 import { checkUpdatesAndBroadcast, initializeAppRuntime } from './runtime'
 
-async function resolveInitialScreen(bridge: GmacBridgeClient): Promise<AppScreen> {
+function resolveInitialScreenFast(bridge: GmacBridgeClient): AppScreen {
   const requested = process.env.GMAC_SCREEN?.trim().toLowerCase()
   if (requested === 'home' || requested === 'onboarding') {
     return requested
@@ -14,18 +15,42 @@ async function resolveInitialScreen(bridge: GmacBridgeClient): Promise<AppScreen
   if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
     return 'onboarding'
   }
-  try {
-    const [status, bottles] = await Promise.all([
-      bridge.request<SystemStatus>('system.status'),
-      bridge.request<BottleSummary[]>('library.list')
-    ])
-    if (status.engineInstalled || bottles.length > 0) {
-      return 'home'
+  const home = homedir()
+  const librariesDir = join(home, 'Library', 'Application Support', 'com.rolling7ho.Gmac', 'Libraries')
+  if (
+    existsSync(join(librariesDir, 'WhiskyWineVersion.plist')) &&
+    existsSync(join(librariesDir, 'Wine', 'bin', 'wine64'))
+  ) {
+    return 'home'
+  }
+  const bottleRegistry = join(home, 'Library', 'Containers', 'com.rolling7ho.Gmac', 'BottleVM.plist')
+  if (existsSync(bottleRegistry)) {
+    try {
+      const raw = readFileSync(bottleRegistry, 'utf8')
+      if (raw.includes('file://') || raw.includes('<string>/')) {
+        return 'home'
+      }
+    } catch {
+      // Ignore unreadable registry and fall back to onboarding.
     }
-  } catch {
-    // Fall back to onboarding when system status cannot be probed.
   }
   return 'onboarding'
+}
+
+function createStartupPrefetch(bridge: GmacBridgeClient, initialScreen: AppScreen): StartupPrefetch {
+  if (
+    initialScreen !== 'home' ||
+    process.env.GMAC_FRESH_INSTALL === '1' ||
+    process.env.GMAC_MOCK_UI === '1' ||
+    !bridge.isAvailable()
+  ) {
+    return {}
+  }
+
+  return {
+    bottles: bridge.request<BottleSummary[]>('library.list').catch(() => []),
+    homeSummary: bridge.request<HomeSummary>('home.summary').catch(() => null)
+  }
 }
 
 function resolveAppIconPath(): string | undefined {
@@ -110,11 +135,10 @@ function configureContentSecurityPolicy(): void {
   })
 }
 
-async function createMainWindow(iconPath?: string): Promise<BrowserWindow> {
+function createMainWindow(iconPath: string | undefined, initialScreen: AppScreen): BrowserWindow {
   const isMac = process.platform === 'darwin'
   const rendererUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
   const allowedDevOrigin = rendererUrl ? new URL(rendererUrl).origin : null
-  const initialScreen = await resolveInitialScreen(bridgeClient)
 
   const mainWindow = new BrowserWindow({
     width: 1120,
@@ -135,9 +159,22 @@ async function createMainWindow(iconPath?: string): Promise<BrowserWindow> {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      backgroundThrottling: true
     }
   })
+
+  const notifyActivity = (active: boolean) => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(IPC_CHANNELS.WINDOW_ACTIVITY, active)
+    }
+  }
+  mainWindow.on('focus', () => notifyActivity(true))
+  mainWindow.on('show', () => notifyActivity(true))
+  mainWindow.on('restore', () => notifyActivity(true))
+  mainWindow.on('blur', () => notifyActivity(false))
+  mainWindow.on('hide', () => notifyActivity(false))
+  mainWindow.on('minimize', () => notifyActivity(false))
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show()
@@ -190,7 +227,7 @@ async function createMainWindow(iconPath?: string): Promise<BrowserWindow> {
 
 void app.whenReady().then(() => {
   const iconPath = resolveAppIconPath()
-  if (process.platform === 'darwin' && iconPath) {
+  if (process.platform === 'darwin' && !app.isPackaged && iconPath) {
     const dockIcon = nativeImage.createFromPath(iconPath)
     if (!dockIcon.isEmpty()) {
       app.dock?.setIcon(dockIcon)
@@ -203,7 +240,9 @@ void app.whenReady().then(() => {
   })
   configureApplicationMenu()
   configureContentSecurityPolicy()
-  registerIpcHandlers(bridgeClient)
+  const initialScreen = resolveInitialScreenFast(bridgeClient)
+  const prefetch = createStartupPrefetch(bridgeClient, initialScreen)
+  registerIpcHandlers(bridgeClient, prefetch)
   const showOrCreateWindow = () => {
     const existing = BrowserWindow.getAllWindows()[0]
     if (existing && !existing.isDestroyed()) {
@@ -212,10 +251,10 @@ void app.whenReady().then(() => {
       existing.focus()
       return
     }
-    void createMainWindow(iconPath)
+    createMainWindow(iconPath, resolveInitialScreenFast(bridgeClient))
   }
   initializeAppRuntime(bridgeClient, showOrCreateWindow, iconPath)
-  void createMainWindow(iconPath)
+  createMainWindow(iconPath, initialScreen)
 
   app.on('activate', () => {
     showOrCreateWindow()

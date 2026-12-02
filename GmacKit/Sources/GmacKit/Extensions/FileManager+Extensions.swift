@@ -16,6 +16,7 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 
 extension FileManager {
@@ -91,11 +92,24 @@ extension FileManager {
     /// update may revert (the installer replaces all of `Libraries/`).
     @discardableResult
     func installFileIfContentDiffers(at destinationURL: URL, from sourceURL: URL) throws -> Bool {
-        if fileExists(atPath: destinationURL.path(percentEncoded: false)),
-           let existing = try? Data(contentsOf: destinationURL),
-           let replacement = try? Data(contentsOf: sourceURL),
-           existing == replacement {
-            return false
+        let destPath = destinationURL.path(percentEncoded: false)
+        let srcPath = sourceURL.path(percentEncoded: false)
+        var destStat = stat()
+        var srcStat = stat()
+        if stat(destPath, &destStat) == 0, stat(srcPath, &srcStat) == 0 {
+            if destStat.st_size != srcStat.st_size {
+                try installFile(at: destinationURL, from: sourceURL)
+                return true
+            }
+            if destStat.st_mtimespec.tv_sec == srcStat.st_mtimespec.tv_sec,
+               destStat.st_mtimespec.tv_nsec == srcStat.st_mtimespec.tv_nsec {
+                return false
+            }
+            if let existing = try? Data(contentsOf: destinationURL, options: .mappedIfSafe),
+               let replacement = try? Data(contentsOf: sourceURL, options: .mappedIfSafe),
+               existing == replacement {
+                return false
+            }
         }
         try installFile(at: destinationURL, from: sourceURL)
         return true

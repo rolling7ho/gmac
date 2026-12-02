@@ -247,20 +247,75 @@ public enum SteamLibrary {
         return found
     }
 
+    private struct DirectoryTimestamp: Equatable {
+        let sec: Int
+        let nsec: Int
+    }
+
+    private struct ExecutableCacheEntry {
+        let folderMtimes: [String: DirectoryTimestamp]
+        let urls: [URL]
+    }
+
+    private static let executableCache = ExecutableCache()
+
+    private static func directoryTimestamp(atPath path: String) -> DirectoryTimestamp {
+        var dirStat = stat()
+        guard stat(path, &dirStat) == 0 else {
+            return DirectoryTimestamp(sec: 0, nsec: 0)
+        }
+        return DirectoryTimestamp(sec: dirStat.st_mtimespec.tv_sec, nsec: dirStat.st_mtimespec.tv_nsec)
+    }
+
+    private final class ExecutableCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var entries: [URL: ExecutableCacheEntry] = [:]
+
+        func urls(for installURL: URL) -> [URL]? {
+            lock.lock()
+            let cached = entries[installURL]
+            lock.unlock()
+            guard let cached else { return nil }
+            for (path, expected) in cached.folderMtimes where directoryTimestamp(atPath: path) != expected {
+                return nil
+            }
+            return cached.urls
+        }
+
+        func store(_ urls: [URL], folderMtimes: [String: DirectoryTimestamp], for installURL: URL) {
+            lock.lock()
+            defer { lock.unlock() }
+            if entries.count > 256 {
+                entries.removeAll(keepingCapacity: true)
+            }
+            entries[installURL] = ExecutableCacheEntry(folderMtimes: folderMtimes, urls: urls)
+        }
+    }
+
     /// Executables at the install root and one directory deep.
     public static func executableURLs(under installURL: URL) -> [URL] {
+        let keyURL = installURL.standardizedFileURL
+        if let cached = executableCache.urls(for: keyURL) {
+            return cached
+        }
+
         let fileManager = FileManager.default
         var executables: [URL] = []
         var subdirectories: [URL] = []
+        var folderMtimes: [String: DirectoryTimestamp] = [:]
+        let rootPath = keyURL.path(percentEncoded: false)
+        folderMtimes[rootPath] = directoryTimestamp(atPath: rootPath)
 
         let top = (try? fileManager.contentsOfDirectory(
-            at: installURL, includingPropertiesForKeys: [.isDirectoryKey]
+            at: keyURL, includingPropertiesForKeys: [.isDirectoryKey]
         )) ?? []
         for item in top {
             if item.pathExtension.lowercased() == "exe" {
                 executables.append(item)
             } else if (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                 subdirectories.append(item)
+                let subPath = item.path(percentEncoded: false)
+                folderMtimes[subPath] = directoryTimestamp(atPath: subPath)
             }
         }
         for directory in subdirectories {
@@ -269,6 +324,7 @@ public enum SteamLibrary {
             )) ?? []
             executables.append(contentsOf: items.filter { $0.pathExtension.lowercased() == "exe" })
         }
+        executableCache.store(executables, folderMtimes: folderMtimes, for: keyURL)
         return executables
     }
 

@@ -23,25 +23,30 @@ struct GmacBridgeMain {
     static func main() async {
         let writer = BridgeWriter()
         let router = BridgeRouter(writer: writer)
-        let decoder = JSONDecoder()
 
-        for await lineData in stdinLines() {
-            do {
-                let request = try decoder.decode(BridgeRequest.self, from: lineData)
-                let response = await router.handle(request)
-                writer.sendResponse(response)
-            } catch {
-                writer.sendResponse(
-                    BridgeResponse(
-                        id: 0,
-                        result: nil,
-                        error: BridgeErrorPayload(
-                            code: "parse_error",
-                            message: error.localizedDescription
+        await withTaskGroup(of: Void.self) { group in
+            for await lineData in stdinLines() {
+                group.addTask {
+                    let decoder = JSONDecoder()
+                    do {
+                        let request = try decoder.decode(BridgeRequest.self, from: lineData)
+                        let response = await router.handle(request)
+                        writer.sendResponse(response)
+                    } catch {
+                        writer.sendResponse(
+                            BridgeResponse(
+                                id: 0,
+                                result: nil,
+                                error: BridgeErrorPayload(
+                                    code: "parse_error",
+                                    message: error.localizedDescription
+                                )
+                            )
                         )
-                    )
-                )
+                    }
+                }
             }
+            await group.waitForAll()
         }
     }
 

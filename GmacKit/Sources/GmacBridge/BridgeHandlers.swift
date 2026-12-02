@@ -154,7 +154,7 @@ struct BridgeRouter: Sendable {
         case "settings.clearShaderCaches":
             await clearShaderCaches()
         case "settings.pruneLogs":
-            pruneLogs()
+            await pruneLogs()
         case "settings.checkUpdates":
             await checkUpdates(params: params)
         default:
@@ -163,11 +163,19 @@ struct BridgeRouter: Sendable {
     }
 
     @MainActor
-    private func systemStatus() -> JSONValue {
+    private func systemStatus() async -> JSONValue {
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles()
-        let legacyBottles = LegacyBottleImport.importableBottles(existingPaths: bottlesList.paths)
-        let toolkitFile = findNewestDownloadedToolkit()
+        let existingPaths = bottlesList.paths
+        let (legacyBottles, toolkitFile, rosettaInstalled, engineInstalled, toolkitInstalled) =
+            await Task.detached(priority: .userInitiated) {
+                let legacy = LegacyBottleImport.importableBottles(existingPaths: existingPaths)
+                let toolkit = Self.findNewestDownloadedToolkit()
+                let rosetta = Rosetta2.isRosettaInstalled
+                let engine = GmacWineInstaller.isGmacWineInstalled()
+                let gptk = GPTKImporter.isDeployed()
+                return (legacy, toolkit, rosetta, engine, gptk)
+            }.value
 
         let encodedBottles: [JSONValue] = legacyBottles.map { bottle in
             let path = bottle.url.path(percentEncoded: false)
@@ -179,9 +187,9 @@ struct BridgeRouter: Sendable {
         }
 
         return .object([
-            "rosettaInstalled": .bool(Rosetta2.isRosettaInstalled),
-            "engineInstalled": .bool(GmacWineInstaller.isGmacWineInstalled()),
-            "toolkitInstalled": .bool(GPTKImporter.isDeployed()),
+            "rosettaInstalled": .bool(rosettaInstalled),
+            "engineInstalled": .bool(engineInstalled),
+            "toolkitInstalled": .bool(toolkitInstalled),
             "detectedToolkitFile": toolkitFile.map { .string($0.lastPathComponent) } ?? .null,
             "detectedToolkitPath": toolkitFile.map { .string($0.path(percentEncoded: false)) } ?? .null,
             "legacyWhiskyBottles": .array(encodedBottles),
@@ -189,7 +197,7 @@ struct BridgeRouter: Sendable {
         ])
     }
 
-    private func findNewestDownloadedToolkit() -> URL? {
+    private nonisolated static func findNewestDownloadedToolkit() -> URL? {
         guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first,
               let items = try? FileManager.default.contentsOfDirectory(
                   at: downloads,

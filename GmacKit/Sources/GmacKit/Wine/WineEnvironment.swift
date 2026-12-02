@@ -68,12 +68,14 @@ extension Wine {
         builder.set("GST_DEBUG", "1", layer: .base)
         // MoltenVK logs every pipeline at info level, which costs frames in
         // Vulkan games; errors are all a game needs. Async submits keep the
-        // render thread from waiting on Metal, and a lost device is resumed
+        // render thread from waiting on Metal, concurrent compilation uses all
+        // CPU cores to reduce shader stutter, and a lost device is resumed
         // rather than ending the game.
         builder.set("MVK_CONFIG_LOG_LEVEL", "1", layer: .base)
         builder.set("MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", "0", layer: .base)
+        builder.set("MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION", "1", layer: .base)
         builder.set("MVK_CONFIG_RESUME_LOST_DEVICE", "1", layer: .base)
-        builder.set("DXVK_LOG_LEVEL", "warn", layer: .base)
+        builder.set("DXVK_LOG_LEVEL", "error", layer: .base)
 
         // Layer 2: Platform -- macOS compatibility fixes
         // Apply fixes from the MacOSCompatibilityFixes registry with reason strings.
@@ -116,6 +118,13 @@ extension Wine {
             builder.set(
                 "DXVK_CONFIG_FILE", "Z:\(dxvkConf.path(percentEncoded: false))",
                 layer: .bottleManaged, reason: "dxvk.conf present in the bottle"
+            )
+        }
+        if bottle.settings.shaderCacheEnabled {
+            let dxvkCacheDir = dxvkStateCacheDirectory(for: bottle)
+            builder.set(
+                "DXVK_STATE_CACHE_PATH", "Z:\(dxvkCacheDir.path(percentEncoded: false))",
+                layer: .bottleManaged, reason: "Persistent per-bottle DXVK shader cache"
             )
         }
 
@@ -365,12 +374,14 @@ extension Wine {
             }
         }
 
-        // Shader cache override, on the variable DXVK actually reads.
+        // Shader cache override, on the variables DXVK and DXMT actually read.
         if let shaderCache = overrides.shaderCacheEnabled {
             if !shaderCache {
                 builder.set("DXVK_STATE_CACHE", "0", layer: .programUser)
+                builder.set("DXMT_SHADER_CACHE", "0", layer: .programUser)
             } else {
                 builder.remove("DXVK_STATE_CACHE", layer: .programUser)
+                builder.remove("DXMT_SHADER_CACHE", layer: .programUser)
             }
         }
 
@@ -442,6 +453,16 @@ extension Wine {
         envLogger.info(
             "Launch: bottle=\(bottleName), layers=[\(layerNames.joined(separator: ","))], \(safeValues)"
         )
+    }
+
+    /// Persistent per-bottle directory for DXVK state cache files.
+    static func dxvkStateCacheDirectory(for bottle: Bottle) -> URL {
+        let cachesRoot = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return cachesRoot
+            .appending(path: Bundle.gmacBundleIdentifier)
+            .appending(path: "ShaderCache")
+            .appending(path: bottle.url.lastPathComponent)
+            .appending(path: "dxvk")
     }
 }
 

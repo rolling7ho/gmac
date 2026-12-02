@@ -66,12 +66,13 @@ extension Wine {
     @MainActor
     static func prepareGaming(bottle: Bottle, gameExecutables: [String] = [], importer: RegistryImporter) async {
         WineGameMode.apply()
-        let document = nativeResolutionDocument(bottle: bottle, gameExecutables: gameExecutables)
+        let executables = dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
+        let document = nativeResolutionDocument(bottle: bottle, resolvedExecutables: executables)
             + steamAutostartRemoval(bottle: bottle)
             + steamGPURecovery(bottle: bottle)
             + steamSmoothScrollDefault(bottle: bottle)
             + commandKeyDocument(bottle: bottle)
-            + WineGameInput.document(bottle: bottle, gameExecutables: gameExecutables)
+            + WineGameInput.document(bottle: bottle, resolvedExecutables: executables)
         guard !document.isEmpty else { return }
         do {
             try await importer("Windows Registry Editor Version 5.00\n\n" + document, bottle)
@@ -86,7 +87,11 @@ extension Wine {
     /// costs no Wine process. Takes effect for processes started afterwards; a
     /// Steam client already running in the old mode keeps it until it restarts.
     @MainActor
-    static func nativeResolutionDocument(bottle: Bottle, gameExecutables: [String]) -> String {
+    static func nativeResolutionDocument(
+        bottle: Bottle,
+        gameExecutables: [String] = [],
+        resolvedExecutables: [String]? = nil
+    ) -> String {
         let retina = WineRegistryFile.readValue(
             bottleURL: bottle.url, key: #"HKCU\Software\Wine\Mac Driver"#, valueName: "RetinaMode"
         )
@@ -121,8 +126,9 @@ extension Wine {
             """
         }
 
+        let executables = resolvedExecutables ?? dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
         let current = executionOptionsDPIAwareness(bottleURL: bottle.url)
-        for (exe, awareness) in dpiAwareness(bottle: bottle, gameExecutables: gameExecutables) {
+        for (exe, awareness) in dpiAwareness(bottle: bottle, resolvedExecutables: executables) {
             let value = String(format: "dword:%08x", awareness)
             for key in executionOptionsKeys where current[(key + "\\" + exe).lowercased()] != value {
                 document += executionOptionsEntry(key: key, exe: exe, value: value)
@@ -133,30 +139,17 @@ extension Wine {
 
     /// Each executable's `dpiAwareness` under the execution options keys, as
     /// `system.reg` holds it, keyed by the lower-cased key path and executable.
-    ///
-    /// One pass over the file, looking only at section headers until one of
-    /// those keys comes up: `system.reg` runs to megabytes, and lower-casing
-    /// all of it and searching it once per game executable cost every launch
-    /// more than a tenth of a second.
     static func executionOptionsDPIAwareness(bottleURL: URL) -> [String: String] {
-        guard let text = try? String(contentsOf: bottleURL.appending(path: "system.reg"), encoding: .utf8)
-        else { return [:] }
-        // Wine's own files double each backslash in a key's name.
-        let prefixes = executionOptionsKeys.map {
-            "[" + $0.replacingOccurrences(of: "\\", with: "\\\\").lowercased() + "\\\\"
+        guard let snap = WineRegistryFile.snapshot(bottleURL: bottleURL, hiveFileName: "system.reg") else {
+            return [:]
         }
+        let prefixes = executionOptionsKeys.map { $0.lowercased() + "\\" }
         var values: [String: String] = [:]
-        var section: String?
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
-            if line.first == "[" {
-                let header = line.lowercased()
-                section = prefixes.contains(where: header.hasPrefix)
-                    ? header.dropFirst().prefix { $0 != "]" }.replacingOccurrences(of: "\\\\", with: "\\")
-                    : nil
-            } else if let section, line.lowercased().hasPrefix("\"dpiawareness\"=") {
-                values[section] = String(line.dropFirst(#""dpiAwareness"="#.count))
-                    .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            }
+        for section in snap.sectionKeys {
+            guard prefixes.contains(where: { section.hasPrefix($0) }),
+                  let awareness = snap.readValue(subkeyLowercased: section, valueName: "dpiAwareness")
+            else { continue }
+            values[section] = awareness.lowercased()
         }
         return values
     }
@@ -171,14 +164,19 @@ extension Wine {
     /// pixels. Written explicitly rather than deleted, so a switch back from
     /// Sharp takes effect without clearing the key.
     @MainActor
-    static func dpiAwareness(bottle: Bottle, gameExecutables: [String]) -> [(exe: String, awareness: Int)] {
+    static func dpiAwareness(
+        bottle: Bottle,
+        gameExecutables: [String] = [],
+        resolvedExecutables: [String]? = nil
+    ) -> [(exe: String, awareness: Int)] {
         let faster = bottle.settings.fasterSteamApps
         let fasterExes: Set<String> = faster.isEmpty ? [] : Set(
             SteamLibrary.enumerate(bottleURL: bottle.url)
                 .filter { faster.contains($0.appId) }
                 .flatMap { SteamLibrary.executableURLs(under: $0.installURL).map { $0.lastPathComponent.lowercased() } }
         )
-        return dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables).map { exe in
+        let executables = resolvedExecutables ?? dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
+        return executables.map { exe in
             (exe, fasterExes.contains(exe.lowercased()) ? 0 : 2)
         }
     }

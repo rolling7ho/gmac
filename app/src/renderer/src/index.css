@@ -673,3 +673,12 @@ html.dark .text-red-600 {
     transition: none;
   }
 }
+
+html.window-inactive .radiance-drift-primary,
+html.window-inactive .radiance-drift-secondary {
+  animation-play-state: paused;
+}
+
+html.window-inactive * {
+  transition-duration: 0ms !important;
+}

@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react'
 import type {
   BottleSummary,
   HomeGameItem,
@@ -8,7 +16,6 @@ import type {
 } from '../../../../shared/ipc'
 import type { PcIconId } from '../icons/PcIcons'
 import { SidebarToggleIcon } from '../icons/SidebarIcons'
-import { ChangePcIconModal, CreatePcModal, DeletePcModal } from '../sidebar/PcModals'
 import {
   COLLAPSE_THRESHOLD,
   DEFAULT_SIDEBAR_WIDTH,
@@ -19,13 +26,30 @@ import {
   Sidebar,
   type SidebarDestination
 } from '../sidebar/Sidebar'
-import { LibraryGamePage } from '../library/LibraryGamePage'
-import { LibraryView } from '../library/LibraryView'
-import { PcPage } from '../pc/PcPage'
-import { SettingsPage } from '../settings/SettingsPage'
-import { ToolsPage } from '../tools/ToolsPage'
 import { HomeDashboard } from './HomeDashboard'
-import { MOCK_HOME_SUMMARY } from './mockHomeData'
+
+const CreatePcModal = lazy(() =>
+  import('../sidebar/PcModals').then((m) => ({ default: m.CreatePcModal }))
+)
+const ChangePcIconModal = lazy(() =>
+  import('../sidebar/PcModals').then((m) => ({ default: m.ChangePcIconModal }))
+)
+const DeletePcModal = lazy(() =>
+  import('../sidebar/PcModals').then((m) => ({ default: m.DeletePcModal }))
+)
+const LibraryGamePage = lazy(() =>
+  import('../library/LibraryGamePage').then((m) => ({ default: m.LibraryGamePage }))
+)
+const LibraryView = lazy(() =>
+  import('../library/LibraryView').then((m) => ({ default: m.LibraryView }))
+)
+const PcPage = lazy(() => import('../pc/PcPage').then((m) => ({ default: m.PcPage })))
+const SettingsPage = lazy(() =>
+  import('../settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+)
+const ToolsPage = lazy(() =>
+  import('../tools/ToolsPage').then((m) => ({ default: m.ToolsPage }))
+)
 
 interface HomeProps {
   enteredFromOnboarding?: boolean
@@ -100,6 +124,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const dragStartWidthRef = useRef(DEFAULT_SIDEBAR_WIDTH)
   const mockActionTimerRef = useRef<number | null>(null)
   const steamPollTimerRef = useRef<number | null>(null)
+  const lastSteamRefreshRef = useRef(0)
   const isMountedRef = useRef(true)
 
   const refreshHomeSummary = async () => {
@@ -124,10 +149,15 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     }
   }
 
-  const refreshSteamStatus = async (bottlePath: string | null) => {
+  const refreshSteamStatus = async (bottlePath: string | null, force = false) => {
     if (isMockMode || !window.gmac) {
       return
     }
+    const now = Date.now()
+    if (!force && now - lastSteamRefreshRef.current < 2000) {
+      return
+    }
+    lastSteamRefreshRef.current = now
     try {
       const status = await window.gmac.getLauncherStatus(bottlePath)
       if (!isMountedRef.current) {
@@ -147,12 +177,16 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         stopSteamPolling()
         return
       }
+      if (document.hidden) {
+        return
+      }
       void window.gmac
         .getLauncherStatus(bottlePath)
         .then((status) => {
           if (!isMountedRef.current) {
             return
           }
+          lastSteamRefreshRef.current = Date.now()
           setSteamStatus(status)
           const elapsed = Date.now() - startedAt
           const settled =
@@ -508,7 +542,25 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     }
   }
 
-  const displayedSummary = isMockMode ? MOCK_HOME_SUMMARY : homeSummary
+  const [mockHomeSummary, setMockHomeSummary] = useState<HomeSummary | null>(null)
+
+  useEffect(() => {
+    if (!isMockMode) {
+      setMockHomeSummary(null)
+      return
+    }
+    let cancelled = false
+    void import('./mockHomeData').then((m) => {
+      if (!cancelled) {
+        setMockHomeSummary(m.MOCK_HOME_SUMMARY)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isMockMode])
+
+  const displayedSummary = isMockMode ? mockHomeSummary : homeSummary
   const steamBottlePath =
     displayedSummary?.launchers.find((launcher) => launcher.id === 'steam' && launcher.installed)
       ?.bottlePath ?? null
@@ -517,23 +569,38 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     if (isMockMode || !window.gmac) {
       return
     }
-    void refreshSteamStatus(steamBottlePath)
+    void refreshSteamStatus(steamBottlePath, true)
     const handleFocus = () => {
-      void refreshSteamStatus(steamBottlePath)
+      if (!document.hidden) {
+        void refreshSteamStatus(steamBottlePath)
+      }
+    }
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        void refreshSteamStatus(steamBottlePath)
+      }
     }
     window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
       window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [isMockMode, steamBottlePath])
-  const allGames =
-    displayedSummary?.allGames && displayedSummary.allGames.length > 0
-      ? displayedSummary.allGames
-      : [
-          ...(displayedSummary?.continuePlaying ? [displayedSummary.continuePlaying] : []),
-          ...(displayedSummary?.recentlyPlayed ?? [])
-        ]
-  const favoriteGames = allGames.filter((game) => favoriteGameIds.includes(game.id))
+  const allGames = useMemo(
+    () =>
+      displayedSummary?.allGames && displayedSummary.allGames.length > 0
+        ? displayedSummary.allGames
+        : [
+            ...(displayedSummary?.continuePlaying ? [displayedSummary.continuePlaying] : []),
+            ...(displayedSummary?.recentlyPlayed ?? [])
+          ],
+    [displayedSummary]
+  )
+  const favoriteGames = useMemo(
+    () => allGames.filter((game) => favoriteGameIds.includes(game.id)),
+    [allGames, favoriteGameIds]
+  )
   const activeGame =
     activeDestination.kind === 'game'
       ? allGames.find((game) => game.id === activeDestination.gameId) ?? null
@@ -634,100 +701,116 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
             onOpenLibrary={() => handleSelectDestination({ kind: 'library' })}
             onOpenCreatePc={() => openCreatePcModal()}
           />
-        ) : activeDestination.kind === 'library' ? (
-          <LibraryView
-            games={allGames}
-            launchingId={launchingId}
-            errorMessage={homeError}
-            onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
-            onPlayGame={handlePlayGame}
-            onOpenCreatePc={() => openCreatePcModal()}
-          />
-        ) : activeDestination.kind === 'game' ? (
-          activeGame ? (
-            <LibraryGamePage
-              key={activeGame.id}
-              game={activeGame}
-              isFavorite={favoriteGameIds.includes(activeGame.id)}
-              isLaunching={launchingId === activeGame.id}
-              errorMessage={homeError}
-              onToggleFavorite={() => handleToggleFavorite(activeGame.id)}
-              onPlay={handlePlayGame}
-              onOpenPc={(bottlePath) => handleSelectDestination({ kind: 'pc', path: bottlePath })}
-            />
-          ) : (
-            <LibraryView
-              games={allGames}
-              launchingId={launchingId}
-              errorMessage={homeError}
-              onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
-              onPlayGame={handlePlayGame}
-              onOpenCreatePc={() => openCreatePcModal()}
-            />
-          )
-        ) : activeDestination.kind === 'pc' && resolvedPc ? (
-          <PcPage
-            key={resolvedPc.path}
-            pc={resolvedPc}
-            games={allGames}
-            launchers={displayedSummary?.launchers ?? []}
-            launchingId={launchingId}
-            steamRunning={steamStatus.steamRunning}
-            errorMessage={homeError}
-            isManagedPc={managedPc !== null}
-            onPlayGame={handlePlayGame}
-            onOpenGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
-            onOpenLauncher={handleOpenLauncher}
-            onRunExecutable={handleRunPcExecutable}
-            onRequestChangeIcon={setIconModalPc}
-            onRenamePc={handleRenamePc}
-            onRequestDeletePc={setDeleteModalPc}
-          />
-        ) : activeDestination.kind === 'tools' ? (
-          <ToolsPage pcs={pcs} />
-        ) : activeDestination.kind === 'settings' ? (
-          <SettingsPage
-            onOpenOnboarding={onOpenOnboarding}
-            onResetFavorites={handleResetFavorites}
-          />
         ) : (
-          <main className="flex flex-1 flex-col items-center justify-center px-8 pb-12 text-center">
-            <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#161212]">
-              PC unavailable
-            </h1>
-            <p className="mt-2 max-w-sm text-[13.5px] text-[#5e5454]">
-              This PC could not be found. It may have been moved or deleted.
-            </p>
-            <button
-              type="button"
-              onClick={() => handleSelectDestination({ kind: 'home' })}
-              className="app-no-drag mt-6 cursor-pointer rounded-full bg-[#713131] px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#5E2828]"
-            >
-              Back to Home
-            </button>
-          </main>
+          <Suspense fallback={null}>
+            {activeDestination.kind === 'library' ? (
+              <LibraryView
+                games={allGames}
+                launchingId={launchingId}
+                errorMessage={homeError}
+                onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
+                onPlayGame={handlePlayGame}
+                onOpenCreatePc={() => openCreatePcModal()}
+              />
+            ) : activeDestination.kind === 'game' ? (
+              activeGame ? (
+                <LibraryGamePage
+                  key={activeGame.id}
+                  game={activeGame}
+                  isFavorite={favoriteGameIds.includes(activeGame.id)}
+                  isLaunching={launchingId === activeGame.id}
+                  errorMessage={homeError}
+                  onToggleFavorite={() => handleToggleFavorite(activeGame.id)}
+                  onPlay={handlePlayGame}
+                  onOpenPc={(bottlePath) => handleSelectDestination({ kind: 'pc', path: bottlePath })}
+                />
+              ) : (
+                <LibraryView
+                  games={allGames}
+                  launchingId={launchingId}
+                  errorMessage={homeError}
+                  onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
+                  onPlayGame={handlePlayGame}
+                  onOpenCreatePc={() => openCreatePcModal()}
+                />
+              )
+            ) : activeDestination.kind === 'pc' && resolvedPc ? (
+              <PcPage
+                key={resolvedPc.path}
+                pc={resolvedPc}
+                games={allGames}
+                launchers={displayedSummary?.launchers ?? []}
+                launchingId={launchingId}
+                steamRunning={steamStatus.steamRunning}
+                errorMessage={homeError}
+                isManagedPc={managedPc !== null}
+                onPlayGame={handlePlayGame}
+                onOpenGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
+                onOpenLauncher={handleOpenLauncher}
+                onRunExecutable={handleRunPcExecutable}
+                onRequestChangeIcon={setIconModalPc}
+                onRenamePc={handleRenamePc}
+                onRequestDeletePc={setDeleteModalPc}
+              />
+            ) : activeDestination.kind === 'tools' ? (
+              <ToolsPage pcs={pcs} />
+            ) : activeDestination.kind === 'settings' ? (
+              <SettingsPage
+                onOpenOnboarding={onOpenOnboarding}
+                onResetFavorites={handleResetFavorites}
+              />
+            ) : (
+              <main className="flex flex-1 flex-col items-center justify-center px-8 pb-12 text-center">
+                <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#161212]">
+                  PC unavailable
+                </h1>
+                <p className="mt-2 max-w-sm text-[13.5px] text-[#5e5454]">
+                  This PC could not be found. It may have been moved or deleted.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleSelectDestination({ kind: 'home' })}
+                  className="app-no-drag mt-6 cursor-pointer rounded-full bg-[#713131] px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#5E2828]"
+                >
+                  Back to Home
+                </button>
+              </main>
+            )}
+          </Suspense>
         )}
       </div>
 
-      <CreatePcModal
-        isOpen={isCreateModalOpen}
-        initialName={createModalDefaults.name}
-        initialIcon={createModalDefaults.icon}
-        onClose={() => setIsCreateModalOpen(false)}
-        onCreate={handleCreatePc}
-      />
+      {isCreateModalOpen && (
+        <Suspense fallback={null}>
+          <CreatePcModal
+            isOpen={isCreateModalOpen}
+            initialName={createModalDefaults.name}
+            initialIcon={createModalDefaults.icon}
+            onClose={() => setIsCreateModalOpen(false)}
+            onCreate={handleCreatePc}
+          />
+        </Suspense>
+      )}
 
-      <ChangePcIconModal
-        pc={iconModalPc}
-        onClose={() => setIconModalPc(null)}
-        onSelectIcon={handleChangePcIcon}
-      />
+      {iconModalPc !== null && (
+        <Suspense fallback={null}>
+          <ChangePcIconModal
+            pc={iconModalPc}
+            onClose={() => setIconModalPc(null)}
+            onSelectIcon={handleChangePcIcon}
+          />
+        </Suspense>
+      )}
 
-      <DeletePcModal
-        pc={deleteModalPc}
-        onClose={() => setDeleteModalPc(null)}
-        onConfirmDelete={handleDeletePc}
-      />
+      {deleteModalPc !== null && (
+        <Suspense fallback={null}>
+          <DeletePcModal
+            pc={deleteModalPc}
+            onClose={() => setDeleteModalPc(null)}
+            onConfirmDelete={handleDeletePc}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

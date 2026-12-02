@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { memo, useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { HomeGameItem, HomeLauncherItem, HomeSummary } from '../../../../shared/ipc'
 import { LauncherBrandImage } from '../icons/LauncherLogos'
 import { GameControllerIcon, SpinnerIcon } from '../icons/OnboardingIcons'
@@ -38,7 +38,7 @@ function useCountUp(
     }
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReducedMotion) {
+    if (prefersReducedMotion || document.hidden) {
       setDisplayValue(target)
       return
     }
@@ -162,7 +162,13 @@ interface HomeGameTileProps {
   onPlay: () => void
 }
 
-function HomeGameTile({ game, isLaunching, disablePlay, onOpen, onPlay }: HomeGameTileProps) {
+const HomeGameTile = memo(function HomeGameTile({
+  game,
+  isLaunching,
+  disablePlay,
+  onOpen,
+  onPlay
+}: HomeGameTileProps) {
   return (
     <div
       role="button"
@@ -220,7 +226,7 @@ function HomeGameTile({ game, isLaunching, disablePlay, onOpen, onPlay }: HomeGa
       </button>
     </div>
   )
-}
+})
 
 export function HomeDashboard({
   summary,

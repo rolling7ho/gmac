@@ -84,7 +84,9 @@ async function runStartupTasks(bridge: GmacBridgeClient): Promise<void> {
     cachedAskBeforeQuitting = settings.askBeforeQuitting
     updateTrayState(settings.showMenuBarExtra)
 
-    void bridge.request('settings.pruneLogs').catch(() => {})
+    setTimeout(() => {
+      void bridge.request('settings.pruneLogs').catch(() => {})
+    }, 5000)
 
     if (settings.openSteamAtLaunch) {
       void launchSteamAtStartup(bridge)
@@ -126,7 +128,9 @@ export function syncRuntimeSettings(settings: Partial<AppSettingsData>, bridge: 
     updateTrayState(settings.showMenuBarExtra)
   }
   if (typeof settings.logRetentionDays === 'number' && bridge.isAvailable()) {
-    void bridge.request('settings.pruneLogs').catch(() => {})
+    setTimeout(() => {
+      void bridge.request('settings.pruneLogs').catch(() => {})
+    }, 5000)
   }
 }
 

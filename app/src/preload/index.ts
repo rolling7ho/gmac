@@ -58,6 +58,15 @@ const gmacApi: GmacApi = {
       ipcRenderer.removeListener(IPC_CHANNELS.UPDATE_STATUS, wrapped)
     }
   },
+  onWindowActivity: (listener: (active: boolean) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, active: boolean) => {
+      listener(active)
+    }
+    ipcRenderer.on(IPC_CHANNELS.WINDOW_ACTIVITY, wrapped)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_ACTIVITY, wrapped)
+    }
+  },
   listBottleProcesses: (path) => ipcRenderer.invoke(IPC_CHANNELS.LIST_BOTTLE_PROCESSES, path),
   killBottleProcess: (path, pid, force) =>
     ipcRenderer.invoke(IPC_CHANNELS.KILL_BOTTLE_PROCESS, path, pid, force),

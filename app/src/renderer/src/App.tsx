@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { AppScreen } from '../../shared/ipc'
 import { Home } from './components/home/Home'
-import { Onboarding } from './components/onboarding/Onboarding'
+
+const Onboarding = lazy(() =>
+  import('./components/onboarding/Onboarding').then((m) => ({ default: m.Onboarding }))
+)
 
 function resolveInitialScreen(): AppScreen {
   const screenParam = new URLSearchParams(window.location.search).get('screen')
@@ -14,7 +17,29 @@ export default function App() {
   const transitionTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
+    const syncActivity = (active: boolean) => {
+      document.documentElement.classList.toggle('window-inactive', !active)
+    }
+
+    const handleVisibility = () => {
+      syncActivity(!document.hidden && document.hasFocus())
+    }
+    const handleFocus = () => syncActivity(!document.hidden)
+    const handleBlur = () => syncActivity(false)
+
+    syncActivity(!document.hidden && document.hasFocus())
+    window.addEventListener('focus', handleFocus)
+    window.addEventListener('blur', handleBlur)
+    document.addEventListener('visibilitychange', handleVisibility)
+    const unsubscribeActivity = window.gmac?.onWindowActivity?.((active) => {
+      syncActivity(active && !document.hidden)
+    })
+
     return () => {
+      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('blur', handleBlur)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      unsubscribeActivity?.()
       if (transitionTimerRef.current !== null) {
         window.clearTimeout(transitionTimerRef.current)
       }
@@ -69,7 +94,9 @@ export default function App() {
           }
           aria-hidden={isTransitioningToHome}
         >
-          <Onboarding onComplete={handleOnboardingComplete} />
+          <Suspense fallback={null}>
+            <Onboarding onComplete={handleOnboardingComplete} />
+          </Suspense>
         </div>
       )}
     </div>
