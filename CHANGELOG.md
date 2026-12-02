@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Live launch progress banner (`LaunchProgressBanner`) and `home.launch` progress streaming across `GmacBridge` and Electron so long first-time Steam, launcher, and game startups display real-time stages, elapsed time, a stop control, and window-focus auto-refresh.
+
 ### Changed
+- Improved bridge and Electron IPC reliability: ignored `SIGPIPE` and preserved numeric JSON-RPC request IDs in `GmacBridge`, added buffer cleanup on exit/dispose, enforced per-RPC timeouts (25 seconds default, 180 seconds for long operations), and retried idempotent read RPCs once across unexpected bridge restarts.
+- Tuned Steam Chromium (`steamwebhelper.exe`) browsing performance by defaulting `H264HWAccel` to `0` when unset and supplying a managed fallback `DXVK_CONFIG_FILE` enabling `dxgi.syncInterval = 0`, `dxgi.numBackBuffers = 3`, `d3d11.cachedDynamicResources = a`, `d3d11.relaxedBarriers = True`, and `dxvk.enableAsync = True`. Active Store scroll frame rates rose from 7.2 to 13.7 FPS (up to 1,661 ms frame spikes) to 81.9 FPS webview / 102.6 to 111.7 FPS chrome.
+
+### Fixed
+- Gated `home.launcherStatus` `steamUiReady` and automatic Steam activation on an actual visible layer-0 window via CoreGraphics so Steam reliably rises in front of Gmac upon opening instead of behind it, and routed **Show Steam** directly to the visible window without spawning redundant Wine processes when already on screen.
 - Improved bridge concurrency, registry parsing, process detection, shader caching, and Electron idle power efficiency across Gmac:
   - Replaced sequential bridge JSON-RPC request dispatch with concurrent task execution and moved blocking filesystem, archive, and update probes off `@MainActor`. Measured `home.summary` dropped from 10.4 ms to 0.91 ms cold (0.47 ms warm), `home.launcherStatus` from 22.21 ms to 1.53 ms, `bottles.runningSummary` from 18.86 ms to 1.47 ms, and concurrent `ping` calls under load fell from 31.47 ms to 0.32 ms.
   - Added `HostProcessInspector` using Darwin `proc_listallpids` and `KERN_PROCARGS2` sysctl inspection to check running Wine servers, Wine processes, `WineSteamClientDriver.hostWineImageNames()`, and idle `Wine.listProcesses(for:)` short-circuiting without spawning `/bin/ps` or `tasklist.exe` subprocesses, and replaced `/usr/bin/getconf` in shader cache cleanup with `confstr(_CS_DARWIN_USER_CACHE_DIR)` covering both `d3dm` and `dxmt`. Warm Steam reactivation dropped from 553.5 ms to 43.5 ms.

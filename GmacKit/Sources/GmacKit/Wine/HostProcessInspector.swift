@@ -21,7 +21,7 @@ import Foundation
 
 /// Reads running host processes directly via Darwin `libproc` and `sysctl`
 /// (`KERN_PROCARGS2`), avoiding `/bin/ps` subprocess forks on polling paths.
-enum HostProcessInspector {
+public enum HostProcessInspector {
     struct Entry: Sendable {
         let pid: Int32
         let execPath: String
@@ -31,7 +31,8 @@ enum HostProcessInspector {
     }
 
     private static let cache = SnapshotCache()
-    private static let defaultTTL: TimeInterval = 0.25
+    /// Default snapshot cache lifetime in seconds.
+    public static let defaultTTL: TimeInterval = 0.25
 
     /// Returns a recent snapshot of all readable host processes.
     static func snapshot(maxAge: TimeInterval = defaultTTL) -> [Entry] {
@@ -44,14 +45,14 @@ enum HostProcessInspector {
     }
 
     /// Returns whether any `wineserver` process is currently running on the host.
-    static func hasRunningWineserver(maxAge: TimeInterval = defaultTTL) -> Bool {
+    public static func hasRunningWineserver(maxAge: TimeInterval = defaultTTL) -> Bool {
         snapshot(maxAge: maxAge).contains { isWineserverEntry($0) }
     }
 
     /// Determines whether `wineserver` is running for `bottleURL` from `KERN_PROCARGS2`
     /// `WINEPREFIX` metadata, returning `nil` only when a running `wineserver` has an
     /// unreadable `WINEPREFIX` and requires a `wineserver -k0` fallback check.
-    static func hasRunningWineserver(
+    public static func hasRunningWineserver(
         inBottleAt bottleURL: URL,
         maxAge: TimeInterval = defaultTTL
     ) -> Bool? {
@@ -74,11 +75,11 @@ enum HostProcessInspector {
     }
 
     /// Determines whether a Windows executable named `imageName` (for example `steam.exe`)
-    /// is running inside `bottleURL`, returning `nil` only if a matching image exists
-    /// whose `WINEPREFIX` could not be read from `KERN_PROCARGS2`.
-    static func isProcessRunning(
+    /// is running inside `bottleURL` (or across any bottle when `bottleURL` is `nil`),
+    /// returning `nil` only if a matching image exists whose `WINEPREFIX` could not be read.
+    public static func isProcessRunning(
         imageName: String,
-        inBottleAt bottleURL: URL,
+        inBottleAt bottleURL: URL?,
         maxAge: TimeInterval = defaultTTL
     ) -> Bool? {
         let lowerTarget = imageName.lowercased()
@@ -88,6 +89,9 @@ enum HostProcessInspector {
         }
         guard !matchingImages.isEmpty else {
             return false
+        }
+        guard let bottleURL else {
+            return true
         }
         let targetPrefix = canonicalPath(bottleURL)
         var sawUnknownPrefix = false
@@ -101,6 +105,21 @@ enum HostProcessInspector {
             }
         }
         return sawUnknownPrefix ? nil : false
+    }
+
+    /// Returns the number of running Wine `.exe` processes on the host,
+    /// optionally scoped to `bottleURL`.
+    public static func runningWineExeCount(
+        inBottleAt bottleURL: URL? = nil,
+        maxAge: TimeInterval = defaultTTL
+    ) -> Int {
+        let targetPrefix = bottleURL.map(canonicalPath)
+        return snapshot(maxAge: maxAge).count { entry in
+            guard entry.argv0.lowercased().hasSuffix(".exe") else { return false }
+            guard let targetPrefix else { return true }
+            guard let rawPrefix = entry.winePrefix, !rawPrefix.isEmpty else { return false }
+            return canonicalPath(URL(filePath: rawPrefix)) == targetPrefix
+        }
     }
 
     private static func isWineserverEntry(_ entry: Entry) -> Bool {

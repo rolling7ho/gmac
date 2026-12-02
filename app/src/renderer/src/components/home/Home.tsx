@@ -26,6 +26,7 @@ import {
   Sidebar,
   type SidebarDestination
 } from '../sidebar/Sidebar'
+import { LaunchProgressBanner, type LaunchProgressState } from '../shared/LaunchProgressBanner'
 import { HomeDashboard } from './HomeDashboard'
 
 const CreatePcModal = lazy(() =>
@@ -103,6 +104,8 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const [isMockMode] = useState(resolveInitialMockMode)
   const [homeVisitKey, setHomeVisitKey] = useState(() => (enteredFromOnboarding ? 2 : 1))
   const [launchingId, setLaunchingId] = useState<string | null>(null)
+  const [launchProgress, setLaunchProgress] = useState<LaunchProgressState | null>(null)
+  const [isStoppingLaunch, setIsStoppingLaunch] = useState(false)
   const [steamStatus, setSteamStatus] = useState<LauncherStatus>({
     steamRunning: false,
     steamUiReady: false,
@@ -124,7 +127,9 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const dragStartWidthRef = useRef(DEFAULT_SIDEBAR_WIDTH)
   const mockActionTimerRef = useRef<number | null>(null)
   const steamPollTimerRef = useRef<number | null>(null)
+  const completionClearTimerRef = useRef<number | null>(null)
   const lastSteamRefreshRef = useRef(0)
+  const lastSummaryRefreshRef = useRef(0)
   const isMountedRef = useRef(true)
 
   const refreshHomeSummary = async () => {
@@ -132,13 +137,25 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
       setIsHomeLoading(false)
       return
     }
+    lastSummaryRefreshRef.current = Date.now()
     try {
-      const summary = await window.gmac.getHomeSummary()
+      const [summary, loadedPcs] = await Promise.all([
+        window.gmac.getHomeSummary(),
+        window.gmac.listBottles().catch(() => null)
+      ])
+      if (!isMountedRef.current) {
+        return
+      }
       setHomeSummary(summary)
+      if (loadedPcs) {
+        setPcs(loadedPcs)
+      }
     } catch {
       // Keep last known summary.
     } finally {
-      setIsHomeLoading(false)
+      if (isMountedRef.current) {
+        setIsHomeLoading(false)
+      }
     }
   }
 
@@ -147,6 +164,200 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
       window.clearInterval(steamPollTimerRef.current)
       steamPollTimerRef.current = null
     }
+  }
+
+  const clearLaunchCompletionTimer = () => {
+    if (completionClearTimerRef.current !== null) {
+      window.clearTimeout(completionClearTimerRef.current)
+      completionClearTimerRef.current = null
+    }
+  }
+
+  const markLaunchCompleted = (id: string, name: string) => {
+    stopSteamPolling()
+    clearLaunchCompletionTimer()
+    setLaunchingId((current) => (current === id ? null : current))
+    setLaunchProgress((current) => {
+      if (!current || current.id !== id) {
+        return current
+      }
+      return {
+        ...current,
+        stage: 'completed',
+        detail: `${name} is open and ready.`,
+        progressPct: 100,
+        completed: true
+      }
+    })
+    completionClearTimerRef.current = window.setTimeout(() => {
+      if (isMountedRef.current) {
+        setLaunchProgress((current) => (current?.id === id && current.completed ? null : current))
+      }
+    }, 3500)
+  }
+
+  const stageLabelAndProgress = (
+    stage: string,
+    kind: LaunchProgressState['kind'],
+    name: string,
+    fallbackMessage?: string
+  ): { detail: string; progressPct: number } => {
+    switch (stage) {
+      case 'preparing':
+        return {
+          detail: fallbackMessage || 'Preparing Windows prefix and graphics settings...',
+          progressPct: 24
+        }
+      case 'starting_wine':
+        return {
+          detail: fallbackMessage || `Booting Wine engine for ${name}...`,
+          progressPct: 45
+        }
+      case 'starting_steam':
+        return {
+          detail: fallbackMessage || 'Launching Steam client (initializing interface)...',
+          progressPct: 58
+        }
+      case 'launching_game':
+        return {
+          detail: fallbackMessage || `Handing ${name} launch to Steam...`,
+          progressPct: 68
+        }
+      case 'starting_app':
+        return {
+          detail: fallbackMessage || `Starting ${name}...`,
+          progressPct: 64
+        }
+      default:
+        return {
+          detail:
+            kind === 'steam'
+              ? 'Loading Steam interface...'
+              : `Waiting for ${name} to open its window...`,
+          progressPct: 80
+        }
+    }
+  }
+
+  const beginLaunchProgress = (config: {
+    id: string
+    name: string
+    kind: LaunchProgressState['kind']
+    bottlePath: string
+    programName?: string | null
+  }) => {
+    clearLaunchCompletionTimer()
+    setIsStoppingLaunch(false)
+    setLaunchProgress({
+      id: config.id,
+      name: config.name,
+      kind: config.kind,
+      bottlePath: config.bottlePath,
+      programName: config.programName ?? null,
+      stage: 'preparing',
+      detail: 'Preparing Windows prefix and graphics settings...',
+      progressPct: 18,
+      startedAt: Date.now()
+    })
+  }
+
+  const startLaunchStatusPolling = (config: {
+    id: string
+    name: string
+    kind: LaunchProgressState['kind']
+    bottlePath: string
+    programName?: string | null
+  }) => {
+    stopSteamPolling()
+    const startedAt = Date.now()
+    steamPollTimerRef.current = window.setInterval(() => {
+      if (!window.gmac || !isMountedRef.current) {
+        stopSteamPolling()
+        return
+      }
+      if (document.hidden) {
+        return
+      }
+      void window.gmac
+        .getLauncherStatus(config.bottlePath, config.programName)
+        .then((status) => {
+          if (!isMountedRef.current) {
+            return
+          }
+          lastSteamRefreshRef.current = Date.now()
+          setSteamStatus(status)
+          const elapsed = Date.now() - startedAt
+
+          if (config.kind === 'steam') {
+            if (status.steamUiReady) {
+              markLaunchCompleted(config.id, config.name)
+              return
+            }
+            if (status.steamRunning) {
+              setLaunchProgress((current) =>
+                current?.id === config.id && !current.completed
+                  ? {
+                      ...current,
+                      stage: 'waiting_steam_ui',
+                      detail: 'Steam process started; loading store and library interface...',
+                      progressPct: Math.min(92, 65 + Math.floor(elapsed / 1200))
+                    }
+                  : current
+              )
+            }
+            if (!status.steamRunning && !status.steamLaunching && elapsed >= 6_000) {
+              stopSteamPolling()
+              setLaunchingId((current) => (current === config.id ? null : current))
+              setLaunchProgress((current) => (current?.id === config.id ? null : current))
+              return
+            }
+          } else {
+            if (status.programRunning) {
+              markLaunchCompleted(config.id, config.name)
+              return
+            }
+            if (config.kind === 'game' && status.steamRunning && !status.steamUiReady) {
+              setLaunchProgress((current) =>
+                current?.id === config.id && !current.completed
+                  ? {
+                      ...current,
+                      stage: 'starting_steam',
+                      detail: `Starting Steam client before launching ${config.name}...`,
+                      progressPct: Math.min(82, 48 + Math.floor(elapsed / 1500))
+                    }
+                  : current
+              )
+            } else if (status.wineserverRunning) {
+              setLaunchProgress((current) =>
+                current?.id === config.id && !current.completed
+                  ? {
+                      ...current,
+                      stage: 'waiting_app',
+                      detail: `Wine engine active; waiting for ${config.name} window...`,
+                      progressPct: Math.min(92, 64 + Math.floor(elapsed / 1200))
+                    }
+                  : current
+              )
+            }
+          }
+
+          if (elapsed >= 90_000) {
+            stopSteamPolling()
+            setLaunchingId((current) => (current === config.id ? null : current))
+            setLaunchProgress((current) => (current?.id === config.id ? null : current))
+          }
+        })
+        .catch(() => {
+          if (!isMountedRef.current) {
+            return
+          }
+          if (Date.now() - startedAt >= 90_000) {
+            stopSteamPolling()
+            setLaunchingId((current) => (current === config.id ? null : current))
+            setLaunchProgress((current) => (current?.id === config.id ? null : current))
+          }
+        })
+    }, 1000)
   }
 
   const refreshSteamStatus = async (bottlePath: string | null, force = false) => {
@@ -169,50 +380,32 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     }
   }
 
-  const startSteamStatusPolling = (bottlePath: string | null) => {
-    stopSteamPolling()
-    const startedAt = Date.now()
-    steamPollTimerRef.current = window.setInterval(() => {
-      if (!window.gmac || !isMountedRef.current) {
-        stopSteamPolling()
-        return
-      }
-      if (document.hidden) {
-        return
-      }
-      void window.gmac
-        .getLauncherStatus(bottlePath)
-        .then((status) => {
-          if (!isMountedRef.current) {
-            return
-          }
-          lastSteamRefreshRef.current = Date.now()
-          setSteamStatus(status)
-          const elapsed = Date.now() - startedAt
-          const settled =
-            status.steamUiReady ||
-            elapsed >= 30_000 ||
-            (!status.steamRunning && !status.steamLaunching && elapsed >= 5_000)
-          if (settled) {
-            stopSteamPolling()
-            setLaunchingId((current) => (current === 'launcher:steam' ? null : current))
-          }
-        })
-        .catch(() => {
-          if (!isMountedRef.current) {
-            return
-          }
-          if (Date.now() - startedAt >= 30_000) {
-            stopSteamPolling()
-            setLaunchingId((current) => (current === 'launcher:steam' ? null : current))
-          }
-        })
-    }, 1500)
-  }
-
   useEffect(() => {
     isMountedRef.current = true
     let cancelled = false
+
+    const unsubscribeProgress = window.gmac?.onBridgeProgress?.((event) => {
+      if (event.requestMethod !== 'home.launch' || event.data.component !== 'launch') {
+        return
+      }
+      const stage = typeof event.data.stage === 'string' ? event.data.stage : ''
+      const message = typeof event.data.message === 'string' ? event.data.message : undefined
+      if (!stage) {
+        return
+      }
+      setLaunchProgress((current) => {
+        if (!current || current.completed) {
+          return current
+        }
+        const mapped = stageLabelAndProgress(stage, current.kind, current.name, message)
+        return {
+          ...current,
+          stage,
+          detail: mapped.detail,
+          progressPct: Math.max(current.progressPct, mapped.progressPct)
+        }
+      })
+    })
 
     Promise.all([
       window.gmac?.listBottles().catch(() => [] as BottleSummary[]) ?? Promise.resolve([]),
@@ -221,6 +414,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
       if (cancelled) {
         return
       }
+      lastSummaryRefreshRef.current = Date.now()
       setPcs(loadedPcs)
       setHomeSummary(summary)
       setIsHomeLoading(false)
@@ -229,7 +423,9 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     return () => {
       cancelled = true
       isMountedRef.current = false
+      unsubscribeProgress?.()
       stopSteamPolling()
+      clearLaunchCompletionTimer()
       if (mockActionTimerRef.current !== null) {
         window.clearTimeout(mockActionTimerRef.current)
       }
@@ -423,7 +619,19 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     if (!window.gmac) {
       return
     }
+    const exeName = game.programPath
+      ? game.programPath.split(/[/\\]/).pop() ?? null
+      : null
+    const config = {
+      id: game.id,
+      name: game.name,
+      kind: (game.launchKind === 'steam' ? 'game' : 'program') as LaunchProgressState['kind'],
+      bottlePath: game.bottlePath,
+      programName: exeName
+    }
     setLaunchingId(game.id)
+    beginLaunchProgress(config)
+    startLaunchStatusPolling(config)
     try {
       await window.gmac.launchHomeItem({
         bottlePath: game.bottlePath,
@@ -431,10 +639,14 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         steamAppId: game.steamAppId ?? null,
         programPath: game.programPath ?? null
       })
+      if (!exeName && game.launchKind !== 'steam') {
+        markLaunchCompleted(config.id, config.name)
+      }
     } catch (err) {
-      setHomeError(err instanceof Error ? err.message : `Unable to launch ${game.name}.`)
-    } finally {
+      stopSteamPolling()
       setLaunchingId(null)
+      setLaunchProgress(null)
+      setHomeError(err instanceof Error ? err.message : `Unable to launch ${game.name}.`)
     }
   }
 
@@ -451,6 +663,14 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     setLaunchingId(launcherKey)
 
     if (launcher.id === 'steam') {
+      const config = {
+        id: launcherKey,
+        name: launcher.name,
+        kind: 'steam' as const,
+        bottlePath: launcher.bottlePath,
+        programName: 'steam.exe'
+      }
+      beginLaunchProgress(config)
       try {
         const result = await window.gmac.launchHomeItem({
           bottlePath: launcher.bottlePath,
@@ -459,23 +679,30 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         })
         if (result.alreadyRunning) {
           setSteamStatus({ steamRunning: true, steamUiReady: true, steamLaunching: false })
-          window.setTimeout(() => {
-            if (isMountedRef.current) {
-              setLaunchingId((current) => (current === launcherKey ? null : current))
-            }
-          }, 400)
+          markLaunchCompleted(launcherKey, launcher.name)
         } else {
           setSteamStatus({ steamRunning: true, steamUiReady: false, steamLaunching: true })
-          startSteamStatusPolling(launcher.bottlePath)
+          startLaunchStatusPolling(config)
         }
       } catch (err) {
         stopSteamPolling()
+        setLaunchProgress(null)
         setHomeError(err instanceof Error ? err.message : `Unable to open ${launcher.name}.`)
         setLaunchingId(null)
       }
       return
     }
 
+    const exeName = launcher.executablePath.split(/[/\\]/).pop() ?? null
+    const config = {
+      id: launcherKey,
+      name: launcher.name,
+      kind: 'launcher' as const,
+      bottlePath: launcher.bottlePath,
+      programName: exeName
+    }
+    beginLaunchProgress(config)
+    startLaunchStatusPolling(config)
     try {
       await window.gmac.launchHomeItem({
         bottlePath: launcher.bottlePath,
@@ -483,9 +710,10 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         programPath: launcher.executablePath
       })
     } catch (err) {
-      setHomeError(err instanceof Error ? err.message : `Unable to open ${launcher.name}.`)
-    } finally {
+      stopSteamPolling()
+      setLaunchProgress(null)
       setLaunchingId(null)
+      setHomeError(err instanceof Error ? err.message : `Unable to open ${launcher.name}.`)
     }
   }
 
@@ -505,7 +733,18 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     if (!window.gmac) {
       return
     }
-    setLaunchingId(`run:${pc.path}`)
+    const exeName = programPath.split(/[/\\]/).pop() ?? 'Program'
+    const runId = `run:${pc.path}`
+    const config = {
+      id: runId,
+      name: exeName,
+      kind: 'program' as const,
+      bottlePath: pc.path,
+      programName: exeName
+    }
+    setLaunchingId(runId)
+    beginLaunchProgress(config)
+    startLaunchStatusPolling(config)
     try {
       await window.gmac.launchHomeItem({
         bottlePath: pc.path,
@@ -513,9 +752,29 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         programPath
       })
     } catch (err) {
-      setHomeError(err instanceof Error ? err.message : `Unable to run ${programPath}.`)
-    } finally {
+      stopSteamPolling()
+      setLaunchProgress(null)
       setLaunchingId(null)
+      setHomeError(err instanceof Error ? err.message : `Unable to run ${programPath}.`)
+    }
+  }
+
+  const handleStopActiveLaunch = async () => {
+    if (!launchProgress || !window.gmac) {
+      return
+    }
+    setIsStoppingLaunch(true)
+    try {
+      await window.gmac.killBottle(launchProgress.bottlePath)
+    } catch {
+      // Ignore stop errors and clear local launch banner.
+    } finally {
+      stopSteamPolling()
+      clearLaunchCompletionTimer()
+      setIsStoppingLaunch(false)
+      setLaunchingId(null)
+      setLaunchProgress(null)
+      void refreshSteamStatus(steamBottlePath, true)
     }
   }
 
@@ -570,21 +829,20 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
       return
     }
     void refreshSteamStatus(steamBottlePath, true)
-    const handleFocus = () => {
-      if (!document.hidden) {
-        void refreshSteamStatus(steamBottlePath)
+    const refreshOnReturn = () => {
+      if (document.hidden) {
+        return
+      }
+      void refreshSteamStatus(steamBottlePath)
+      if (Date.now() - lastSummaryRefreshRef.current >= 5000) {
+        void refreshHomeSummary()
       }
     }
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        void refreshSteamStatus(steamBottlePath)
-      }
-    }
-    window.addEventListener('focus', handleFocus)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('focus', refreshOnReturn)
+    document.addEventListener('visibilitychange', refreshOnReturn)
     return () => {
-      window.removeEventListener('focus', handleFocus)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('focus', refreshOnReturn)
+      document.removeEventListener('visibilitychange', refreshOnReturn)
     }
   }, [isMockMode, steamBottlePath])
   const allGames = useMemo(
@@ -685,6 +943,15 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         tabIndex={-1}
         className="flex min-w-0 flex-1 flex-col bg-white focus:outline-none"
       >
+        <LaunchProgressBanner
+          launch={launchProgress}
+          isStopping={isStoppingLaunch}
+          onDismiss={() => {
+            clearLaunchCompletionTimer()
+            setLaunchProgress(null)
+          }}
+          onStop={() => void handleStopActiveLaunch()}
+        />
         {activeDestination.kind === 'home' ? (
           <HomeDashboard
             summary={displayedSummary}

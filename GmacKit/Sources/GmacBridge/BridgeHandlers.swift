@@ -49,7 +49,9 @@ struct BridgeRouter: Sendable {
 
     private func dispatch(_ request: BridgeRequest) async throws -> JSONValue {
         let params = request.params ?? [:]
-        if let domainResult = try await dispatchDomainMethod(request.method, params: params) {
+        if let domainResult = try await dispatchDomainMethod(
+            request.method, requestID: request.id, params: params
+        ) {
             return domainResult
         }
 
@@ -75,12 +77,13 @@ struct BridgeRouter: Sendable {
 
     private func dispatchDomainMethod(
         _ method: String,
+        requestID: Int,
         params: [String: JSONValue]
     ) async throws -> JSONValue? {
         if let bottleResult = try await dispatchBottleMethod(method, params: params) {
             return bottleResult
         }
-        if let homeResult = try await dispatchHomeMethod(method, params: params) {
+        if let homeResult = try await dispatchHomeMethod(method, requestID: requestID, params: params) {
             return homeResult
         }
         if let configResult = try await dispatchConfigMethod(method, params: params) {
@@ -120,13 +123,14 @@ struct BridgeRouter: Sendable {
 
     private func dispatchHomeMethod(
         _ method: String,
+        requestID: Int,
         params: [String: JSONValue]
     ) async throws -> JSONValue? {
         switch method {
         case "home.summary":
             await homeSummary()
         case "home.launch":
-            try await launchHomeItem(params: params)
+            try await launchHomeItem(requestID: requestID, params: params)
         case "home.launcherStatus":
             await launcherStatus(params: params)
         default:

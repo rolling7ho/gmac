@@ -16,11 +16,13 @@
 //  If not, see https://www.gnu.org/licenses/.
 //
 
+import Darwin
 import Foundation
 
 @main
 struct GmacBridgeMain {
     static func main() async {
+        signal(SIGPIPE, SIG_IGN)
         let writer = BridgeWriter()
         let router = BridgeRouter(writer: writer)
 
@@ -33,9 +35,11 @@ struct GmacBridgeMain {
                         let response = await router.handle(request)
                         writer.sendResponse(response)
                     } catch {
+                        let jsonObject = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
+                        let extractedID = jsonObject?["id"] as? Int
                         writer.sendResponse(
                             BridgeResponse(
-                                id: 0,
+                                id: extractedID ?? 0,
                                 result: nil,
                                 error: BridgeErrorPayload(
                                     code: "parse_error",

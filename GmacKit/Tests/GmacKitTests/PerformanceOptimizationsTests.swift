@@ -229,23 +229,12 @@ final class PerformanceOptimizationsTests {
 
         try Data(content.utf8).write(to: sysReg)
 
-        #expect(
-            WineRegistryFile.readValue(bottleURL: bottleURL, key: #"HKLM\Software\Wine\DupTest"#, valueName: "First")
-                == "one"
-        )
-        #expect(
-            WineRegistryFile.readValue(bottleURL: bottleURL, key: #"HKLM\Software\Wine\DupTest"#, valueName: "Shared")
-                == "fresh"
-        )
-        #expect(
-            WineRegistryFile.valueNames(bottleURL: bottleURL, key: #"HKLM\Software\Wine\DupTest"#)
-                == Set(["First", "Shared"])
-        )
-        #expect(
-            WineRegistryFile.readValue(
-                bottleURL: bottleURL, key: #"HKLM\Software\テスト\NonASCII"#, valueName: "キー"
-            ) == "値"
-        )
+        let dup = #"HKLM\Software\Wine\DupTest"#
+        let nonASCII = #"HKLM\Software\テスト\NonASCII"#
+        #expect(WineRegistryFile.readValue(bottleURL: bottleURL, key: dup, valueName: "First") == "one")
+        #expect(WineRegistryFile.readValue(bottleURL: bottleURL, key: dup, valueName: "Shared") == "fresh")
+        #expect(WineRegistryFile.valueNames(bottleURL: bottleURL, key: dup) == Set(["First", "Shared"]))
+        #expect(WineRegistryFile.readValue(bottleURL: bottleURL, key: nonASCII, valueName: "キー") == "値")
     }
 
     @Test("SteamPlaytimeReader.records caches parsed VDF records and invalidates on change")
@@ -287,5 +276,35 @@ final class PerformanceOptimizationsTests {
 
         let processes = try await Wine.listProcesses(for: bottle)
         #expect(processes.isEmpty)
+    }
+
+    @Test("Steam browsing lag defaults set H264HWAccel=0 and managed steamwebhelper DXVK config")
+    @MainActor
+    func steamBrowsingLagDefaults() throws {
+        let bottleURL = tempRoot.appending(path: "SteamTuningBottle")
+        try FileManager.default.createDirectory(at: bottleURL, withIntermediateDirectories: true)
+        let bottle = Bottle(bottleUrl: bottleURL, inFlight: false, isAvailable: true)
+
+        #expect(Wine.steamVideoDecodeDefault(bottle: bottle).contains("\"H264HWAccel\"=dword:00000000"))
+
+        bottle.settings.detectedLauncher = .steam
+        let managedEnv = Wine.constructWineEnvironment(for: bottle)
+        let confPath = managedEnv["DXVK_CONFIG_FILE"]
+        #expect(confPath?.hasSuffix("steamwebhelper-dxvk.conf") == true)
+        if let rawPath = confPath?.dropFirst(2) {
+            let contents = try String(contentsOfFile: String(rawPath), encoding: .utf8)
+            for required in [
+                "[steamwebhelper.exe]",
+                "dxgi.syncInterval = 0",
+                "dxgi.numBackBuffers = 3",
+                "d3d11.cachedDynamicResources = a",
+                "d3d11.relaxedBarriers = True",
+                "dxvk.enableAsync = True"
+            ] {
+                #expect(contents.contains(required))
+            }
+            #expect(!contents.contains("dxgi.maxFrameLatency = 1"))
+            #expect(!contents.contains("dxgi.maxFrameRate = 60"))
+        }
     }
 }

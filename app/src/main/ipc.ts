@@ -288,17 +288,39 @@ export function registerIpcHandlers(
 
   ipcMain.handle(
     IPC_CHANNELS.GET_LAUNCHER_STATUS,
-    async (_event, bottlePath?: string | null): Promise<LauncherStatus> => {
+    async (
+      _event,
+      bottlePath?: string | null,
+      programName?: string | null
+    ): Promise<LauncherStatus> => {
       if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
-        return { steamRunning: false, steamUiReady: false, steamLaunching: false }
+        return {
+          steamRunning: false,
+          steamUiReady: false,
+          steamLaunching: false,
+          wineserverRunning: false,
+          activeWineProcesses: 0,
+          programRunning: null
+        }
       }
       try {
-        return await bridge.request<LauncherStatus>(
-          'home.launcherStatus',
-          bottlePath ? { bottlePath } : {}
-        )
+        const params: Record<string, unknown> = {}
+        if (bottlePath) {
+          params.bottlePath = bottlePath
+        }
+        if (programName) {
+          params.programName = programName
+        }
+        return await bridge.request<LauncherStatus>('home.launcherStatus', params)
       } catch {
-        return { steamRunning: false, steamUiReady: false, steamLaunching: false }
+        return {
+          steamRunning: false,
+          steamUiReady: false,
+          steamLaunching: false,
+          wineserverRunning: false,
+          activeWineProcesses: 0,
+          programRunning: null
+        }
       }
     }
   )

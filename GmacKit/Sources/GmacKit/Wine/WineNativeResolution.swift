@@ -71,6 +71,7 @@ extension Wine {
             + steamAutostartRemoval(bottle: bottle)
             + steamGPURecovery(bottle: bottle)
             + steamSmoothScrollDefault(bottle: bottle)
+            + steamVideoDecodeDefault(bottle: bottle)
             + commandKeyDocument(bottle: bottle)
             + WineGameInput.document(bottle: bottle, resolvedExecutables: executables)
         guard !document.isEmpty else { return }
@@ -226,6 +227,19 @@ extension Wine {
         )
         guard value == nil else { return "" }
         return "[HKEY_CURRENT_USER\\Software\\Valve\\Steam]\n\"SmoothScrollWebViews\"=dword:00000000\n\n"
+    }
+
+    /// Disables Steam's hardware H264 video decode by default when unset.
+    ///
+    /// Windows DXVA video decode in `steamwebhelper.exe` stalls Chromium's GPU
+    /// process under Wine/DXVK when browsing Store previews and hover trailers.
+    /// Only an unset value is written, so explicit user changes persist.
+    static func steamVideoDecodeDefault(bottle: Bottle) -> String {
+        let value = WineRegistryFile.readValue(
+            bottleURL: bottle.url, key: #"HKCU\Software\Valve\Steam"#, valueName: "H264HWAccel"
+        )
+        guard value == nil else { return "" }
+        return "[HKEY_CURRENT_USER\\Software\\Valve\\Steam]\n\"H264HWAccel\"=dword:00000000\n\n"
     }
 
     /// Command as Ctrl, as the bottle's setting says, or an empty string.

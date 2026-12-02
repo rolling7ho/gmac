@@ -180,6 +180,9 @@ export interface LauncherStatus {
   steamRunning: boolean
   steamUiReady: boolean
   steamLaunching: boolean
+  wineserverRunning?: boolean
+  activeWineProcesses?: number
+  programRunning?: boolean | null
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -513,7 +516,10 @@ export interface GmacApi {
   setThemePreference: (theme: ThemePreference) => Promise<{ theme: ThemePreference }>
   getHomeSummary: () => Promise<HomeSummary>
   launchHomeItem: (request: LaunchHomeItemRequest) => Promise<LaunchHomeItemResult>
-  getLauncherStatus: (bottlePath?: string | null) => Promise<LauncherStatus>
+  getLauncherStatus: (
+    bottlePath?: string | null,
+    programName?: string | null
+  ) => Promise<LauncherStatus>
   installEngine: () => Promise<{ installed: boolean }>
   pickToolkitFile: () => Promise<string | null>
   pickExecutableFile: (defaultPath?: string) => Promise<string | null>

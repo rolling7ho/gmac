@@ -122,6 +122,13 @@ extension Wine {
                 "DXVK_CONFIG_FILE", "Z:\(dxvkConf.path(percentEncoded: false))",
                 layer: .bottleManaged, reason: "dxvk.conf present in the bottle"
             )
+        } else if bottle.settings.detectedLauncher == .steam
+            || SteamLibrary.detectInstall(bottleURL: bottle.url) != nil,
+            let steamDXVKConf = ensureSteamDXVKConfigFile() {
+            builder.set(
+                "DXVK_CONFIG_FILE", "Z:\(steamDXVKConf.path(percentEncoded: false))",
+                layer: .bottleManaged, reason: "Managed DXVK frame latency tuning for steamwebhelper.exe"
+            )
         }
         if bottle.settings.shaderCacheEnabled {
             let dxvkCacheDir = dxvkStateCacheDirectory(for: bottle)
@@ -466,6 +473,37 @@ extension Wine {
             .appending(path: "ShaderCache")
             .appending(path: bottle.url.lastPathComponent)
             .appending(path: "dxvk")
+    }
+
+    private static let managedSteamDXVKConfig = """
+        [steamwebhelper.exe]
+        dxgi.syncInterval = 0
+        dxgi.numBackBuffers = 3
+        d3d11.cachedDynamicResources = a
+        d3d11.relaxedBarriers = True
+        dxvk.enableAsync = True
+
+        """
+
+    /// Writes a managed fallback `dxvk.conf` scoped solely to `steamwebhelper.exe`
+    /// when a Steam bottle has no custom `dxvk.conf`, reducing frame queue lag
+    /// without affecting any game executable.
+    static func ensureSteamDXVKConfigFile() -> URL? {
+        let fileManager = FileManager.default
+        let cachesRoot = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let appCacheDir = cachesRoot.appending(path: Bundle.gmacBundleIdentifier)
+        let configURL = appCacheDir.appending(path: "steamwebhelper-dxvk.conf")
+        let expectedData = Data(managedSteamDXVKConfig.utf8)
+        if let existing = try? Data(contentsOf: configURL), existing == expectedData {
+            return configURL
+        }
+        try? fileManager.createDirectory(at: appCacheDir, withIntermediateDirectories: true)
+        do {
+            try expectedData.write(to: configURL, options: .atomic)
+            return configURL
+        } catch {
+            return nil
+        }
     }
 }
 
