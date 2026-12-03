@@ -39,7 +39,7 @@ public extension String {
         // Walk Unicode scalars rather than Characters so combining marks after
         // a shell metacharacter (e.g. ";\u{0301}") cannot bypass escaping.
         for scalar in unicodeScalars {
-            if scalar.isASCII && (scalar.value < 32 || scalar.value == 127) {
+            if scalar.isASCII, scalar.value < 32 || scalar.value == 127 {
                 continue
             }
             if metacharacters.contains(scalar) {

@@ -182,15 +182,14 @@ public enum VDFParser {
             while index < count {
                 let byte = bytes[index]
                 if byte == Self.quote {
-                    let result: String
-                    if let buffer = escaped {
+                    let result = if let buffer = escaped {
                         // Lossy decoding keeps a malformed manifest readable rather than
                         // failing the whole library scan.
                         // swiftlint:disable:next optional_data_string_conversion
-                        result = String(decoding: buffer, as: UTF8.self)
+                        String(decoding: buffer, as: UTF8.self)
                     } else {
                         // swiftlint:disable:next optional_data_string_conversion
-                        result = String(decoding: bytes[segmentStart ..< index], as: UTF8.self)
+                        String(decoding: bytes[segmentStart ..< index], as: UTF8.self)
                     }
                     index += 1
                     return result
