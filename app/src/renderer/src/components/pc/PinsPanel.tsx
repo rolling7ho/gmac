@@ -63,11 +63,11 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
   }
 
   return (
-    <div className="mt-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAF9F8] px-5 py-4">
+    <div className="mt-5 space-y-4">
+      <div className="gm-card flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <div>
-          <div className="text-[14px] font-semibold text-[#161212]">Pinned Programs</div>
-          <p className="mt-0.5 text-[12px] text-[#5e5454]">
+          <div className="text-[14px] font-semibold text-[var(--ink)]">Pinned Programs</div>
+          <p className="mt-0.5 text-[12px] text-[var(--muted)]">
             Pin non-Steam executables inside {pc.name} so they appear across Gmac Home and Library.
           </p>
         </div>
@@ -75,7 +75,7 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
           type="button"
           disabled={!isManagedPc}
           onClick={() => void handleAddPin()}
-          className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#713131] px-4 py-2 text-[12.5px] font-medium text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-55"
+          className="app-no-drag gm-btn-primary px-3.5 py-1.5 text-[12.5px]"
         >
           <FolderOpenIcon className="h-3.5 w-3.5" />
           <span>Pin Executable...</span>
@@ -83,21 +83,24 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
       </div>
 
       {errorMessage && (
-        <div className="rounded-xl bg-red-500/[0.08] px-4 py-2.5 text-[12.5px] font-medium text-red-700">
+        <div
+          role="alert"
+          className="rounded-[var(--r-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2 text-[12.5px] font-medium text-[var(--danger)]"
+        >
           {errorMessage}
         </div>
       )}
 
       {pins.length > 0 ? (
-        <div className="divide-y divide-[#161212]/[0.06] rounded-2xl bg-[#FAF9F8] px-5">
+        <div className="gm-card divide-y divide-[var(--line)] px-4">
           {pins.map((pin) => (
             <div
               key={pin.path}
-              className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+              className="flex flex-wrap items-center justify-between gap-3 py-3"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-[13.5px] font-semibold text-[#161212]">{pin.name}</div>
-                <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#5e5454]">
+                <div className="text-[13.5px] font-semibold text-[var(--ink)]">{pin.name}</div>
+                <div className="mt-0.5 truncate font-mono text-[11.5px] text-[var(--muted)]">
                   {pin.path}
                 </div>
               </div>
@@ -106,7 +109,7 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
                 <button
                   type="button"
                   onClick={() => void onRunExecutable(pc, pin.path)}
-                  className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#007AFF] px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#0066D6]"
+                  className="app-no-drag gm-btn-primary px-3 py-1 text-[12px]"
                 >
                   <PlayTriangleIcon className="h-3 w-3" />
                   <span>Launch</span>
@@ -114,7 +117,7 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
                 <button
                   type="button"
                   onClick={() => void handleRemovePin(pin.path)}
-                  className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-red-600 transition-colors hover:bg-red-500/[0.08]"
+                  className="app-no-drag gm-btn-danger px-2.5 py-1 text-[12px]"
                 >
                   Unpin
                 </button>
@@ -123,7 +126,7 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
           ))}
         </div>
       ) : (
-        <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-5 py-6 text-center text-[12.5px] text-[#5e5454]">
+        <div className="gm-card px-5 py-6 text-center text-[12.5px] text-[var(--muted)]">
           {isLoading ? 'Loading pinned programs...' : 'No executables pinned in this Space yet.'}
         </div>
       )}

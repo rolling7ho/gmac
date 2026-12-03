@@ -94,10 +94,10 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
 
   return (
     <div className="mt-4 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-4 py-3">
+      <div className="gm-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div>
-          <h2 className="text-[14px] font-semibold text-[#161212]">Guided Troubleshooter</h2>
-          <p className="mt-0.5 text-[12px] text-[#5e5454]">
+          <h2 className="text-[14px] font-semibold text-[var(--ink)]">Guided Troubleshooter</h2>
+          <p className="mt-0.5 text-[12px] text-[var(--muted)]">
             Pick a symptom to run automated Wine environment checks and apply reversible fixes.
           </p>
         </div>
@@ -110,7 +110,7 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
             setRunResult(null)
             setAppliedFix(null)
           }}
-          className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212]"
+          className="app-no-drag gm-select"
         >
           {pcs.length === 0 ? (
             <option value="">No Spaces created</option>
@@ -125,7 +125,10 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
       </div>
 
       {errorMessage && (
-        <div className="rounded-xl bg-red-500/[0.08] px-4 py-2.5 text-[12.5px] font-medium text-red-700">
+        <div
+          role="alert"
+          className="rounded-[var(--r-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2.5 text-[12.5px] font-medium text-[var(--danger)]"
+        >
           {errorMessage}
         </div>
       )}
@@ -137,44 +140,42 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
             type="button"
             disabled={!selectedBottlePath || isRunning}
             onClick={() => void startFlow(cat.id)}
-            className="app-no-drag flex cursor-pointer items-center justify-between rounded-2xl bg-[#FAF9F8] px-4 py-3.5 text-left transition-colors hover:bg-[#F3EFEF] disabled:opacity-55"
+            className="app-no-drag gm-card-link flex items-center justify-between px-4 py-3.5 text-left disabled:opacity-55"
           >
-            <span className="text-[13px] font-medium text-[#161212]">{cat.title}</span>
-            <span className="text-[12px] font-semibold text-[#713131]">Run</span>
+            <span className="text-[13px] font-medium text-[var(--ink)]">{cat.title}</span>
+            <span className="text-[12px] font-semibold text-[var(--accent-ink)]">Run</span>
           </button>
         ))}
       </div>
 
       {isRunning && (
-        <div className="flex items-center gap-2 rounded-2xl bg-[#FAF9F8] px-5 py-4 text-[13px] text-[#5e5454]">
+        <div className="gm-card flex items-center gap-2 px-5 py-4 text-[13px] text-[var(--muted)]">
           <SpinnerIcon className="h-4 w-4" />
           <span>Running guided checks...</span>
         </div>
       )}
 
       {runResult && !isRunning && (
-        <div className="space-y-4 rounded-2xl bg-[#FAF9F8] p-5">
+        <div className="gm-card space-y-4 p-5">
           {runResult.executedChecks.length > 0 && (
             <div className="space-y-2">
-              <div className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                Automated Check Results
-              </div>
+              <div className="gm-label">Automated check results</div>
               {runResult.executedChecks.map((check) => (
                 <div
                   key={`${check.nodeId}-${check.checkId}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-[#161212]/[0.06]"
+                  className="gm-card-alt flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                 >
                   <div>
-                    <div className="text-[13px] font-medium text-[#161212]">{check.title}</div>
-                    <div className="text-[12px] text-[#5e5454]">{check.summary}</div>
+                    <div className="text-[13px] font-medium text-[var(--ink)]">{check.title}</div>
+                    <div className="text-[12px] text-[var(--muted)]">{check.summary}</div>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
                       check.outcome === 'pass' || check.outcome === 'already_configured'
-                        ? 'bg-emerald-500/12 text-emerald-700'
+                        ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
                         : check.outcome === 'fail'
-                          ? 'bg-amber-500/15 text-amber-700'
-                          : 'bg-[#161212]/[0.07] text-[#5e5454]'
+                          ? 'bg-[var(--warn-soft)] text-[var(--warn)]'
+                          : 'bg-[var(--g-surface)] text-[var(--muted)]'
                     }`}
                   >
                     {check.outcome.replace('_', ' ')}
@@ -185,22 +186,24 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
           )}
 
           {runResult.node && (
-            <div className="rounded-xl bg-white p-4 ring-1 ring-[#161212]/[0.08]">
-              <div className="text-[14px] font-semibold text-[#161212]">
+            <div className="gm-card-alt p-4">
+              <div className="text-[14px] font-semibold text-[var(--ink)]">
                 {runResult.node.title ?? 'Next Step'}
               </div>
               {runResult.node.description && (
-                <p className="mt-1 text-[12.5px] text-[#5e5454]">{runResult.node.description}</p>
+                <p className="mt-1 text-[12.5px] text-[var(--muted)]">
+                  {runResult.node.description}
+                </p>
               )}
 
               {runResult.node.fixPreview && (
-                <div className="mt-3 rounded-lg bg-[#FAF9F8] px-3 py-2 text-[12px]">
-                  <span className="font-medium text-[#161212]">
+                <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface)] px-3 py-2 text-[12px]">
+                  <span className="font-medium text-[var(--ink)]">
                     {runResult.node.fixPreview.settingName}:
                   </span>{' '}
-                  <span className="font-mono text-[#5e5454]">
+                  <span className="font-mono text-[var(--muted)]">
                     {runResult.node.fixPreview.currentValue} &rarr;{' '}
-                    <strong className="text-[#713131]">
+                    <strong className="text-[var(--accent-ink)]">
                       {runResult.node.fixPreview.newValue}
                     </strong>
                   </span>
@@ -212,7 +215,7 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
                   <button
                     type="button"
                     onClick={() => void handleApplyFix()}
-                    className="app-no-drag cursor-pointer rounded-xl bg-[#713131] px-4 py-2 text-[12.5px] font-medium text-white transition-colors hover:bg-[#5E2828]"
+                    className="app-no-drag gm-btn-primary px-4 py-2 text-[12.5px]"
                   >
                     Apply Recommended Fix
                   </button>
@@ -224,7 +227,7 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
                       key={label}
                       type="button"
                       onClick={() => void startFlow(runResult.category, targetNodeId)}
-                      className="app-no-drag cursor-pointer rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+                      className="app-no-drag gm-btn-secondary px-3.5 py-1.5 text-[12.5px]"
                     >
                       {label === 'fixed'
                         ? 'Issue Resolved'
@@ -238,7 +241,7 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
                   <button
                     type="button"
                     onClick={() => void handleUndo()}
-                    className="app-no-drag cursor-pointer rounded-xl px-3 py-1.5 text-[12px] font-medium text-[#5e5454] hover:text-[#161212]"
+                    className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12px]"
                   >
                     Undo Fix
                   </button>

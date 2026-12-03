@@ -22,6 +22,12 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
   }, [initialLogPath])
 
   useEffect(() => {
+    if (!selectedBottlePath && pcs.length > 0) {
+      setSelectedBottlePath(pcs[0].path)
+    }
+  }, [pcs, selectedBottlePath])
+
+  const loadLogFiles = () => {
     if (!window.gmac) {
       return
     }
@@ -29,12 +35,16 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
       .listLogs()
       .then((res) => {
         setLogFiles(res.files)
-        if (!initialLogPath && !selectedLogPath && res.files.length > 0) {
-          setSelectedLogPath(res.files[0].path)
+        if (!initialLogPath && res.files.length > 0) {
+          setSelectedLogPath((current) => current || res.files[0].path)
         }
       })
       .catch(() => {})
-  }, [initialLogPath, selectedLogPath])
+  }
+
+  useEffect(() => {
+    loadLogFiles()
+  }, [])
 
   const handleAnalyze = async () => {
     if (!window.gmac) {
@@ -73,11 +83,13 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
 
   return (
     <div className="mt-4 space-y-4">
-      <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
+      <div className="gm-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-[14px] font-semibold text-[#161212]">Crash &amp; Log Diagnostics</h2>
-            <p className="mt-0.5 text-[12px] text-[#5e5454]">
+            <h2 className="text-[14px] font-semibold text-[var(--ink)]">
+              Crash &amp; Log Diagnostics
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[var(--muted)]">
               Classify Wine errors against known crash patterns and generate stability reports.
             </p>
           </div>
@@ -87,7 +99,7 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
                 aria-label="Target Space for export"
                 value={selectedBottlePath}
                 onChange={(event) => setSelectedBottlePath(event.target.value)}
-                className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212]"
+                className="app-no-drag gm-select"
               >
                 {pcs.map((pc) => (
                   <option key={pc.path} value={pc.path}>
@@ -98,8 +110,15 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
             )}
             <button
               type="button"
+              onClick={loadLogFiles}
+              className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
+            >
+              Refresh Logs
+            </button>
+            <button
+              type="button"
               onClick={() => void handleExport()}
-              className="app-no-drag cursor-pointer rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+              className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
             >
               Export Stability Report
             </button>
@@ -112,7 +131,7 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
               aria-label="Select Wine log file"
               value={selectedLogPath}
               onChange={(event) => setSelectedLogPath(event.target.value)}
-              className="app-no-drag min-w-[220px] flex-1 cursor-pointer rounded-xl bg-white px-3 py-2 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08]"
+              className="app-no-drag gm-select min-w-[220px] flex-1"
             >
               <option value="">Choose a recorded log file...</option>
               {logFiles.map((file) => (
@@ -124,7 +143,7 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
             <button
               type="button"
               onClick={() => void handleAnalyze()}
-              className="app-no-drag cursor-pointer rounded-xl bg-[#713131] px-4 py-2 text-[12.5px] font-medium text-white transition-colors hover:bg-[#5E2828]"
+              className="app-no-drag gm-btn-primary px-4 py-1.5 text-[12.5px]"
             >
               Run Analysis
             </button>
@@ -136,19 +155,22 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
             onChange={(event) => setPastedLog(event.target.value)}
             placeholder="Or paste raw crash/Wine stderr output here..."
             aria-label="Paste Wine crash log"
-            className="app-no-drag w-full rounded-xl bg-white p-3 font-mono text-[12px] text-[#161212] placeholder-[#5e5454]/55 ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+            className="app-no-drag gm-input w-full p-3 font-mono text-[12px]"
           />
         </div>
       </div>
 
       {errorMessage && (
-        <div className="rounded-xl bg-red-500/[0.08] px-4 py-2.5 text-[12.5px] font-medium text-red-700">
+        <div
+          role="alert"
+          className="rounded-[var(--r-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2.5 text-[12.5px] font-medium text-[var(--danger)]"
+        >
           {errorMessage}
         </div>
       )}
 
       {exportedPath && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-500/10 px-4 py-3 text-[12.5px] text-emerald-700">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-md)] border border-[var(--ok-border)] bg-[var(--ok-soft)] px-4 py-3 text-[12.5px] text-[var(--ok)]">
           <span className="truncate font-mono">Saved report to {exportedPath}</span>
           <button
             type="button"
@@ -161,18 +183,16 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
       )}
 
       {analysis && (
-        <div className="space-y-4 rounded-2xl bg-[#FAF9F8] p-5">
+        <div className="gm-card space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                Classification Summary
-              </div>
-              <div className="mt-1 text-[15px] font-semibold text-[#161212]">
+              <div className="gm-label">Classification summary</div>
+              <div className="mt-1 text-[15px] font-semibold text-[var(--ink)]">
                 {analysis.headline ?? 'No known crash patterns matched this log.'}
               </div>
             </div>
             {analysis.primaryCategory && (
-              <span className="rounded-full bg-[#713131]/10 px-3 py-1 text-[12px] font-semibold text-[#713131]">
+              <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--accent-ink)]">
                 {analysis.primaryCategory}
               </span>
             )}
@@ -180,19 +200,19 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
 
           {analysis.remediations.length > 0 && (
             <div className="space-y-2">
-              <div className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                Recommended Fixes
-              </div>
+              <div className="gm-label">Recommended fixes</div>
               {analysis.remediations.map((rem) => (
-                <div key={rem.id} className="rounded-xl bg-white p-3.5 ring-1 ring-[#161212]/[0.06]">
+                <div key={rem.id} className="gm-card-alt p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-[#161212]">{rem.title}</span>
-                    <span className="rounded-full bg-[#FAF9F8] px-2 py-0.5 text-[11px] font-medium text-[#5e5454]">
+                    <span className="text-[13px] font-semibold text-[var(--ink)]">{rem.title}</span>
+                    <span className="rounded-full border border-[var(--line)] bg-[var(--g-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
                       Risk: {rem.risk}
                     </span>
                   </div>
-                  <p className="mt-1 text-[12px] text-[#5e5454]">{rem.description}</p>
-                  <p className="mt-1 text-[11.5px] text-[#713131]">{rem.whatWillChange}</p>
+                  <p className="mt-1 text-[12px] text-[var(--muted)]">{rem.description}</p>
+                  <p className="mt-1 text-[11.5px] text-[var(--accent-ink)]">
+                    {rem.whatWillChange}
+                  </p>
                 </div>
               ))}
             </div>
@@ -200,16 +220,14 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
 
           {analysis.matches.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                Matched Lines ({analysis.matches.length})
-              </div>
-              <div className="max-h-56 divide-y divide-[#161212]/[0.06] overflow-y-auto rounded-xl bg-white px-3.5 ring-1 ring-[#161212]/[0.06]">
+              <div className="gm-label">Matched lines ({analysis.matches.length})</div>
+              <div className="max-h-56 divide-y divide-[var(--line)] overflow-y-auto rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3.5">
                 {analysis.matches.map((match) => (
                   <div key={`${match.id}-${match.lineIndex}`} className="py-2 font-mono text-[11.5px]">
-                    <div className="text-[#5e5454]">
+                    <div className="text-[var(--muted)]">
                       Line {match.lineIndex + 1} &middot; {match.category}
                     </div>
-                    <div className="mt-0.5 break-all text-[#161212]">{match.lineText}</div>
+                    <div className="mt-0.5 break-all text-[var(--ink)]">{match.lineText}</div>
                   </div>
                 ))}
               </div>

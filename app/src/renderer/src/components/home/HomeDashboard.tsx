@@ -65,36 +65,204 @@ export function HomeDashboard({
 
   const totalHoursText = `${((stats?.totalPlaytimeSeconds ?? 0) / 3_600).toFixed(1)}h`
   const twoWeekHoursText = `${((stats?.lastTwoWeeksSeconds ?? 0) / 3_600).toFixed(1)}h`
-  const visibleGames =
+
+  const featuredGame = summary?.continuePlaying ?? favoriteGames[0] ?? allGames[0] ?? null
+  const featuredLiveSpace = featuredGame ? findLiveSpace(liveStatus, featuredGame.bottlePath) : null
+  const featuredRunning = featuredGame
+    ? isGameLikelyRunning(featuredGame, featuredLiveSpace, allGames)
+    : false
+  const featuredLaunching = featuredGame ? launchingId === featuredGame.id : false
+  const featuredArtwork =
+    featuredGame?.artworkDataUrl ?? featuredGame?.portraitArtworkDataUrl ?? null
+
+  const orderedGames =
     favoriteGames.length > 0
-      ? [...favoriteGames, ...allGames.filter((g) => !favoriteGames.some((f) => f.id === g.id))].slice(
-          0,
-          8
-        )
-      : allGames.slice(0, 8)
+      ? [...favoriteGames, ...allGames.filter((g) => !favoriteGames.some((f) => f.id === g.id))]
+      : allGames
+  const visibleGames = (
+    featuredGame && orderedGames.length > 1
+      ? orderedGames.filter((g) => g.id !== featuredGame.id)
+      : orderedGames
+  ).slice(0, 8)
 
   return (
-    <main className="flex-1 overflow-y-auto bg-white">
-      <div className="mx-auto w-full max-w-[1040px] space-y-5 px-6 pt-5 pb-10">
+    <main className="flex-1 overflow-y-auto bg-[var(--g-page)]">
+      <div className="mx-auto w-full max-w-[1080px] space-y-6 px-6 pt-6 pb-12">
         {errorMessage && (
           <div
             role="alert"
-            className="app-no-drag rounded-md border border-red-500/25 bg-red-50/90 px-3.5 py-2 text-[12.5px] text-red-700"
+            className="app-no-drag rounded-[var(--r-sm)] border px-4 py-2.5 text-[13px] font-medium"
+            style={{
+              backgroundColor: 'var(--danger-bg)',
+              borderColor: 'var(--danger-border)',
+              color: 'var(--danger)'
+            }}
           >
             {errorMessage}
           </div>
         )}
 
+        {featuredGame && (
+          <section aria-label="Featured game">
+            <div className="gm-card group grid grid-cols-1 overflow-hidden lg:grid-cols-[1.2fr_1fr]">
+              <button
+                type="button"
+                onClick={() => onOpenGame(featuredGame.id)}
+                className="app-no-drag relative aspect-[16/9] w-full cursor-pointer overflow-hidden bg-[#181515] text-left lg:aspect-auto lg:min-h-[230px]"
+              >
+                {featuredArtwork ? (
+                  <img
+                    src={featuredArtwork}
+                    alt={featuredGame.name}
+                    className="gm-media-zoom h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-[#1c1818] text-white/30">
+                    <GameControllerIcon className="h-12 w-12" />
+                  </div>
+                )}
+                {featuredGame.logoDataUrl && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-5 pt-10 pb-4">
+                    <img
+                      src={featuredGame.logoDataUrl}
+                      alt=""
+                      aria-hidden="true"
+                      className="max-h-10 max-w-[200px] object-contain object-left"
+                    />
+                  </div>
+                )}
+              </button>
+
+              <div className="flex flex-col justify-between gap-5 p-6">
+                <div>
+                  <div className="flex items-center gap-2">
+                    {featuredRunning ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-[var(--r-xs)] px-2 py-0.5 text-[11.5px] font-medium"
+                        style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: 'var(--ok)' }}
+                        />
+                        Running now
+                      </span>
+                    ) : (
+                      <span className="gm-label">
+                        {summary?.continuePlaying?.id === featuredGame.id
+                          ? 'Continue playing'
+                          : 'Featured title'}
+                      </span>
+                    )}
+                  </div>
+
+                  <h1 className="gm-display mt-2 text-[24px] leading-tight font-semibold text-[var(--ink)]">
+                    {featuredGame.name}
+                  </h1>
+
+                  <p className="mt-2 text-[13px] text-[var(--muted)]">
+                    {featuredGame.bottleName} &middot;{' '}
+                    {formatPlaytimeCompact(featuredGame.totalPlaytimeSeconds)} played &middot; Last
+                    played {formatLastPlayedCompact(featuredGame.lastPlayedIso)}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {featuredRunning ? (
+                    <button
+                      type="button"
+                      onClick={() => void onStopSpace(featuredGame.bottlePath)}
+                      className="app-no-drag gm-btn-danger px-4 py-2 text-[13px]"
+                    >
+                      Stop
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={featuredLaunching}
+                      onClick={() => onPlayGame(featuredGame)}
+                      className="app-no-drag gm-btn-primary px-4 py-2 text-[13px]"
+                    >
+                      {featuredLaunching ? (
+                        <SpinnerIcon className="h-3.5 w-3.5" />
+                      ) : (
+                        <PlayTriangleIcon className="h-3 w-3" />
+                      )}
+                      <span>{featuredLaunching ? 'Starting...' : 'Play'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenGame(featuredGame.id)}
+                    className="app-no-drag gm-btn-secondary px-4 py-2 text-[13px]"
+                  >
+                    Open details
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section
+          aria-label="Runtime summary"
+          className="gm-card grid grid-cols-2 divide-x divide-y divide-[var(--line)] sm:grid-cols-4 sm:divide-y-0"
+        >
+          <div className="px-5 py-4">
+            <div className="gm-label">Spaces</div>
+            <div className="gm-display mt-1.5 text-[24px] font-semibold text-[var(--ink)] tabular-nums">
+              {pcs.length}
+            </div>
+            <div className="mt-0.5 text-[12px] text-[var(--muted)]">Configured containers</div>
+          </div>
+
+          <div className="px-5 py-4">
+            <div className="gm-label">Active runtime</div>
+            <div
+              className="gm-display mt-1.5 flex items-center gap-2 text-[24px] font-semibold tabular-nums"
+              style={{ color: totalRunningSpaces > 0 ? 'var(--ok)' : 'var(--ink)' }}
+            >
+              {totalRunningSpaces > 0 && (
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: 'var(--ok)' }}
+                  aria-hidden="true"
+                />
+              )}
+              <span>{totalRunningSpaces}</span>
+            </div>
+            <div className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
+              {totalActiveProcesses} active {totalActiveProcesses === 1 ? 'process' : 'processes'}
+            </div>
+          </div>
+
+          <div className="px-5 py-4">
+            <div className="gm-label">Installed games</div>
+            <div className="gm-display mt-1.5 text-[24px] font-semibold text-[var(--ink)] tabular-nums">
+              {isLoading && !stats ? '--' : (stats?.gamesInstalled ?? allGames.length)}
+            </div>
+            <div className="mt-0.5 text-[12px] text-[var(--muted)]">Across all Spaces</div>
+          </div>
+
+          <div className="px-5 py-4">
+            <div className="gm-label">Playtime</div>
+            <div className="gm-display mt-1.5 text-[24px] font-semibold text-[var(--ink)] tabular-nums">
+              {isLoading && !stats ? '--' : totalHoursText}
+            </div>
+            <div className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
+              {twoWeekHoursText} past 2 weeks
+            </div>
+          </div>
+        </section>
+
         {(runningSpaces.length > 0 || downloads.length > 0) && (
-          <section
-            aria-label="Live Activity and Downloads"
-            className="space-y-2.5 rounded-lg border border-[#161212]/[0.1] bg-[#FAF9F8] p-3.5"
-          >
+          <section aria-label="Live Activity and Downloads" className="gm-card space-y-3 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                Live Activity &amp; Downloads
+              <h2 className="text-[14px] font-semibold text-[var(--ink)]">
+                Live activity and downloads
               </h2>
-              <span className="text-[11.5px] text-[#5e5454] tabular-nums">
+              <span className="text-[12px] text-[var(--muted)] tabular-nums">
                 {runningSpaces.length > 0
                   ? `${runningSpaces.length} active ${runningSpaces.length === 1 ? 'Space' : 'Spaces'}`
                   : `${downloads.length} pending ${downloads.length === 1 ? 'download' : 'downloads'}`}
@@ -102,28 +270,34 @@ export function HomeDashboard({
             </div>
 
             {runningSpaces.length > 0 && (
-              <div className="grid gap-2 md:grid-cols-2">
+              <div className="grid gap-2.5 md:grid-cols-2">
                 {runningSpaces.map((space) => (
                   <div
                     key={space.bottlePath}
-                    className="flex items-center justify-between gap-3 rounded-md border border-emerald-500/30 bg-white px-3 py-2"
+                    className="gm-card-alt flex items-center justify-between gap-3 px-3.5 py-2.5"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: 'var(--ok)' }}
+                        />
                         <button
                           type="button"
                           onClick={() => onOpenPc(space.bottlePath)}
-                          className="app-no-drag cursor-pointer truncate text-[13px] font-semibold text-[#161212] hover:text-[#713131]"
+                          className="app-no-drag cursor-pointer truncate text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--accent-ink)]"
                         >
                           {space.name}
                         </button>
-                        <span className="shrink-0 rounded bg-emerald-500/12 px-1.5 py-0.5 text-[10.5px] font-medium text-emerald-800 tabular-nums">
+                        <span
+                          className="shrink-0 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
+                          style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
+                        >
                           {space.activeProcessCount}{' '}
                           {space.activeProcessCount === 1 ? 'proc' : 'procs'}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate font-mono text-[11px] text-[#5e5454]">
+                      <div className="mt-0.5 truncate font-mono text-[11.5px] text-[var(--muted)]">
                         {space.activeProcesses.length > 0
                           ? space.activeProcesses.join(', ')
                           : 'wineserver active'}
@@ -132,7 +306,7 @@ export function HomeDashboard({
                     <button
                       type="button"
                       onClick={() => void onStopSpace(space.bottlePath)}
-                      className="app-no-drag shrink-0 cursor-pointer rounded-md border border-red-500/30 bg-white px-2.5 py-1 text-[11.5px] font-medium text-red-700 transition-colors hover:bg-red-50"
+                      className="app-no-drag gm-btn-danger shrink-0 px-2.5 py-1 text-[12px]"
                     >
                       Stop
                     </button>
@@ -148,28 +322,29 @@ export function HomeDashboard({
                   return (
                     <div
                       key={`${download.bottlePath}:${download.appId}`}
-                      className="rounded-md border border-[#161212]/[0.08] bg-white px-3 py-2.5"
+                      className="gm-card-alt px-3.5 py-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate text-[13px] font-semibold text-[#161212]">
+                          <span className="truncate text-[13px] font-semibold text-[var(--ink)]">
                             {download.name}
                           </span>
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10.5px] font-medium ${
+                            className="rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium"
+                            style={
                               download.isPaused
-                                ? 'bg-amber-500/15 text-amber-800'
-                                : 'bg-blue-500/15 text-blue-700'
-                            }`}
+                                ? { backgroundColor: 'var(--warn-bg)', color: 'var(--warn)' }
+                                : { backgroundColor: 'var(--info-bg)', color: 'var(--info)' }
+                            }
                           >
                             {download.isPaused ? 'Paused' : 'Downloading'}
                           </span>
-                          <span className="truncate text-[11.5px] text-[#5e5454]">
+                          <span className="truncate text-[12px] text-[var(--muted)]">
                             in {download.bottleName}
                           </span>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <span className="font-mono text-[11.5px] text-[#4a4242] tabular-nums">
+                          <span className="font-mono text-[12px] text-[var(--ink-2)] tabular-nums">
                             {formatBytesCompact(download.bytesDownloaded)} /{' '}
                             {formatBytesCompact(download.bytesToDownload)} ({pct}%)
                           </span>
@@ -177,17 +352,20 @@ export function HomeDashboard({
                             <button
                               type="button"
                               onClick={() => onOpenLauncher(steamLauncher)}
-                              className="app-no-drag cursor-pointer rounded border border-[#161212]/[0.1] bg-[#FAF9F8] px-2 py-0.5 text-[11px] font-medium text-[#161212] hover:bg-[#EFEBEB]"
+                              className="app-no-drag gm-btn-secondary px-2 py-0.5 text-[11.5px]"
                             >
                               Show Steam
                             </button>
                           )}
                         </div>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-[#161212]/[0.08]">
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-[var(--line)]">
                         <div
-                          className={`h-full ${download.isPaused ? 'bg-amber-500' : 'bg-[#713131]'}`}
-                          style={{ width: `${Math.max(2, Math.min(100, pct))}%` }}
+                          className="h-full"
+                          style={{
+                            width: `${Math.max(2, Math.min(100, pct))}%`,
+                            backgroundColor: download.isPaused ? 'var(--warn)' : 'var(--accent)'
+                          }}
                         />
                       </div>
                     </div>
@@ -198,61 +376,115 @@ export function HomeDashboard({
           </section>
         )}
 
-        <section
-          aria-label="Runtime summary"
-          className="grid grid-cols-2 divide-x divide-y divide-[#161212]/[0.08] rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] sm:grid-cols-4 sm:divide-y-0"
-        >
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Spaces</div>
-            <div className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#161212] tabular-nums">
-              {pcs.length}
-            </div>
-            <div className="mt-0.5 text-[11px] text-[#5e5454]">Configured containers</div>
-          </div>
-
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Running</div>
-            <div
-              className={`mt-1 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.02em] tabular-nums ${
-                totalRunningSpaces > 0 ? 'text-emerald-700' : 'text-[#161212]'
-              }`}
+        <section aria-label="Games">
+          <div className="flex items-center justify-between pb-3">
+            <h2 className="gm-display text-[16px] font-semibold text-[var(--ink)]">
+              {favoriteGames.length > 0 ? 'Pinned and recent games' : 'Games'}
+            </h2>
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[var(--accent-ink)] hover:underline"
             >
-              {totalRunningSpaces > 0 && (
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              )}
-              <span>{totalRunningSpaces}</span>
-            </div>
-            <div className="mt-0.5 text-[11px] text-[#5e5454] tabular-nums">
-              {totalActiveProcesses} active {totalActiveProcesses === 1 ? 'process' : 'processes'}
-            </div>
+              View all ({allGames.length})
+            </button>
           </div>
 
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Games Installed</div>
-            <div className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#161212] tabular-nums">
-              {isLoading && !stats ? '--' : (stats?.gamesInstalled ?? allGames.length)}
-            </div>
-            <div className="mt-0.5 text-[11px] text-[#5e5454]">Across all Spaces</div>
-          </div>
+          {visibleGames.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {visibleGames.map((game) => {
+                const thumb = game.artworkDataUrl ?? game.portraitArtworkDataUrl
+                const isLaunchingGame = launchingId === game.id
+                const spaceLive = findLiveSpace(liveStatus, game.bottlePath)
+                const gameRunning = isGameLikelyRunning(game, spaceLive, allGames)
 
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Playtime</div>
-            <div className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#161212] tabular-nums">
-              {isLoading && !stats ? '--' : totalHoursText}
+                return (
+                  <div key={game.id} className="gm-card-link group flex flex-col overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => onOpenGame(game.id)}
+                      className="app-no-drag relative aspect-[16/10] w-full cursor-pointer overflow-hidden bg-[#181515] text-left"
+                    >
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt={game.name}
+                          className="gm-media-zoom h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-[#231b1b] text-white/35">
+                          <GameControllerIcon className="h-7 w-7" />
+                        </div>
+                      )}
+                      {gameRunning && (
+                        <span
+                          className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[11px] font-medium"
+                          style={{ backgroundColor: 'rgba(10, 26, 20, 0.85)', color: '#6ee7b7' }}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          Running
+                        </span>
+                      )}
+                    </button>
+
+                    <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => onOpenGame(game.id)}
+                          className="app-no-drag block w-full cursor-pointer truncate text-left text-[13.5px] font-semibold text-[var(--ink)] hover:text-[var(--accent-ink)]"
+                        >
+                          {game.name}
+                        </button>
+                        <div className="mt-0.5 truncate text-[12px] text-[var(--muted)]">
+                          {game.bottleName} &middot; {formatPlaytimeCompact(game.totalPlaytimeSeconds)}
+                        </div>
+                      </div>
+
+                      {gameRunning ? (
+                        <button
+                          type="button"
+                          onClick={() => void onStopSpace(game.bottlePath)}
+                          className="app-no-drag gm-btn-danger w-full px-3 py-1.5 text-[12px]"
+                        >
+                          Stop
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isLaunchingGame}
+                          onClick={() => onPlayGame(game)}
+                          className="app-no-drag gm-btn-primary w-full px-3 py-1.5 text-[12px]"
+                        >
+                          {isLaunchingGame ? (
+                            <SpinnerIcon className="h-3 w-3" />
+                          ) : (
+                            <PlayTriangleIcon className="h-2.5 w-2.5" />
+                          )}
+                          <span>{isLaunchingGame ? 'Starting...' : 'Play'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
-            <div className="mt-0.5 text-[11px] text-[#5e5454] tabular-nums">
-              {twoWeekHoursText} past 2 weeks
+          ) : (
+            <div className="gm-card px-5 py-6 text-[13px] text-[var(--muted)]">
+              {isLoading
+                ? 'Scanning Spaces for installed games...'
+                : 'No games detected yet. Install a game in a Space or pin an executable.'}
             </div>
-          </div>
+          )}
         </section>
 
         <section aria-label="Spaces">
-          <div className="flex items-center justify-between pb-2">
-            <h2 className="text-[14px] font-semibold text-[#161212]">Spaces</h2>
+          <div className="flex items-center justify-between pb-3">
+            <h2 className="gm-display text-[16px] font-semibold text-[var(--ink)]">Spaces</h2>
             <button
               type="button"
               onClick={onOpenCreatePc}
-              className="app-no-drag inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-[#161212] transition-colors hover:bg-[#FAF9F8]"
+              className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12px]"
             >
               <PlusIcon className="h-3 w-3" />
               <span>Create Space</span>
@@ -260,8 +492,8 @@ export function HomeDashboard({
           </div>
 
           {pcs.length > 0 ? (
-            <div className="overflow-hidden rounded-lg border border-[#161212]/[0.08] bg-white">
-              <div className="divide-y divide-[#161212]/[0.06]">
+            <div className="gm-card overflow-hidden">
+              <div className="divide-y divide-[var(--line)]">
                 {pcs.map((pc) => {
                   const spaceLive = findLiveSpace(liveStatus, pc.path)
                   const isRunning = spaceLive?.isRunning ?? false
@@ -271,10 +503,10 @@ export function HomeDashboard({
                   return (
                     <div
                       key={pc.path}
-                      className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-[#FAF9F8]"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--g-hover)]"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#161212]/[0.08] bg-[#FAF9F8] text-[#4a4242]">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] text-[var(--ink-2)]">
                           <PcGlyph icon={pc.icon} className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
@@ -282,27 +514,36 @@ export function HomeDashboard({
                             <button
                               type="button"
                               onClick={() => onOpenPc(pc.path)}
-                              className="app-no-drag cursor-pointer truncate text-[13.5px] font-semibold text-[#161212] hover:text-[#713131]"
+                              className="app-no-drag cursor-pointer truncate text-[13.5px] font-semibold text-[var(--ink)] hover:text-[var(--accent-ink)]"
                             >
                               {pc.name}
                             </button>
                             {isRunning ? (
-                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/12 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 tabular-nums">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                Running · {procCount} {procCount === 1 ? 'proc' : 'procs'}
+                              <span
+                                className="inline-flex items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
+                                style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
+                              >
+                                <span
+                                  className="h-1.5 w-1.5 rounded-full"
+                                  style={{ backgroundColor: 'var(--ok)' }}
+                                />
+                                Running &middot; {procCount} {procCount === 1 ? 'proc' : 'procs'}
                               </span>
                             ) : isLaunching ? (
-                              <span className="inline-flex items-center gap-1 rounded bg-amber-500/12 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                              <span
+                                className="inline-flex items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium"
+                                style={{ backgroundColor: 'var(--warn-bg)', color: 'var(--warn)' }}
+                              >
                                 Starting...
                               </span>
                             ) : (
-                              <span className="rounded bg-[#161212]/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-[#5e5454]">
+                              <span className="rounded-[var(--r-xs)] bg-[var(--g-surface-alt)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--muted)]">
                                 Idle
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 truncate text-[11.5px] text-[#5e5454]">
-                            {pc.windowsVersion} · {pc.graphicsBackend}
+                          <div className="mt-0.5 truncate text-[12px] text-[var(--muted)]">
+                            {pc.windowsVersion} &middot; {pc.graphicsBackend}
                             {spaceLive && spaceLive.activeProcesses.length > 0
                               ? ` · ${spaceLive.activeProcesses.join(', ')}`
                               : ''}
@@ -314,14 +555,14 @@ export function HomeDashboard({
                         <button
                           type="button"
                           onClick={() => onOpenPc(pc.path)}
-                          className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-[#161212] hover:bg-[#FAF9F8]"
+                          className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
                         >
                           Open
                         </button>
                         <button
                           type="button"
                           onClick={() => void onOpenFolder(pc.path)}
-                          className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-[#5e5454] hover:bg-[#FAF9F8] hover:text-[#161212]"
+                          className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px] text-[var(--muted)]"
                         >
                           Finder
                         </button>
@@ -329,7 +570,7 @@ export function HomeDashboard({
                           <button
                             type="button"
                             onClick={() => void onStopSpace(pc.path)}
-                            className="app-no-drag cursor-pointer rounded-md border border-red-500/30 bg-white px-2.5 py-1 text-[12px] font-medium text-red-700 hover:bg-red-50"
+                            className="app-no-drag gm-btn-danger px-2.5 py-1 text-[12px]"
                           >
                             Stop
                           </button>
@@ -341,15 +582,15 @@ export function HomeDashboard({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-5 py-6 text-center">
-              <p className="text-[13px] font-medium text-[#161212]">No Spaces created yet</p>
-              <p className="mt-1 text-[12px] text-[#5e5454]">
+            <div className="gm-card px-5 py-7 text-center">
+              <p className="text-[13.5px] font-medium text-[var(--ink)]">No Spaces created yet</p>
+              <p className="mt-1 text-[12.5px] text-[var(--muted)]">
                 Create a Space to install Windows launchers or run standalone executables.
               </p>
               <button
                 type="button"
                 onClick={onOpenCreatePc}
-                className="app-no-drag mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#713131] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#5E2828]"
+                className="app-no-drag gm-btn-primary mt-3.5 px-3.5 py-1.5 text-[12.5px]"
               >
                 <PlusIcon className="h-3.5 w-3.5" />
                 <span>Create Space</span>
@@ -360,8 +601,8 @@ export function HomeDashboard({
 
         {launchers.length > 0 && (
           <section aria-label="Launchers">
-            <h2 className="pb-2 text-[14px] font-semibold text-[#161212]">Launchers</h2>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <h2 className="gm-display pb-3 text-[16px] font-semibold text-[var(--ink)]">Launchers</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {launchers.map((launcher) => {
                 const actionId = `launcher:${launcher.id}`
                 const isBusy = launchingId === actionId
@@ -383,30 +624,37 @@ export function HomeDashboard({
                 return (
                   <div
                     key={launcher.id}
-                    className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
+                    className="gm-card-link flex items-center justify-between gap-3 px-3.5 py-3"
+                    style={
                       isLauncherRunning
-                        ? 'border-emerald-500/35 bg-emerald-500/[0.04]'
-                        : 'border-[#161212]/[0.08] bg-[#FAF9F8]'
-                    }`}
+                        ? { borderColor: 'var(--ok-border)' }
+                        : undefined
+                    }
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
                       <LauncherBrandImage
                         id={launcher.id}
-                        className="h-7 w-7 shrink-0 rounded-md"
+                        className="h-7 w-7 shrink-0 rounded-[var(--r-xs)]"
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[13px] font-medium text-[#161212]">
+                          <span className="truncate text-[13px] font-semibold text-[var(--ink)]">
                             {launcher.name}
                           </span>
                           {isLauncherRunning && (
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            <span
+                              className="inline-flex items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[10.5px] font-medium"
+                              style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
+                            >
+                              <span
+                                className="h-1.5 w-1.5 rounded-full"
+                                style={{ backgroundColor: 'var(--ok)' }}
+                              />
                               Running
                             </span>
                           )}
                         </div>
-                        <div className="truncate text-[11px] text-[#5e5454]">
+                        <div className="truncate text-[11.5px] text-[var(--muted)]">
                           {launcher.installed
                             ? launcher.bottleName ?? 'Installed'
                             : 'Not installed'}
@@ -423,7 +671,7 @@ export function HomeDashboard({
                             ? onOpenLauncher(launcher)
                             : onSetupLauncher(launcher)
                         }
-                        className="app-no-drag inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#161212] hover:bg-[#F3EFEF] disabled:opacity-55"
+                        className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
                       >
                         {isBusy && <SpinnerIcon className="h-3 w-3" />}
                         <span>
@@ -433,7 +681,7 @@ export function HomeDashboard({
                               ? isLauncherRunning
                                 ? 'Show'
                                 : 'Open'
-                              : 'Set Up'}
+                              : 'Set up'}
                         </span>
                       </button>
                       {isLauncherRunning && launcher.bottlePath && (
@@ -444,7 +692,7 @@ export function HomeDashboard({
                               void onStopSpace(launcher.bottlePath)
                             }
                           }}
-                          className="app-no-drag cursor-pointer rounded-md border border-red-500/30 bg-white px-2 py-1 text-[11.5px] font-medium text-red-700 hover:bg-red-50"
+                          className="app-no-drag gm-btn-danger px-2 py-1 text-[12px]"
                         >
                           Stop
                         </button>
@@ -456,109 +704,6 @@ export function HomeDashboard({
             </div>
           </section>
         )}
-
-        <section aria-label="Games">
-          <div className="flex items-center justify-between pb-2">
-            <h2 className="text-[14px] font-semibold text-[#161212]">
-              {favoriteGames.length > 0 ? 'Pinned & Recent Games' : 'Games'}
-            </h2>
-            <button
-              type="button"
-              onClick={onOpenLibrary}
-              className="app-no-drag cursor-pointer text-[12px] font-medium text-[#713131] hover:underline"
-            >
-              View All ({allGames.length})
-            </button>
-          </div>
-
-          {visibleGames.length > 0 ? (
-            <div className="overflow-hidden rounded-lg border border-[#161212]/[0.08] bg-white">
-              <div className="divide-y divide-[#161212]/[0.06]">
-                {visibleGames.map((game) => {
-                  const thumb = game.portraitArtworkDataUrl ?? game.artworkDataUrl
-                  const isLaunchingGame = launchingId === game.id
-                  const spaceLive = findLiveSpace(liveStatus, game.bottlePath)
-                  const gameRunning = isGameLikelyRunning(game, spaceLive)
-
-                  return (
-                    <div
-                      key={game.id}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2 transition-colors hover:bg-[#FAF9F8]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenGame(game.id)}
-                        className="app-no-drag flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-                      >
-                        {thumb ? (
-                          <img
-                            src={thumb}
-                            alt=""
-                            aria-hidden="true"
-                            className="h-9 w-9 shrink-0 rounded object-cover ring-1 ring-black/10"
-                          />
-                        ) : (
-                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#F3EFEF] text-[#5e5454]">
-                            <GameControllerIcon className="h-4 w-4" />
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-[13px] font-medium text-[#161212]">
-                              {game.name}
-                            </span>
-                            {gameRunning && (
-                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-800">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                Running
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 truncate text-[11.5px] text-[#5e5454]">
-                            {game.bottleName} · {formatPlaytimeCompact(game.totalPlaytimeSeconds)} ·{' '}
-                            {formatLastPlayedCompact(game.lastPlayedIso)}
-                          </div>
-                        </div>
-                      </button>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        {gameRunning ? (
-                          <button
-                            type="button"
-                            onClick={() => void onStopSpace(game.bottlePath)}
-                            className="app-no-drag cursor-pointer rounded-md border border-red-500/30 bg-white px-2.5 py-1 text-[12px] font-medium text-red-700 hover:bg-red-50"
-                          >
-                            Stop
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={isLaunchingGame}
-                            onClick={() => onPlayGame(game)}
-                            className="app-no-drag inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#713131] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#5E2828] disabled:opacity-55"
-                          >
-                            {isLaunchingGame ? (
-                              <SpinnerIcon className="h-3 w-3" />
-                            ) : (
-                              <PlayTriangleIcon className="h-2.5 w-2.5" />
-                            )}
-                            <span>{isLaunchingGame ? 'Starting' : 'Play'}</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-4 py-5 text-[12.5px] text-[#5e5454]">
-              {isLoading
-                ? 'Scanning Spaces for installed games...'
-                : 'No games detected yet. Install a game in a Space or pin an executable.'}
-            </div>
-          )}
-        </section>
       </div>
     </main>
   )

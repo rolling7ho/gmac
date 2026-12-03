@@ -11,7 +11,7 @@ export function WelcomeStep({ onStart }: WelcomeStepProps) {
       <div className="animate-fade-up">
         <h1
           aria-label="Welcome to Gmac"
-          className="flex items-baseline justify-center gap-3 text-[42px] leading-none font-semibold tracking-[-0.03em] text-[#161212]"
+          className="gm-display flex items-baseline justify-center gap-3 text-[44px] leading-none text-[var(--ink)]"
         >
           <span>Welcome to</span>
           <GmacWordmark className="h-[46px] w-auto translate-y-[5px]" />
@@ -22,7 +22,7 @@ export function WelcomeStep({ onStart }: WelcomeStepProps) {
         <button
           type="button"
           onClick={onStart}
-          className="app-no-drag group inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#007AFF] px-7 py-3 text-[15px] font-medium text-white transition-all duration-150 hover:bg-[#0066D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] active:scale-[0.98]"
+          className="app-no-drag gm-btn-primary group rounded-full px-7 py-3 text-[15px]"
         >
           <span>Start</span>
           <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />

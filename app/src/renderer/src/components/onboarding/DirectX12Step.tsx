@@ -34,29 +34,29 @@ export function DirectX12Step({
       <div
         className={`flex flex-col items-center ${stepParallaxClass(isActive, enterDirection, 1) ?? ''}`}
       >
-        <h2 className="text-center text-[34px] leading-tight font-semibold tracking-[-0.03em] text-[#161212]">
+        <h2 className="gm-display text-center text-[36px] leading-tight text-[var(--ink)]">
           Modern title support
         </h2>
-        <p className="mt-2.5 max-w-lg text-center text-[15px] text-[#5e5454]">
+        <p className="mt-2.5 max-w-lg text-center text-[15px] text-[var(--muted)]">
           Some modern titles require Apple&apos;s Game Porting Toolkit to run.
         </p>
       </div>
 
       <div
-        className={`mt-7 w-full max-w-lg rounded-2xl border border-[#161212]/10 bg-white/75 p-5 shadow-xs backdrop-blur-md ${
+        className={`gm-card mt-7 w-full max-w-lg p-5 ${
           stepParallaxClass(isActive, enterDirection, 2) ?? ''
         }`}
       >
         {installed ? (
-          <div className="flex items-center gap-3 text-[15px] font-medium text-emerald-700">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/12">
+          <div className="flex items-center gap-3 text-[15px] font-medium text-[var(--ok)]">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ok-soft)]">
               <CheckIcon key={isActive ? 'dx12-check' : 'dx12-idle'} className="h-4 w-4" />
             </span>
             <span>Apple Game Porting Toolkit is installed and ready.</span>
           </div>
         ) : (
           <>
-            <p className="text-[14px] leading-relaxed text-[#5e5454]">
+            <p className="text-[14px] leading-relaxed text-[var(--muted)]">
               Sign in with your Apple Account, and download the &ldquo;Game Porting Toolkit
               4.0&rdquo;.
             </p>
@@ -67,7 +67,7 @@ export function DirectX12Step({
                   type="button"
                   disabled={installing}
                   onClick={onInstallDetected}
-                  className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#007AFF] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#0066D6] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="app-no-drag gm-btn-primary rounded-full px-4 py-2 text-[13px]"
                 >
                   {installing ? (
                     <>
@@ -83,7 +83,7 @@ export function DirectX12Step({
                   type="button"
                   disabled={installing}
                   onClick={onDownloadFromApple}
-                  className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#007AFF] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#0066D6] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="app-no-drag gm-btn-primary rounded-full px-4 py-2 text-[13px]"
                 >
                   {installing ? (
                     <>
@@ -103,7 +103,7 @@ export function DirectX12Step({
                 type="button"
                 disabled={installing}
                 onClick={onChooseFile}
-                className="app-no-drag inline-flex cursor-pointer items-center rounded-full border border-[#161212]/12 bg-white/80 px-4 py-2 text-[13px] font-medium text-[#161212] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                className="app-no-drag gm-btn-secondary rounded-full px-4 py-2 text-[13px]"
               >
                 Choose File...
               </button>
@@ -115,7 +115,7 @@ export function DirectX12Step({
       {errorMessage ? (
         <div
           role="alert"
-          className="mt-4 w-full max-w-lg rounded-xl border border-red-500/20 bg-red-50/90 px-4 py-3 text-[13px] text-red-700"
+          className="mt-4 w-full max-w-lg rounded-[var(--r-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-3 text-[13px] text-[var(--danger)]"
         >
           {errorMessage}
         </div>
@@ -128,7 +128,7 @@ export function DirectX12Step({
           <button
             type="button"
             onClick={onContinue}
-            className="app-no-drag group inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#007AFF] px-7 py-3 text-[15px] font-medium text-white transition-all duration-150 hover:bg-[#0066D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] active:scale-[0.98]"
+            className="app-no-drag gm-btn-primary group rounded-full px-7 py-3 text-[15px]"
           >
             <span>Continue</span>
             <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -138,7 +138,7 @@ export function DirectX12Step({
             type="button"
             disabled={installing}
             onClick={onSkip}
-            className="app-no-drag cursor-pointer rounded-full px-5 py-3 text-[14px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.05] hover:text-[#161212] disabled:cursor-not-allowed disabled:opacity-50"
+            className="app-no-drag gm-btn-secondary rounded-full px-5 py-3 text-[14px]"
           >
             Skip for now
           </button>

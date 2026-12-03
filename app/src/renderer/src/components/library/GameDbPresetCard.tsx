@@ -12,14 +12,14 @@ interface GameDbPresetCardProps {
 function ratingBadgeClass(rating: GameDbEntryItem['rating']): string {
   switch (rating) {
     case 'works':
-      return 'bg-emerald-500/12 text-emerald-700'
+      return 'bg-[var(--ok-soft)] text-[var(--ok)]'
     case 'playable':
-      return 'bg-amber-500/15 text-amber-700'
+      return 'bg-[var(--warn-soft)] text-[var(--warn)]'
     case 'broken':
     case 'notSupported':
-      return 'bg-red-500/12 text-red-700'
+      return 'bg-[var(--danger-soft)] text-[var(--danger)]'
     default:
-      return 'bg-[#161212]/[0.07] text-[#5e5454]'
+      return 'bg-[var(--g-surface-alt)] text-[var(--muted)]'
   }
 }
 
@@ -116,12 +116,10 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
   }
 
   return (
-    <div className="mt-4 rounded-2xl bg-[#FAF9F8] p-5">
+    <div className="gm-card mt-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-            GameDB Recommended Config
-          </h3>
+          <h3 className="gm-label">GameDB Recommended Config</h3>
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ratingBadgeClass(
               entry.rating
@@ -131,14 +129,14 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
           </span>
         </div>
         {entry.antiCheat && (
-          <span className="rounded-full bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-700">
+          <span className="rounded-full bg-[var(--danger-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--danger)]">
             Anti-cheat: {entry.antiCheat}
           </span>
         )}
       </div>
 
       {entry.notes.length > 0 && (
-        <p className="mt-2 text-[12.5px] leading-relaxed text-[#5e5454]">{entry.notes[0]}</p>
+        <p className="mt-2 text-[12.5px] leading-relaxed text-[var(--muted)]">{entry.notes[0]}</p>
       )}
 
       {entry.variants.length > 0 && (
@@ -151,7 +149,7 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
               setChanges(null)
               setStatusMessage(null)
             }}
-            className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:outline-none"
+            className="app-no-drag gm-select"
           >
             {entry.variants.map((variant) => (
               <option key={variant.id} value={variant.id}>
@@ -165,7 +163,7 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
               type="button"
               disabled={isMockGame}
               onClick={() => void handlePreview()}
-              className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-1.5 text-[12px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF] disabled:opacity-50"
+              className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12px]"
             >
               Preview Changes
             </button>
@@ -173,7 +171,7 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
               type="button"
               disabled={isMockGame || isApplying}
               onClick={() => void handleApply()}
-              className="app-no-drag cursor-pointer rounded-xl bg-[#713131] px-3.5 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-[#5E2828] disabled:opacity-50"
+              className="app-no-drag gm-btn-primary px-3.5 py-1.5 text-[12px]"
             >
               {isApplying ? 'Applying...' : 'Apply Preset'}
             </button>
@@ -182,18 +180,18 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
       )}
 
       {changes && changes.length > 0 && (
-        <div className="mt-3 divide-y divide-[#161212]/[0.06] rounded-xl bg-white px-3.5 ring-1 ring-[#161212]/[0.06]">
+        <div className="mt-3 divide-y divide-[var(--line)] rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3.5">
           {changes.map((change) => (
             <div
               key={`${change.category}-${change.settingName}`}
               className="flex flex-wrap items-center justify-between gap-2 py-2 text-[12px]"
             >
-              <span className="font-medium text-[#161212]">
+              <span className="font-medium text-[var(--ink)]">
                 {change.category}: {change.settingName}
               </span>
-              <span className="font-mono text-[#5e5454]">
+              <span className="font-mono text-[var(--muted)]">
                 {change.currentValue} &rarr;{' '}
-                <strong className="text-[#713131]">{change.newValue}</strong>
+                <strong className="text-[var(--accent-ink)]">{change.newValue}</strong>
               </span>
             </div>
           ))}
@@ -201,7 +199,9 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
       )}
 
       {statusMessage && (
-        <div className="mt-2.5 text-[12px] font-medium text-[#713131]">{statusMessage}</div>
+        <div className="mt-2.5 text-[12px] font-medium text-[var(--accent-ink)]">
+          {statusMessage}
+        </div>
       )}
     </div>
   )

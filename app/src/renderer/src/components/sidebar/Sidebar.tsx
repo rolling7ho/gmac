@@ -12,6 +12,7 @@ import {
 } from 'react'
 import type { BottleSummary, HomeGameItem, LiveStatusSummary } from '../../../../shared/ipc'
 import { findLiveSpace, isGameLikelyRunning } from '../../utils/liveStatus'
+import type { SidebarDestination } from '../../utils/navigationHistory'
 import { GmacWordmark } from '../GmacWordmark'
 import { GameControllerIcon } from '../icons/OnboardingIcons'
 import { PcGlyph, type PcIconId } from '../icons/PcIcons'
@@ -34,13 +35,7 @@ export const COLLAPSE_THRESHOLD = 148
 export const SIDEBAR_EXPAND_EASING = '380ms cubic-bezier(0.19, 1, 0.22, 1)'
 export const SIDEBAR_COLLAPSE_EASING = '320ms cubic-bezier(0.22, 1, 0.36, 1)'
 
-export type SidebarDestination =
-  | { kind: 'home' }
-  | { kind: 'library' }
-  | { kind: 'game'; gameId: string }
-  | { kind: 'pc'; path: string }
-  | { kind: 'tools' }
-  | { kind: 'settings' }
+export type { SidebarDestination }
 
 interface SidebarProps {
   activeDestination: SidebarDestination
@@ -75,13 +70,13 @@ interface DropTargetState {
 }
 
 const NAV_BUTTON_BASE =
-  'app-no-drag flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60'
+  'app-no-drag relative flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-ink)]'
 
 function navButtonClass(isActive: boolean, muted = false): string {
   if (isActive) {
-    return `${NAV_BUTTON_BASE} bg-[#713131]/[0.09] font-medium text-[#713131]`
+    return `${NAV_BUTTON_BASE} bg-[var(--accent-soft)] font-medium text-[var(--accent-ink)]`
   }
-  return `${NAV_BUTTON_BASE} font-normal text-[#4a4242] hover:bg-[#161212]/[0.05] hover:text-[#713131]${
+  return `${NAV_BUTTON_BASE} font-normal text-[var(--ink-2)] hover:bg-[var(--g-hover)] hover:text-[var(--ink)]${
     muted ? ' opacity-55' : ''
   }`
 }
@@ -261,7 +256,7 @@ export function Sidebar({
         <aside
           aria-label="Main navigation"
           aria-hidden={isCollapsed}
-          className={`flex h-full flex-col border-r border-[#161212]/[0.08] bg-[#F8F7F7] ${
+          className={`flex h-full flex-col border-r border-[var(--line)] bg-[var(--g-sidebar)] ${
             isCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
           style={{
@@ -293,17 +288,17 @@ export function Sidebar({
 
               <div>
                 <div
-                  className={`flex items-center rounded-lg transition-colors ${
+                  className={`flex items-center rounded-[var(--r-sm)] transition-colors ${
                     isLibraryActive
-                      ? 'bg-[#713131]/[0.09] text-[#713131]'
-                      : 'text-[#4a4242] hover:bg-[#161212]/[0.05] hover:text-[#713131]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                      : 'text-[var(--ink-2)] hover:bg-[var(--g-hover)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <button
                     type="button"
                     aria-current={isLibraryActive ? 'page' : undefined}
                     onClick={() => onSelect({ kind: 'library' })}
-                    className={`app-no-drag flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-l-lg py-2 pr-1 pl-2.5 text-left text-[13.5px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60 ${
+                    className={`app-no-drag flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-l-[var(--r-sm)] py-1.5 pr-1 pl-2.5 text-left text-[13px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-ink)] ${
                       isLibraryActive ? 'font-medium' : 'font-normal'
                     }`}
                   >
@@ -312,7 +307,7 @@ export function Sidebar({
                     {sortedGames.length > 0 && (
                       <span
                         className={`ml-auto text-[11px] tabular-nums ${
-                          isLibraryActive ? 'text-[#713131]/75' : 'text-[#5e5454]/70'
+                          isLibraryActive ? 'text-[var(--accent-ink)]/80' : 'text-[var(--muted)]'
                         }`}
                       >
                         {sortedGames.length}
@@ -325,7 +320,7 @@ export function Sidebar({
                     aria-expanded={isLibraryExpanded}
                     aria-label="Toggle library games"
                     onClick={() => setIsLibraryExpanded((expanded) => !expanded)}
-                    className="app-no-drag inline-flex h-[32px] w-[28px] shrink-0 cursor-pointer items-center justify-center rounded-r-lg opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60"
+                    className="app-no-drag inline-flex h-[30px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-r-[var(--r-sm)] opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-ink)]"
                   >
                     <ChevronDownIcon
                       className={`h-3.5 w-3.5 transition-transform duration-200 ${
@@ -343,7 +338,7 @@ export function Sidebar({
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <div className="mt-0.5 ml-[18px] space-y-0.5 border-l border-[#161212]/[0.08] py-0.5 pl-2">
+                    <div className="mt-0.5 ml-[18px] space-y-0.5 border-l border-[var(--line)] py-0.5 pl-2">
                       {sortedGames.length > 0 ? (
                         sortedGames.map((game) => {
                           const isGameSelected =
@@ -352,7 +347,8 @@ export function Sidebar({
                           const thumbSrc = game.portraitArtworkDataUrl ?? game.artworkDataUrl
                           const gameRunning = isGameLikelyRunning(
                             game,
-                            findLiveSpace(liveStatus, game.bottlePath)
+                            findLiveSpace(liveStatus, game.bottlePath),
+                            games
                           )
 
                           return (
@@ -361,10 +357,10 @@ export function Sidebar({
                               type="button"
                               aria-current={isGameSelected ? 'page' : undefined}
                               onClick={() => onSelect({ kind: 'game', gameId: game.id })}
-                              className={`app-no-drag flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60 ${
+                              className={`app-no-drag flex w-full cursor-pointer items-center gap-2 rounded-[var(--r-xs)] px-2 py-1 text-left text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent-ink)] ${
                                 isGameSelected
-                                  ? 'bg-[#713131]/[0.09] font-medium text-[#713131]'
-                                  : 'font-normal text-[#4a4242] hover:bg-[#161212]/[0.05] hover:text-[#713131]'
+                                  ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-ink)]'
+                                  : 'font-normal text-[var(--ink-2)] hover:bg-[var(--g-hover)] hover:text-[var(--ink)]'
                               }`}
                             >
                               {thumbSrc ? (
@@ -375,7 +371,7 @@ export function Sidebar({
                                   className="h-[16px] w-[16px] shrink-0 rounded-[3px] object-cover ring-1 ring-black/10"
                                 />
                               ) : (
-                                <span className="inline-flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-[3px] bg-[#161212]/[0.06] text-[#5e5454]">
+                                <span className="inline-flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-[3px] bg-[var(--g-hover)] text-[var(--muted)]">
                                   <GameControllerIcon className="h-3 w-3" />
                                 </span>
                               )}
@@ -383,14 +379,15 @@ export function Sidebar({
                               {gameRunning && (
                                 <span
                                   title="Running"
-                                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: 'var(--ok)' }}
                                 />
                               )}
                             </button>
                           )
                         })
                       ) : (
-                        <div className="px-2 py-1 text-[12px] text-[#5e5454]/75">
+                        <div className="px-2 py-1 text-[12px] text-[var(--muted)]">
                           No games installed
                         </div>
                       )}
@@ -400,19 +397,17 @@ export function Sidebar({
               </div>
             </nav>
 
-            <div className="mx-0.5 my-3 h-px shrink-0 bg-[#161212]/[0.08]" role="separator" />
+            <div className="mx-0.5 my-3 h-px shrink-0 bg-[var(--line)]" role="separator" />
 
             <div className="flex flex-col">
               <div className="flex items-center justify-between px-2.5 pb-1.5">
-                <span className="text-[11px] font-semibold tracking-[0.04em] text-[#5e5454] uppercase">
-                  Spaces
-                </span>
+                <span className="gm-label">Spaces</span>
                 <button
                   type="button"
                   onClick={onOpenCreatePc}
                   aria-label="Create Space"
                   title="Create Space"
-                  className="app-no-drag inline-flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md text-[#5e5454] transition-colors hover:bg-[#161212]/[0.06] hover:text-[#713131] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713131]/60"
+                  className="app-no-drag inline-flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-[var(--r-xs)] text-[var(--muted)] transition-colors hover:bg-[var(--g-hover)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-ink)]"
                 >
                   <PlusIcon className="h-[14px] w-[14px]" />
                 </button>
@@ -464,7 +459,7 @@ export function Sidebar({
                             onBlur={() => void commitInlineRename(pc)}
                             onKeyDown={(event) => handleRenameKeyDown(event, pc)}
                             aria-label={`Rename ${pc.name}`}
-                            className="w-full min-w-0 rounded border border-[#713131]/30 bg-white px-1.5 py-0.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
+                            className="gm-input w-full min-w-0 px-1.5 py-0.5 text-[12.5px] font-medium"
                           />
                         </div>
                       ) : (
@@ -532,7 +527,7 @@ export function Sidebar({
             </div>
           </div>
 
-          <div className="mx-3 my-2 h-px bg-[#161212]/[0.08]" role="separator" />
+          <div className="mx-3 my-2 h-px bg-[var(--line)]" role="separator" />
 
           <div className="space-y-0.5 px-2.5 pt-1 pb-2">
             <button
@@ -566,27 +561,28 @@ export function Sidebar({
             </button>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[#161212]/[0.08] bg-white/70 px-3 py-2 text-[11px] text-[#5e5454]">
+          <div className="flex items-center justify-between border-t border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2 text-[11.5px] text-[var(--muted)]">
             {liveStatus && liveStatus.totalRunningSpaces > 0 ? (
               <>
-                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-emerald-800">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium" style={{ color: 'var(--ok)' }}>
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: 'var(--ok)' }} />
                   <span className="truncate tabular-nums">
-                    {liveStatus.totalRunningSpaces} running · {liveStatus.totalActiveProcesses} procs
+                    {liveStatus.totalRunningSpaces} running &middot; {liveStatus.totalActiveProcesses} procs
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={() => void onStopAllSpaces()}
-                  className="app-no-drag shrink-0 cursor-pointer font-medium text-red-600 hover:underline"
+                  className="app-no-drag shrink-0 cursor-pointer font-medium hover:underline"
+                  style={{ color: 'var(--danger)' }}
                 >
-                  Stop All
+                  Stop all
                 </button>
               </>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-[#5e5454]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#5e5454]/40" />
-                <span>Idle · 0 active</span>
+              <span className="inline-flex items-center gap-1.5 text-[var(--muted)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--muted)]/50" />
+                <span>Idle &middot; 0 active</span>
               </span>
             )}
           </div>
