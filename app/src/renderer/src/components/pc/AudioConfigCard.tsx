@@ -162,7 +162,7 @@ export function AudioConfigCard({
               Output Device Routing
             </label>
             <div className="mt-0.5 text-[12px] text-[#5e5454]">
-              Follow macOS default output or lock this PC to a specific device.
+              Follow macOS default output or lock this Space to a specific device.
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">

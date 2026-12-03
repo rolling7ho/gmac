@@ -163,4 +163,64 @@ final class Round6PerformanceTests {
             #expect(prewarmEnv[key] == launchEnv[key])
         }
     }
+
+    @Test("SteamLauncher.ensureDownloadConfig writes optimized config only when absent")
+    func steamDownloadConfigCreationAndPreservation() throws {
+        let steamDir = tempRoot.appending(path: "SteamDownloadCfg")
+        try FileManager.default.createDirectory(at: steamDir, withIntermediateDirectories: true)
+
+        SteamLauncher.ensureDownloadConfig(steamRoot: steamDir)
+        let cfgURL = steamDir.appending(path: "steam_dev.cfg")
+        let created = try String(contentsOf: cfgURL, encoding: .utf8)
+        #expect(created.contains("@nClientDownloadEnableHTTP2PlatformWindows 0"))
+        #expect(created.contains("@fDownloadRateImprovementToAddAnotherConnection 1.0"))
+        #expect(created.contains("@cMaxInitialDownloadSources 15"))
+
+        let customContent = "@cMaxInitialDownloadSources 4\n"
+        try customContent.write(to: cfgURL, atomically: true, encoding: .utf8)
+        SteamLauncher.ensureDownloadConfig(steamRoot: steamDir)
+        let preserved = try String(contentsOf: cfgURL, encoding: .utf8)
+        #expect(preserved == customContent)
+    }
+
+    @Test("SteamLibrary.enumerateDownloads and HostProcessInspector exe list return consistent telemetry")
+    func steamDownloadsAndUserExeNames() throws {
+        let bottleURL = tempRoot.appending(path: "DownloadTelemetryBottle")
+        let steamRoot = bottleURL.appending(path: "drive_c/Program Files (x86)/Steam")
+        let steamApps = steamRoot.appending(path: "steamapps")
+        try FileManager.default.createDirectory(at: steamApps, withIntermediateDirectories: true)
+        FileManager.default.createFile(
+            atPath: steamRoot.appending(path: "steam.exe").path(percentEncoded: false),
+            contents: Data()
+        )
+
+        let acf = """
+        "AppState"
+        {
+            "appid" "999001"
+            "name" "Telemetry Test Game"
+            "StateFlags" "1026"
+            "installdir" "TelemetryTestGame"
+            "BytesToDownload" "100000"
+            "BytesDownloaded" "25000"
+        }
+        """
+        try acf.write(
+            to: steamApps.appending(path: "appmanifest_999001.acf"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let downloads = SteamLibrary.enumerateDownloads(bottleURL: bottleURL)
+        #expect(downloads.count == 1)
+        let entry = try #require(downloads.first)
+        #expect(entry.appId == 999_001)
+        #expect(entry.name == "Telemetry Test Game")
+        #expect(entry.bytesDownloaded == 25_000)
+        #expect(entry.bytesToDownload == 100_000)
+        #expect(entry.isPaused == true)
+
+        let names = HostProcessInspector.runningUserWineExeNames(inBottleAt: bottleURL)
+        #expect(names.isEmpty)
+    }
 }

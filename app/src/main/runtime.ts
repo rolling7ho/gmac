@@ -68,8 +68,8 @@ async function confirmQuitWithRunningBottles(bridge: GmacBridgeClient): Promise<
         type: 'question',
         title: 'Quit Gmac',
         message: 'Stop running Windows apps and quit Gmac?',
-        detail: `${summary.runningCount} running PC(s): ${list}`,
-        buttons: ['Stop Running PCs & Quit', 'Cancel'],
+        detail: `${summary.runningCount} running Space(s): ${list}`,
+        buttons: ['Stop Running Spaces & Quit', 'Cancel'],
         defaultId: 0,
         cancelId: 1
       }

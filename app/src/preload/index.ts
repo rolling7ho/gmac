@@ -28,6 +28,7 @@ const gmacApi: GmacApi = {
   launchHomeItem: (request) => ipcRenderer.invoke(IPC_CHANNELS.LAUNCH_HOME_ITEM, request),
   getLauncherStatus: (bottlePath, programName) =>
     ipcRenderer.invoke(IPC_CHANNELS.GET_LAUNCHER_STATUS, bottlePath, programName),
+  getLiveStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_LIVE_STATUS),
   installEngine: () => ipcRenderer.invoke(IPC_CHANNELS.INSTALL_ENGINE),
   pickToolkitFile: () => ipcRenderer.invoke(IPC_CHANNELS.PICK_TOOLKIT_FILE),
   pickExecutableFile: (defaultPath?: string) =>

@@ -132,7 +132,7 @@ extension BridgeRouter {
     @MainActor
     func launchHomeItem(requestID: Int, params: [String: JSONValue]) async throws -> JSONValue {
         guard let rawBottlePath = params["bottlePath"]?.stringValue, !rawBottlePath.isEmpty else {
-            throw BridgeError.invalidParams("Missing PC path.")
+            throw BridgeError.invalidParams("Missing Space path.")
         }
         guard let launchKind = params["launchKind"]?.stringValue else {
             throw BridgeError.invalidParams("Missing launch kind.")
@@ -142,7 +142,7 @@ extension BridgeRouter {
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles()
         guard let bottle = bottles.first(where: { Self.canonicalBottlePath($0.url) == targetCanonical }) else {
-            throw BridgeError.operationFailed("PC not found.")
+            throw BridgeError.operationFailed("Space not found.")
         }
         SteamLaunchTracker.shared.clearPrewarmed(bottlePath: targetCanonical)
         HomeSummaryCache.shared.invalidate()

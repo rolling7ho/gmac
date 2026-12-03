@@ -130,8 +130,8 @@ export function DllOverridesEditor({ entries, onChange }: DllOverridesEditorProp
           ))}
         </div>
       ) : (
-        <div className="mt-3 rounded-xl bg-white px-3.5 py-3 text-[12px] text-[#5e5454] ring-1 ring-[#161212]/[0.06]">
-          No custom DLL overrides configured for this PC.
+        <div className="mt-3 rounded-lg border border-[#161212]/[0.08] bg-white px-3.5 py-2.5 text-[12px] text-[#5e5454]">
+          No custom DLL overrides configured for this Space.
         </div>
       )}
     </div>

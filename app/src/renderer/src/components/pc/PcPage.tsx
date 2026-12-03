@@ -3,7 +3,8 @@ import type {
   BottleConfig,
   BottleSummary,
   HomeGameItem,
-  HomeLauncherItem
+  HomeLauncherItem,
+  SpaceLiveStatus
 } from '../../../../shared/ipc'
 import { LauncherBrandImage } from '../icons/LauncherLogos'
 import { GameControllerIcon, SpinnerIcon } from '../icons/OnboardingIcons'
@@ -28,12 +29,14 @@ interface PcPageProps {
   launchers: HomeLauncherItem[]
   launchingId: string | null
   steamRunning?: boolean
+  liveSpace?: SpaceLiveStatus | null
   errorMessage: string | null
   isManagedPc: boolean
   onPlayGame: (game: HomeGameItem) => void
   onOpenGame: (gameId: string) => void
   onOpenLauncher: (launcher: HomeLauncherItem) => void
   onRunExecutable: (pc: BottleSummary, programPath: string) => Promise<void>
+  onStopSpace?: (path: string) => Promise<void>
   onRequestChangeIcon: (pc: BottleSummary) => void
   onRenamePc: (path: string, newName: string) => Promise<void>
   onRequestDeletePc: (pc: BottleSummary) => void
@@ -157,12 +160,14 @@ export function PcPage({
   launchers,
   launchingId,
   steamRunning = false,
+  liveSpace = null,
   errorMessage,
   isManagedPc,
   onPlayGame,
   onOpenGame,
   onOpenLauncher,
   onRunExecutable,
+  onStopSpace,
   onRequestChangeIcon,
   onRenamePc,
   onRequestDeletePc
@@ -358,7 +363,7 @@ export function PcPage({
         // Ignore bridge persistence error.
       })
     }
-    showTransientNotice('PC configuration restored to defaults.')
+    showTransientNotice('Space configuration restored to defaults.')
   }
 
   const renderGameCard = (game: HomeGameItem) => {
@@ -431,22 +436,26 @@ export function PcPage({
     )
   }
 
+  const isSpaceRunning = liveSpace?.isRunning ?? false
+  const isSpaceLaunching = liveSpace?.isLaunching ?? false
+  const spaceProcCount = liveSpace?.activeProcessCount ?? 0
+
   return (
     <div className="flex-1 overflow-y-auto bg-white">
-      <div className="mx-auto w-full max-w-[1040px] px-9 pt-12 pb-16">
+      <div className="mx-auto w-full max-w-[1040px] px-6 pt-5 pb-12">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-4">
+          <div className="flex min-w-0 items-center gap-3.5">
             <button
               type="button"
               disabled={!isManagedPc}
               onClick={() => onRequestChangeIcon(pc)}
               aria-label={`Change icon for ${pc.name}`}
               title={isManagedPc ? 'Change icon' : pc.name}
-              className={`app-no-drag flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#FAF9F8] text-[#713131] ring-1 ring-[#161212]/[0.06] ${
+              className={`app-no-drag flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#161212]/[0.1] bg-[#FAF9F8] text-[#713131] ${
                 isManagedPc ? 'cursor-pointer transition-colors hover:bg-[#F4EEEE]' : ''
               }`}
             >
-              <PcGlyph icon={pc.icon} className="h-6 w-6" />
+              <PcGlyph icon={pc.icon} className="h-5 w-5" />
             </button>
 
             <div className="min-w-0">
@@ -464,21 +473,35 @@ export function PcPage({
                         setRenameDraft(pc.name)
                       }
                     }}
-                    aria-label="Rename PC"
-                    className="app-no-drag rounded-xl bg-[#FAF9F8] px-3 py-1 text-[24px] font-bold tracking-[-0.03em] text-[#161212] ring-2 ring-[#713131]/35 focus:outline-none"
+                    aria-label="Rename Space"
+                    className="app-no-drag rounded-md border-2 border-[#713131]/50 bg-[#FAF9F8] px-2.5 py-0.5 text-[20px] font-semibold tracking-[-0.02em] text-[#161212] focus:outline-none"
                   />
                 </form>
               ) : (
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate text-[28px] font-bold tracking-[-0.035em] text-[#161212]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="truncate text-[22px] font-semibold tracking-[-0.025em] text-[#161212]">
                     {pc.name}
                   </h1>
+                  {isSpaceRunning ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-800 tabular-nums">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      Running · {spaceProcCount} {spaceProcCount === 1 ? 'process' : 'processes'}
+                    </span>
+                  ) : isSpaceLaunching ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 text-[11.5px] font-medium text-amber-800">
+                      Launching...
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#161212]/[0.08] bg-[#FAF9F8] px-2 py-0.5 text-[11.5px] font-medium text-[#5e5454]">
+                      Idle
+                    </span>
+                  )}
                   {isManagedPc && (
                     <button
                       type="button"
                       aria-label={`Rename ${pc.name}`}
                       onClick={() => setIsRenaming(true)}
-                      className="app-no-drag inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#5e5454] transition-colors hover:bg-[#161212]/[0.06] hover:text-[#713131]"
+                      className="app-no-drag inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[#5e5454] transition-colors hover:bg-[#161212]/[0.06] hover:text-[#713131]"
                     >
                       <PencilIcon className="h-3.5 w-3.5" />
                     </button>
@@ -486,33 +509,55 @@ export function PcPage({
                 </div>
               )}
 
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-[12.5px] text-[#5e5454]">
-                <span className="rounded-full bg-[#FAF9F8] px-2.5 py-0.5 font-medium text-[#4a4242]">
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[#5e5454]">
+                <span className="rounded border border-[#161212]/[0.08] bg-[#FAF9F8] px-2 py-0.5 font-medium text-[#4a4242]">
                   {config.windowsVersion}
                 </span>
-                <span className="rounded-full bg-[#FAF9F8] px-2.5 py-0.5 font-medium text-[#4a4242]">
+                <span className="rounded border border-[#161212]/[0.08] bg-[#FAF9F8] px-2 py-0.5 font-medium text-[#4a4242]">
                   {formatBackendLabel(config.graphicsBackend)}
                 </span>
                 <span className="tabular-nums">
                   {pcGames.length} {pcGames.length === 1 ? 'game' : 'games'}
                 </span>
+                {liveSpace && liveSpace.activeProcesses.length > 0 && (
+                  <span className="truncate font-mono text-[11px] text-[#4a4242]">
+                    · {liveSpace.activeProcesses.join(', ')}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {isSpaceRunning && onStopSpace && (
+              <button
+                type="button"
+                onClick={() => void onStopSpace(pc.path)}
+                className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-red-500/35 bg-red-50 px-3 py-1.5 text-[12.5px] font-semibold text-red-700 transition-colors hover:bg-red-100"
+              >
+                Stop Space
+              </button>
+            )}
             <button
               type="button"
               disabled={!pc.isAvailable || launchingId !== null}
               onClick={() => void handleRunProgramClick()}
-              className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#007AFF] px-4 py-2 text-[13px] font-semibold text-white shadow-[0_6px_16px_rgba(0,122,255,0.28)] transition-all duration-150 hover:bg-[#0066D6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#713131] px-3.5 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {launchingId === `run:${pc.path}` ? (
                 <SpinnerIcon className="h-3.5 w-3.5" />
               ) : (
-                <PlayTriangleIcon className="h-3.5 w-3.5" />
+                <PlayTriangleIcon className="h-3 w-3" />
               )}
-              <span>{launchingId === `run:${pc.path}` ? 'Running...' : 'Run...'}</span>
+              <span>{launchingId === `run:${pc.path}` ? 'Running...' : 'Run .exe...'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleShowInFinder(pc.path)}
+              className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#161212]/[0.1] bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#161212] transition-colors hover:bg-[#FAF9F8]"
+            >
+              <FolderOpenIcon className="h-3.5 w-3.5" />
+              <span>Open Folder</span>
             </button>
 
             {isManagedPc && (
@@ -520,7 +565,7 @@ export function PcPage({
                 <button
                   type="button"
                   onClick={() => onRequestChangeIcon(pc)}
-                  className="app-no-drag cursor-pointer rounded-xl bg-[#FAF9F8] px-3.5 py-2 text-[12.5px] font-medium text-[#161212] transition-colors hover:bg-[#F3EFEF]"
+                  className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#161212] transition-colors hover:bg-[#FAF9F8]"
                 >
                   Change Icon
                 </button>
@@ -528,7 +573,7 @@ export function PcPage({
                   type="button"
                   aria-label={`Delete ${pc.name}`}
                   onClick={() => onRequestDeletePc(pc)}
-                  className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-red-500/[0.08] px-3.5 py-2 text-[12.5px] font-medium text-red-600 transition-colors hover:bg-red-500/[0.14]"
+                  className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-red-500/20 bg-red-500/[0.06] px-3 py-1.5 text-[12.5px] font-medium text-red-700 transition-colors hover:bg-red-500/[0.12]"
                 >
                   <TrashIcon className="h-3.5 w-3.5" />
                   <span>Delete</span>
@@ -541,16 +586,16 @@ export function PcPage({
         {!pc.isAvailable && (
           <div
             role="status"
-            className="mt-4 rounded-xl border border-amber-500/25 bg-amber-50/90 px-4 py-2.5 text-[13px] text-amber-800"
+            className="mt-4 rounded-lg border border-amber-500/25 bg-amber-50/90 px-4 py-2 text-[12.5px] text-amber-800"
           >
-            This PC is currently unavailable on disk. Reconnect its drive or remove it from the sidebar.
+            This Space is currently unavailable on disk. Reconnect its drive or remove it from the sidebar.
           </div>
         )}
 
         {actionNotice && (
           <div
             role="status"
-            className="mt-4 rounded-xl bg-[#FAF9F8] px-4 py-2.5 text-[13px] text-[#4a4242] ring-1 ring-[#161212]/[0.06]"
+            className="mt-4 rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-4 py-2 text-[12.5px] text-[#4a4242]"
           >
             {actionNotice}
           </div>
@@ -559,21 +604,24 @@ export function PcPage({
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-500/20 bg-red-50/90 px-4 py-2.5 text-[13px] text-red-700"
+            className="mt-4 rounded-lg border border-red-500/20 bg-red-50/90 px-4 py-2 text-[12.5px] text-red-700"
           >
             {errorMessage}
           </div>
         )}
 
         <nav
-          aria-label="PC sections"
-          className="mt-6 flex flex-wrap items-center gap-6 border-b border-[#161212]/[0.07]"
+          aria-label="Space sections"
+          className="mt-5 flex flex-wrap items-center gap-6 border-b border-[#161212]/[0.08]"
         >
           {(
             [
               { id: 'overview', label: 'Overview' },
               { id: 'configuration', label: 'Configuration' },
-              { id: 'processes', label: 'Processes' },
+              {
+                id: 'processes',
+                label: spaceProcCount > 0 ? `Processes (${spaceProcCount})` : 'Processes'
+              },
               { id: 'winetricks', label: 'Winetricks' },
               { id: 'pins', label: 'Pins' },
               { id: 'games', label: `Games (${pcGames.length})` }
@@ -625,7 +673,7 @@ export function PcPage({
               </div>
             </div>
 
-            <section aria-label="Installed games on this PC">
+            <section aria-label="Installed games in this Space">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-[13.5px] font-semibold text-[#161212]">Installed Games</h2>
                 {pcGames.length > 0 && (
@@ -651,7 +699,7 @@ export function PcPage({
             </section>
 
             {pcLaunchers.length > 0 && (
-              <section aria-label="Installed launchers on this PC">
+              <section aria-label="Installed launchers in this Space">
                 <h2 className="mb-3 text-[13.5px] font-semibold text-[#161212]">Launchers</h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {pcLaunchers.map((launcher) => {
@@ -738,7 +786,7 @@ export function PcPage({
                     onClick={handleResetPcConfig}
                     className="app-no-drag cursor-pointer rounded-xl bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#5e5454] ring-1 ring-[#161212]/[0.08] transition-colors hover:text-[#161212]"
                   >
-                    Reset PC Configuration
+                    Reset Space Configuration
                   </button>
                 </div>
               )}
@@ -750,7 +798,7 @@ export function PcPage({
           <div className="mt-6 max-w-[760px] space-y-5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-semibold text-[#161212]">PC Configuration</h2>
+                <h2 className="text-[15px] font-semibold text-[#161212]">Space Configuration</h2>
                 <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
                   Runtime defaults applied to programs launched from {pc.name}.
                 </p>
@@ -876,7 +924,7 @@ export function PcPage({
                 <div className="divide-y divide-[#161212]/[0.06] border-t border-[#161212]/[0.06] pt-3">
                   <ConfigSwitchRow
                     label="Metal Performance HUD"
-                    description="Show live GPU frame-time metrics across apps in this PC."
+                    description="Show live GPU frame-time metrics across apps in this Space."
                     checked={config.metalHud}
                     onToggle={() => updateConfig({ metalHud: !config.metalHud })}
                   />
@@ -1012,7 +1060,7 @@ export function PcPage({
 
                 <ConfigSwitchRow
                   label="Controller Compatibility Mode"
-                  description="Prefer fallback XInput mapping for older PC ports."
+                  description="Prefer fallback XInput mapping for older Windows games."
                   checked={config.controllerCompatMode}
                   onToggle={() =>
                     updateConfig({ controllerCompatMode: !config.controllerCompatMode })
@@ -1071,7 +1119,7 @@ export function PcPage({
               {isManagedPc && (
                 <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#161212]/[0.06] pt-4">
                   <div>
-                    <div className="text-[13.5px] font-medium text-[#161212]">Delete PC</div>
+                    <div className="text-[13.5px] font-medium text-[#161212]">Delete Space</div>
                     <div className="mt-0.5 text-[12px] text-[#5e5454]">
                       Permanently remove this container and its installed files from disk.
                     </div>
@@ -1079,9 +1127,9 @@ export function PcPage({
                   <button
                     type="button"
                     onClick={() => onRequestDeletePc(pc)}
-                    className="app-no-drag shrink-0 cursor-pointer rounded-xl bg-red-600 px-4 py-2 text-[12.5px] font-semibold text-white transition-colors hover:bg-red-700"
+                    className="app-no-drag shrink-0 cursor-pointer rounded-md bg-red-600 px-3.5 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-red-700"
                   >
-                    Delete PC
+                    Delete Space
                   </button>
                 </div>
               )}
@@ -1105,7 +1153,7 @@ export function PcPage({
           <div className="mt-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="text-[14px] font-semibold text-[#161212]">
-                {filteredPcGames.length} {filteredPcGames.length === 1 ? 'Game' : 'Games'} on{' '}
+                {filteredPcGames.length} {filteredPcGames.length === 1 ? 'Game' : 'Games'} in{' '}
                 {pc.name}
               </div>
 
@@ -1115,9 +1163,9 @@ export function PcPage({
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search this PC..."
-                  aria-label="Search games in this PC"
-                  className="app-no-drag w-52 rounded-lg bg-[#FAF9F8] py-1.5 pr-3 pl-8 text-[12.5px] text-[#161212] placeholder:text-[#5e5454]/65 focus:bg-[#F6F3F3] focus:outline-2 focus:outline-[#713131]/40"
+                  placeholder="Search this Space..."
+                  aria-label="Search games in this Space"
+                  className="app-no-drag w-52 rounded-md border border-[#161212]/[0.1] bg-[#FAF9F8] py-1.5 pr-3 pl-8 text-[12.5px] text-[#161212] placeholder:text-[#5e5454]/65 focus:bg-white focus:outline-2 focus:outline-[#713131]/40"
                 />
               </label>
             </div>
@@ -1127,10 +1175,10 @@ export function PcPage({
                 {filteredPcGames.map(renderGameCard)}
               </div>
             ) : (
-              <div className="rounded-2xl bg-[#FAF9F8] px-6 py-8 text-center text-[13px] text-[#5e5454]">
+              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-6 py-8 text-center text-[13px] text-[#5e5454]">
                 {pcGames.length === 0
-                  ? `No games installed on ${pc.name}.`
-                  : 'No matching games on this PC.'}
+                  ? `No games installed in ${pc.name}.`
+                  : 'No matching games in this Space.'}
               </div>
             )}
           </div>

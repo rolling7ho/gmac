@@ -22,21 +22,19 @@ export function ToolsPage({ pcs }: ToolsPageProps) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-white">
-      <div className="h-[46px] shrink-0" />
-
-      <div className="mx-auto w-full max-w-[920px] px-8 pb-14">
+      <div className="mx-auto w-full max-w-[960px] px-6 pt-5 pb-12">
         <header>
-          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[#161212]">
+          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#161212]">
             Tools &amp; Support
           </h1>
-          <p className="mt-1 text-[13.5px] text-[#5e5454]">
+          <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
             Inspect Wine runtime logs, classify crashes, run guided troubleshooting, and apply verified GameDB configs.
           </p>
         </header>
 
         <nav
           aria-label="Tools sections"
-          className="mt-6 flex flex-wrap items-center gap-6 border-b border-[#161212]/[0.07]"
+          className="mt-4 flex flex-wrap items-center gap-5 border-b border-[#161212]/[0.08]"
         >
           {(
             [

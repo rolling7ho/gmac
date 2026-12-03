@@ -136,6 +136,7 @@ extension BridgeRouter {
         }
 
         SteamLaunchTracker.shared.markLaunching(bottlePath: bottleKey)
+        SteamLauncher.ensureDownloadConfig(steamRoot: program.url.deletingLastPathComponent())
         let wineActive = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url) == true
         emitLaunchProgress(
             requestID: requestID,

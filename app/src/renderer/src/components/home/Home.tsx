@@ -12,8 +12,10 @@ import type {
   HomeGameItem,
   HomeLauncherItem,
   HomeSummary,
-  LauncherStatus
+  LauncherStatus,
+  LiveStatusSummary
 } from '../../../../shared/ipc'
+import { findLiveSpace } from '../../utils/liveStatus'
 import type { PcIconId } from '../icons/PcIcons'
 import { SidebarToggleIcon } from '../icons/SidebarIcons'
 import {
@@ -53,7 +55,6 @@ const ToolsPage = lazy(() =>
 )
 
 interface HomeProps {
-  enteredFromOnboarding?: boolean
   onOpenOnboarding?: () => void
 }
 
@@ -97,12 +98,13 @@ function launcherToPcIcon(id: string): PcIconId {
   }
 }
 
-export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomeProps) {
+export function Home({ onOpenOnboarding }: HomeProps) {
   const [pcs, setPcs] = useState<BottleSummary[]>([])
   const [homeSummary, setHomeSummary] = useState<HomeSummary | null>(null)
+  const [liveStatus, setLiveStatus] = useState<LiveStatusSummary | null>(null)
+  const [isStoppingAll, setIsStoppingAll] = useState(false)
   const [isHomeLoading, setIsHomeLoading] = useState(true)
   const [isMockMode] = useState(resolveInitialMockMode)
-  const [homeVisitKey, setHomeVisitKey] = useState(() => (enteredFromOnboarding ? 2 : 1))
   const [launchingId, setLaunchingId] = useState<string | null>(null)
   const [launchProgress, setLaunchProgress] = useState<LaunchProgressState | null>(null)
   const [isStoppingLaunch, setIsStoppingLaunch] = useState(false)
@@ -131,6 +133,20 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const lastSteamRefreshRef = useRef(0)
   const lastSummaryRefreshRef = useRef(0)
   const isMountedRef = useRef(true)
+
+  const refreshLiveStatus = async () => {
+    if (isMockMode || !window.gmac) {
+      return
+    }
+    try {
+      const next = await window.gmac.getLiveStatus()
+      if (isMountedRef.current) {
+        setLiveStatus(next)
+      }
+    } catch {
+      // Ignore transient live status errors.
+    }
+  }
 
   const refreshHomeSummary = async () => {
     if (!window.gmac) {
@@ -177,6 +193,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     stopSteamPolling()
     clearLaunchCompletionTimer()
     setLaunchingId((current) => (current === id ? null : current))
+    void refreshLiveStatus()
     setLaunchProgress((current) => {
       if (!current || current.id !== id) {
         return current
@@ -524,12 +541,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   }
 
   const handleSelectDestination = (next: SidebarDestination) => {
-    setActiveDestination((current) => {
-      if (next.kind === 'home' && current.kind !== 'home') {
-        setHomeVisitKey((key) => key + 1)
-      }
-      return next
-    })
+    setActiveDestination(next)
   }
 
   const openCreatePcModal = (defaults?: { name: string; icon: PcIconId }) => {
@@ -775,6 +787,59 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
       setLaunchingId(null)
       setLaunchProgress(null)
       void refreshSteamStatus(steamBottlePath, true)
+      void refreshLiveStatus()
+    }
+  }
+
+  const handleStopSpace = async (bottlePath: string) => {
+    if (isMockMode || !window.gmac) {
+      return
+    }
+    setHomeError(null)
+    try {
+      await window.gmac.killBottle(bottlePath)
+    } catch (err) {
+      setHomeError(err instanceof Error ? err.message : 'Unable to stop Space processes.')
+    } finally {
+      if (launchProgress?.bottlePath === bottlePath) {
+        stopSteamPolling()
+        clearLaunchCompletionTimer()
+        setLaunchingId(null)
+        setLaunchProgress(null)
+      }
+      await Promise.all([refreshLiveStatus(), refreshSteamStatus(steamBottlePath, true)])
+    }
+  }
+
+  const handleStopAllSpaces = async () => {
+    if (isMockMode || !window.gmac || !liveStatus) {
+      return
+    }
+    const runningPaths = liveStatus.spaces.filter((s) => s.isRunning).map((s) => s.bottlePath)
+    if (runningPaths.length === 0) {
+      return
+    }
+    setIsStoppingAll(true)
+    setHomeError(null)
+    try {
+      await Promise.all(runningPaths.map((path) => window.gmac?.killBottle(path)))
+    } catch (err) {
+      setHomeError(err instanceof Error ? err.message : 'Unable to stop all running Spaces.')
+    } finally {
+      stopSteamPolling()
+      clearLaunchCompletionTimer()
+      setLaunchingId(null)
+      setLaunchProgress(null)
+      setIsStoppingAll(false)
+      await Promise.all([refreshLiveStatus(), refreshSteamStatus(steamBottlePath, true)])
+    }
+  }
+
+  const handleOpenFolder = async (targetPath: string) => {
+    try {
+      await window.gmac?.showInFinder(targetPath)
+    } catch {
+      // Ignore Finder errors.
     }
   }
 
@@ -829,11 +894,18 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
       return
     }
     void refreshSteamStatus(steamBottlePath, true)
+    void refreshLiveStatus()
+    const pollTimer = window.setInterval(() => {
+      if (!document.hidden) {
+        void refreshLiveStatus()
+      }
+    }, 3000)
     const refreshOnReturn = () => {
       if (document.hidden) {
         return
       }
       void refreshSteamStatus(steamBottlePath)
+      void refreshLiveStatus()
       if (Date.now() - lastSummaryRefreshRef.current >= 5000) {
         void refreshHomeSummary()
       }
@@ -841,6 +913,7 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
     window.addEventListener('focus', refreshOnReturn)
     document.addEventListener('visibilitychange', refreshOnReturn)
     return () => {
+      window.clearInterval(pollTimer)
       window.removeEventListener('focus', refreshOnReturn)
       document.removeEventListener('visibilitychange', refreshOnReturn)
     }
@@ -891,40 +964,57 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
   const resolvedPc = managedPc ?? fallbackPc
   const toggleX = isSidebarCollapsed ? COLLAPSED_TOGGLE_X : sidebarWidth - 39
   const toggleTiming = isSidebarCollapsed ? SIDEBAR_COLLAPSE_EASING : SIDEBAR_EXPAND_EASING
+  const totalRunningSpaces = liveStatus?.totalRunningSpaces ?? 0
+  const totalActiveProcesses = liveStatus?.totalActiveProcesses ?? 0
+  const currentBreadcrumb = (() => {
+    switch (activeDestination.kind) {
+      case 'home':
+        return 'Overview'
+      case 'library':
+        return 'Library'
+      case 'game':
+        return activeGame ? `Library / ${activeGame.name}` : 'Library'
+      case 'pc':
+        return resolvedPc ? `Spaces / ${resolvedPc.name}` : 'Spaces'
+      case 'tools':
+        return 'Tools & Support'
+      case 'settings':
+        return 'Settings'
+    }
+  })()
 
   return (
     <div className="relative flex h-screen w-full overflow-hidden bg-white text-[#161212] select-none">
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
-      <div className="app-drag fixed inset-x-0 top-0 z-20 h-12">
-        <button
-          type="button"
-          onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-          aria-label={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
-          aria-expanded={!isSidebarCollapsed}
-          title={isSidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'}
-          style={{
-            transform: `translate3d(${toggleX}px, 0, 0)`,
-            willChange: isResizing ? 'auto' : 'transform',
-            transition: isResizing
-              ? 'none'
-              : `transform ${toggleTiming}, background-color 150ms, color 150ms`
-          }}
-          className={`app-no-drag group absolute top-[10px] left-0 inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-md text-[#5e5454] transition-colors hover:text-[#713131] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713131]/60 ${
-            isSidebarCollapsed
-              ? 'bg-white/88 shadow-[0_1px_6px_rgba(22,18,18,0.1)] ring-1 ring-[#161212]/[0.07] backdrop-blur-md hover:bg-white'
-              : 'hover:bg-[#161212]/[0.06]'
-          }`}
-        >
-          <SidebarToggleIcon className="h-[19px] w-[19px] transition-transform duration-150 group-active:scale-90" />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+        aria-label={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+        aria-expanded={!isSidebarCollapsed}
+        title={isSidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'}
+        style={{
+          transform: `translate3d(${toggleX}px, 0, 0)`,
+          willChange: isResizing ? 'auto' : 'transform',
+          transition: isResizing
+            ? 'none'
+            : `transform ${toggleTiming}, background-color 150ms, color 150ms`
+        }}
+        className={`app-no-drag group fixed top-[6px] left-0 z-30 inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-md text-[#5e5454] transition-colors hover:text-[#713131] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713131]/60 ${
+          isSidebarCollapsed
+            ? 'border border-[#161212]/[0.1] bg-white hover:bg-[#FAF9F8]'
+            : 'hover:bg-[#161212]/[0.06]'
+        }`}
+      >
+        <SidebarToggleIcon className="h-[18px] w-[18px]" />
+      </button>
 
       <Sidebar
         activeDestination={activeDestination}
         pcs={pcs}
         games={allGames}
+        liveStatus={liveStatus}
         width={sidebarWidth}
         isCollapsed={isSidebarCollapsed}
         isResizing={isResizing}
@@ -936,6 +1026,8 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         onRequestChangeIcon={setIconModalPc}
         onSelectPcIcon={handleChangePcIcon}
         onReorderPcs={handleReorderPcs}
+        onStopSpace={handleStopSpace}
+        onStopAllSpaces={handleStopAllSpaces}
       />
 
       <div
@@ -943,6 +1035,52 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         tabIndex={-1}
         className="flex min-w-0 flex-1 flex-col bg-white focus:outline-none"
       >
+        <header
+          className={`app-drag flex h-10 shrink-0 items-center justify-between border-b border-[#161212]/[0.08] bg-[#FAF9F8] pr-4 ${
+            isSidebarCollapsed ? 'pl-[126px]' : 'pl-5'
+          }`}
+        >
+          <div className="min-w-0 truncate text-[12.5px] font-medium text-[#4a4242]">
+            {currentBreadcrumb}
+          </div>
+          <div className="app-no-drag flex shrink-0 items-center gap-2">
+            {totalRunningSpaces > 0 ? (
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11.5px] font-medium text-emerald-800">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                <span className="tabular-nums">
+                  {totalRunningSpaces} running · {totalActiveProcesses}{' '}
+                  {totalActiveProcesses === 1 ? 'proc' : 'procs'}
+                </span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-[#161212]/[0.08] bg-white px-2 py-0.5 text-[11.5px] font-medium text-[#5e5454]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#5e5454]/40" aria-hidden="true" />
+                <span>Idle</span>
+              </div>
+            )}
+            {totalRunningSpaces > 0 && (
+              <button
+                type="button"
+                disabled={isStoppingAll}
+                onClick={() => void handleStopAllSpaces()}
+                className="cursor-pointer rounded-md border border-red-500/25 bg-white px-2 py-0.5 text-[11.5px] font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+              >
+                {isStoppingAll ? 'Stopping...' : 'Stop All'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                void refreshHomeSummary()
+                void refreshLiveStatus()
+              }}
+              className="cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2 py-0.5 text-[11.5px] font-medium text-[#4a4242] transition-colors hover:bg-[#F3EFEF] hover:text-[#161212]"
+            >
+              Refresh
+            </button>
+          </div>
+        </header>
+
         <LaunchProgressBanner
           launch={launchProgress}
           isStopping={isStoppingLaunch}
@@ -955,11 +1093,11 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
         {activeDestination.kind === 'home' ? (
           <HomeDashboard
             summary={displayedSummary}
+            pcs={pcs}
+            liveStatus={liveStatus}
             favoriteGames={favoriteGames}
             isLoading={isHomeLoading}
-            visitKey={homeVisitKey}
             launchingId={launchingId}
-            steamRunning={steamStatus.steamRunning}
             errorMessage={homeError}
             onPlayGame={handlePlayGame}
             onOpenGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
@@ -967,16 +1105,21 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
             onSetupLauncher={handleSetupLauncher}
             onOpenLibrary={() => handleSelectDestination({ kind: 'library' })}
             onOpenCreatePc={() => openCreatePcModal()}
+            onOpenPc={(bottlePath) => handleSelectDestination({ kind: 'pc', path: bottlePath })}
+            onStopSpace={handleStopSpace}
+            onOpenFolder={handleOpenFolder}
           />
         ) : (
           <Suspense fallback={null}>
             {activeDestination.kind === 'library' ? (
               <LibraryView
                 games={allGames}
+                liveStatus={liveStatus}
                 launchingId={launchingId}
                 errorMessage={homeError}
                 onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
                 onPlayGame={handlePlayGame}
+                onStopSpace={handleStopSpace}
                 onOpenCreatePc={() => openCreatePcModal()}
               />
             ) : activeDestination.kind === 'game' ? (
@@ -986,18 +1129,22 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
                   game={activeGame}
                   isFavorite={favoriteGameIds.includes(activeGame.id)}
                   isLaunching={launchingId === activeGame.id}
+                  liveSpace={findLiveSpace(liveStatus, activeGame.bottlePath)}
                   errorMessage={homeError}
                   onToggleFavorite={() => handleToggleFavorite(activeGame.id)}
                   onPlay={handlePlayGame}
+                  onStopSpace={handleStopSpace}
                   onOpenPc={(bottlePath) => handleSelectDestination({ kind: 'pc', path: bottlePath })}
                 />
               ) : (
                 <LibraryView
                   games={allGames}
+                  liveStatus={liveStatus}
                   launchingId={launchingId}
                   errorMessage={homeError}
                   onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
                   onPlayGame={handlePlayGame}
+                  onStopSpace={handleStopSpace}
                   onOpenCreatePc={() => openCreatePcModal()}
                 />
               )
@@ -1009,12 +1156,14 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
                 launchers={displayedSummary?.launchers ?? []}
                 launchingId={launchingId}
                 steamRunning={steamStatus.steamRunning}
+                liveSpace={findLiveSpace(liveStatus, resolvedPc.path)}
                 errorMessage={homeError}
                 isManagedPc={managedPc !== null}
                 onPlayGame={handlePlayGame}
                 onOpenGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
                 onOpenLauncher={handleOpenLauncher}
                 onRunExecutable={handleRunPcExecutable}
+                onStopSpace={handleStopSpace}
                 onRequestChangeIcon={setIconModalPc}
                 onRenamePc={handleRenamePc}
                 onRequestDeletePc={setDeleteModalPc}
@@ -1028,16 +1177,16 @@ export function Home({ enteredFromOnboarding = false, onOpenOnboarding }: HomePr
               />
             ) : (
               <main className="flex flex-1 flex-col items-center justify-center px-8 pb-12 text-center">
-                <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#161212]">
-                  PC unavailable
+                <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#161212]">
+                  Space unavailable
                 </h1>
-                <p className="mt-2 max-w-sm text-[13.5px] text-[#5e5454]">
-                  This PC could not be found. It may have been moved or deleted.
+                <p className="mt-1.5 max-w-sm text-[13px] text-[#5e5454]">
+                  This Space could not be found. It may have been moved or deleted.
                 </p>
                 <button
                   type="button"
                   onClick={() => handleSelectDestination({ kind: 'home' })}
-                  className="app-no-drag mt-6 cursor-pointer rounded-full bg-[#713131] px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#5E2828]"
+                  className="app-no-drag mt-5 cursor-pointer rounded-md bg-[#713131] px-4 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#5E2828]"
                 >
                   Back to Home
                 </button>

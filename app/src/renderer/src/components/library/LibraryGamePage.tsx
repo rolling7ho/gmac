@@ -1,17 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { HomeGameItem, StatPoint } from '../../../../shared/ipc'
+import { useEffect, useRef, useState } from 'react'
+import type { HomeGameItem, SpaceLiveStatus } from '../../../../shared/ipc'
 import { SpinnerIcon } from '../icons/OnboardingIcons'
 import { HeartIcon, PcIcon, PlayTriangleIcon, SettingsGearIcon } from '../icons/SidebarIcons'
-import { StatSparkline } from '../shared/StatSparkline'
+import { isGameLikelyRunning } from '../../utils/liveStatus'
 import { GameDbPresetCard } from './GameDbPresetCard'
 
 interface LibraryGamePageProps {
   game: HomeGameItem
   isFavorite: boolean
   isLaunching: boolean
+  liveSpace?: SpaceLiveStatus | null
   errorMessage: string | null
   onToggleFavorite: () => void
   onPlay: (game: HomeGameItem) => void
+  onStopSpace?: (path: string) => Promise<void>
   onOpenPc: (bottlePath: string) => void
 }
 
@@ -111,36 +113,6 @@ function formatLastPlayed(iso: string | null): string {
   }).format(new Date(timestamp))
 }
 
-function buildGamePlaytimeHistory(game: HomeGameItem): StatPoint[] {
-  const totalHours = Math.max(0, game.totalPlaytimeSeconds / 3600)
-  const dayOffsets = [-30, -24, -18, -12, -7, -3, 0]
-  const now = Date.now()
-
-  if (totalHours <= 0) {
-    return dayOffsets.map((offset) => ({
-      date: new Date(now + offset * 86_400_000).toISOString(),
-      value: 0
-    }))
-  }
-
-  const recentHours = Math.min(totalHours, Math.max(0, game.lastTwoWeeksSeconds / 3600))
-  const preRecentHours = Math.max(totalHours * 0.35, totalHours - recentHours)
-  const fractions = [
-    preRecentHours * 0.45,
-    preRecentHours * 0.62,
-    preRecentHours * 0.82,
-    preRecentHours,
-    preRecentHours + recentHours * 0.32,
-    preRecentHours + recentHours * 0.68,
-    totalHours
-  ]
-
-  return dayOffsets.map((offset, index) => ({
-    date: new Date(now + offset * 86_400_000).toISOString(),
-    value: Number(fractions[index].toFixed(2))
-  }))
-}
-
 interface SettingToggleRowProps {
   label: string
   description: string
@@ -178,9 +150,11 @@ export function LibraryGamePage({
   game,
   isFavorite,
   isLaunching,
+  liveSpace = null,
   errorMessage,
   onToggleFavorite,
   onPlay,
+  onStopSpace,
   onOpenPc
 }: LibraryGamePageProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('overview')
@@ -293,72 +267,102 @@ export function LibraryGamePage({
     }, 1500)
   }
 
-  const playtimeHistory = useMemo(() => buildGamePlaytimeHistory(game), [game])
+  const gameRunning = isGameLikelyRunning(game, liveSpace)
 
   return (
     <div className="flex-1 overflow-y-auto bg-white">
-      <div className="relative flex min-h-[296px] w-full flex-col items-center justify-center overflow-hidden bg-[#1D1414]">
+      <div className="relative flex min-h-[156px] w-full flex-col justify-end overflow-hidden border-b border-[#161212]/[0.08] bg-[#1D1414]">
         {game.artworkDataUrl ? (
           <>
             <img
               src={game.artworkDataUrl}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-75"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-[#161212]/78" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#161212]/90 via-[#161212]/45 to-[#161212]/30" />
           </>
         ) : (
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#241515] via-[#5a2828] to-[#713131]" />
+          <div className="pointer-events-none absolute inset-0 bg-[#2B1B1B]" />
         )}
 
-        <div className="relative z-10 flex w-full max-w-[780px] items-center justify-center px-9 pt-12 pb-6">
-          {game.logoDataUrl ? (
-            <img
-              src={game.logoDataUrl}
-              alt={game.name}
-              className="max-h-[138px] max-w-[440px] object-contain drop-shadow-[0_10px_28px_rgba(0,0,0,0.58)]"
-            />
-          ) : (
-            <h1 className="text-center text-[38px] leading-tight font-extrabold tracking-[-0.035em] text-white drop-shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-wrap items-end justify-between gap-4 px-6 py-5">
+          <div className="min-w-0">
+            <h1 className="truncate text-[24px] leading-tight font-semibold tracking-[-0.025em] text-white">
               {game.name}
             </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-white/80">
+              <span>{game.launchKind === 'steam' ? 'Steam App' : 'Windows Executable'}</span>
+              <span>&middot;</span>
+              <span>Space: {game.bottleName}</span>
+            </div>
+          </div>
+          {gameRunning && (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-950/75 px-2.5 py-1 text-[12px] font-semibold text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              Running
+            </span>
           )}
         </div>
       </div>
 
-      <div className="border-b border-[#161212]/[0.06] bg-[#FAF9F8] px-9 py-4">
+      <div className="border-b border-[#161212]/[0.08] bg-[#FAF9F8] px-6 py-3">
         <div className="mx-auto flex w-full max-w-[1040px] flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-6">
-            <button
-              type="button"
-              disabled={isLaunching}
-              onClick={() => onPlay(game)}
-              className="app-no-drag inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-[#007AFF] px-8 py-2.5 text-[14.5px] font-semibold text-white shadow-[0_6px_16px_rgba(0,122,255,0.3)] transition-all duration-150 hover:bg-[#0066D6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isLaunching ? (
-                <SpinnerIcon className="h-4 w-4" />
+          <div className="flex flex-wrap items-center gap-5">
+            <div className="flex items-center gap-2">
+              {gameRunning && onStopSpace ? (
+                <button
+                  type="button"
+                  onClick={() => void onStopSpace(game.bottlePath)}
+                  className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-md border border-red-500/35 bg-red-600 px-5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
+                >
+                  Stop
+                </button>
               ) : (
-                <PlayTriangleIcon className="h-4 w-4" />
+                <button
+                  type="button"
+                  disabled={isLaunching}
+                  onClick={() => onPlay(game)}
+                  className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#713131] px-5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isLaunching ? (
+                    <SpinnerIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <PlayTriangleIcon className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isLaunching ? 'Launching...' : 'Play'}</span>
+                </button>
               )}
-              <span>{isLaunching ? 'Launching...' : 'Play'}</span>
-            </button>
+              {game.programPath && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (game.programPath) {
+                      void window.gmac?.showInFinder(game.programPath)
+                    }
+                  }}
+                  className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-3 py-1.5 text-[12px] font-medium text-[#161212] hover:bg-[#F3EFEF]"
+                >
+                  Reveal in Finder
+                </button>
+              )}
+            </div>
 
-            <div className="flex flex-wrap items-center gap-6 text-[12.5px]">
+            <div className="flex flex-wrap items-center gap-5 text-[12px]">
               <div>
-                <div className="text-[10.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+                <div className="text-[10.5px] font-semibold tracking-[0.05em] text-[#5e5454] uppercase">
                   Last Played
                 </div>
-                <div className="mt-0.5 font-semibold text-[#161212]">
+                <div className="mt-0.5 font-medium text-[#161212]">
                   {formatLastPlayed(game.lastPlayedIso)}
                 </div>
               </div>
 
               <div>
-                <div className="text-[10.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+                <div className="text-[10.5px] font-semibold tracking-[0.05em] text-[#5e5454] uppercase">
                   Play Time
                 </div>
-                <div className="mt-0.5 font-semibold text-[#161212] tabular-nums">
+                <div className="mt-0.5 font-medium text-[#161212] tabular-nums">
                   {formatDetailPlaytime(game.totalPlaytimeSeconds)}
                 </div>
               </div>
@@ -368,10 +372,10 @@ export function LibraryGamePage({
                 onClick={() => onOpenPc(game.bottlePath)}
                 className="app-no-drag group cursor-pointer text-left"
               >
-                <div className="text-[10.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  PC
+                <div className="text-[10.5px] font-semibold tracking-[0.05em] text-[#5e5454] uppercase">
+                  Space
                 </div>
-                <div className="mt-0.5 font-semibold text-[#713131] group-hover:underline">
+                <div className="mt-0.5 font-medium text-[#713131] group-hover:underline">
                   {game.bottleName}
                 </div>
               </button>
@@ -385,13 +389,13 @@ export function LibraryGamePage({
               title="Game settings"
               aria-pressed={activeTab === 'settings'}
               onClick={() => setActiveTab((tab) => (tab === 'settings' ? 'overview' : 'settings'))}
-              className={`app-no-drag inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+              className={`app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border transition-colors ${
                 activeTab === 'settings'
-                  ? 'bg-[#713131]/[0.12] text-[#713131]'
-                  : 'bg-[#161212]/[0.05] text-[#4a4242] hover:bg-[#161212]/[0.1] hover:text-[#161212]'
+                  ? 'border-[#713131]/30 bg-[#713131]/[0.1] text-[#713131]'
+                  : 'border-[#161212]/[0.1] bg-white text-[#4a4242] hover:bg-[#F3EFEF] hover:text-[#161212]'
               }`}
             >
-              <SettingsGearIcon className="h-[17px] w-[17px]" />
+              <SettingsGearIcon className="h-4 w-4" />
             </button>
 
             <button
@@ -399,41 +403,37 @@ export function LibraryGamePage({
               aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               aria-pressed={isFavorite}
               onClick={onToggleFavorite}
-              className={`app-no-drag inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+              className={`app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border transition-colors ${
                 isFavorite
-                  ? 'bg-[#713131]/[0.12] text-[#713131]'
-                  : 'bg-[#161212]/[0.05] text-[#4a4242] hover:bg-[#161212]/[0.1] hover:text-[#713131]'
+                  ? 'border-[#713131]/30 bg-[#713131]/[0.1] text-[#713131]'
+                  : 'border-[#161212]/[0.1] bg-white text-[#4a4242] hover:bg-[#F3EFEF] hover:text-[#713131]'
               }`}
             >
-              <HeartIcon className="h-[17px] w-[17px]" filled={isFavorite} />
+              <HeartIcon className="h-4 w-4" filled={isFavorite} />
             </button>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[1040px] px-9 pt-4 pb-16">
+      <div className="mx-auto w-full max-w-[1040px] px-6 pt-4 pb-12">
         {errorMessage && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-red-500/20 bg-red-50/90 px-4 py-2.5 text-[13px] text-red-700"
+            className="mb-4 rounded-md border border-red-500/20 bg-red-50/90 px-4 py-2 text-[12.5px] text-red-700"
           >
             {errorMessage}
           </div>
         )}
 
-        <div className="text-[12.5px] font-medium text-[#5e5454]">
-          Installed on <span className="font-semibold text-[#161212]">{game.bottleName}</span>
-        </div>
-
         <nav
           aria-label="Game sections"
-          className="mt-4 flex items-center gap-6 border-b border-[#161212]/[0.07]"
+          className="mt-1 flex items-center gap-6 border-b border-[#161212]/[0.08]"
         >
           {(
             [
               { id: 'overview', label: 'Overview' },
               { id: 'settings', label: 'Settings' },
-              { id: 'pc', label: 'PC Details' }
+              { id: 'pc', label: 'Space Details' }
             ] as const
           ).map((tab) => {
             const selected = activeTab === tab.id
@@ -471,12 +471,12 @@ export function LibraryGamePage({
                     </div>
                     <div className="mt-1 text-[13.5px] font-semibold text-[#161212]">
                       {game.totalPlaytimeSeconds > 0
-                        ? `Played ${formatDetailPlaytime(game.totalPlaytimeSeconds)} total on ${game.bottleName}`
-                        : `Installed on ${game.bottleName} with no recorded sessions yet`}
+                        ? `Played ${formatDetailPlaytime(game.totalPlaytimeSeconds)} total in ${game.bottleName}`
+                        : `Installed in ${game.bottleName} with no recorded sessions yet`}
                     </div>
                     <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
                       {game.launchKind === 'steam'
-                        ? 'Launched through Steam inside this PC.'
+                        ? 'Launched through Steam inside this Space.'
                         : 'Launched directly as a Windows executable.'}
                     </p>
                   </div>
@@ -491,30 +491,30 @@ export function LibraryGamePage({
                   <div>
                     <h2 className="text-[15px] font-semibold text-[#161212]">Game Settings</h2>
                     <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
-                      Override PC defaults when launching {game.name}.
+                      Override Space defaults when launching {game.name}.
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">
                     {savedNoticeVisible && (
-                      <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11.5px] font-medium text-emerald-700">
+                      <span className="rounded-md bg-emerald-500/12 px-2.5 py-0.5 text-[11.5px] font-medium text-emerald-700">
                         Saved
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={resetSettings}
-                      className="app-no-drag cursor-pointer rounded-lg px-3 py-1.5 text-[12.5px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.06] hover:text-[#161212]"
+                      className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] px-2.5 py-1 text-[12px] font-medium text-[#5e5454] transition-colors hover:bg-[#FAF9F8] hover:text-[#161212]"
                     >
-                      Reset to PC Defaults
+                      Reset to Space Defaults
                     </button>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                  <h3 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+                <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
+                  <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
                     Graphics &amp; Rendering
                   </h3>
-                  <div className="mt-4 space-y-4">
+                  <div className="mt-3 space-y-3.5">
                     <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                       <div>
                         <label
@@ -535,9 +535,9 @@ export function LibraryGamePage({
                             graphicsBackend: event.target.value as GameGraphicsBackend
                           })
                         }
-                        className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+                        className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
                       >
-                        <option value="inherit">Inherit from PC</option>
+                        <option value="inherit">Inherit from Space</option>
                         <option value="recommended">Automatic</option>
                         <option value="d3dMetal">D3DMetal</option>
                         <option value="dxmt">DXMT</option>
@@ -713,26 +713,33 @@ export function LibraryGamePage({
             )}
 
             {activeTab === 'pc' && (
-              <div className="rounded-2xl bg-[#FAF9F8] p-6">
+              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-5">
                 <div className="flex items-center justify-between gap-4">
-                  <h2 className="text-[14px] font-semibold text-[#161212]">PC Environment</h2>
+                  <h2 className="text-[14px] font-semibold text-[#161212]">Space Environment</h2>
                   <button
                     type="button"
                     onClick={() => onOpenPc(game.bottlePath)}
                     className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[#713131] hover:underline"
                   >
-                    Open PC
+                    Open Space
                   </button>
                 </div>
                 <dl className="mt-4 space-y-3 text-[13px]">
                   <div>
-                    <dt className="text-[#5e5454]">PC Name</dt>
+                    <dt className="text-[#5e5454]">Space Name</dt>
                     <dd className="mt-0.5 font-medium text-[#161212]">{game.bottleName}</dd>
                   </div>
                   <div>
                     <dt className="text-[#5e5454]">Container Path</dt>
-                    <dd className="mt-0.5 break-all font-mono text-[12px] text-[#4a4242]">
-                      {game.bottlePath}
+                    <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[12px] text-[#4a4242]">
+                      <span className="break-all">{game.bottlePath}</span>
+                      <button
+                        type="button"
+                        onClick={() => void window.gmac?.showInFinder(game.bottlePath)}
+                        className="app-no-drag cursor-pointer rounded border border-[#161212]/[0.1] bg-white px-2 py-0.5 font-sans text-[11px] font-medium text-[#161212] hover:bg-[#F3EFEF]"
+                      >
+                        Reveal in Finder
+                      </button>
                     </dd>
                   </div>
                   {game.steamAppId != null && (
@@ -746,8 +753,19 @@ export function LibraryGamePage({
                   {game.programPath && (
                     <div>
                       <dt className="text-[#5e5454]">Executable</dt>
-                      <dd className="mt-0.5 break-all font-mono text-[12px] text-[#4a4242]">
-                        {game.programPath}
+                      <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[12px] text-[#4a4242]">
+                        <span className="break-all">{game.programPath}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (game.programPath) {
+                              void window.gmac?.showInFinder(game.programPath)
+                            }
+                          }}
+                          className="app-no-drag cursor-pointer rounded border border-[#161212]/[0.1] bg-white px-2 py-0.5 font-sans text-[11px] font-medium text-[#161212] hover:bg-[#F3EFEF]"
+                        >
+                          Reveal in Finder
+                        </button>
                       </dd>
                     </div>
                   )}
@@ -757,34 +775,50 @@ export function LibraryGamePage({
           </div>
 
           <div className="space-y-4">
-            <div className="rounded-2xl bg-[#FAF9F8] p-5">
+            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
               <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                <span>PC</span>
+                <span>Space</span>
                 <PcIcon className="h-4 w-4 text-[#713131]" />
               </div>
-              <div className="mt-2.5 text-[16px] font-bold tracking-[-0.02em] text-[#161212]">
+              <div className="mt-2 text-[15px] font-semibold text-[#161212]">
                 {game.bottleName}
               </div>
-              <div className="mt-1 text-[12.5px] text-[#5e5454]">
+              <div className="mt-0.5 text-[12px] text-[#5e5454]">
                 {game.launchKind === 'steam' ? 'Steam library' : 'Windows executable'}
               </div>
               <button
                 type="button"
                 onClick={() => onOpenPc(game.bottlePath)}
-                className="app-no-drag mt-3.5 inline-flex cursor-pointer items-center text-[12.5px] font-medium text-[#713131] hover:underline"
+                className="app-no-drag mt-3 inline-flex cursor-pointer items-center text-[12px] font-medium text-[#713131] hover:underline"
               >
-                Open PC settings &rarr;
+                Open Space settings &rarr;
               </button>
             </div>
 
-            <div className="rounded-2xl bg-[#FAF9F8] p-5">
+            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
               <div className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                Playtime
+                Session Summary
               </div>
-              <div className="mt-2.5 text-[16px] font-bold tracking-[-0.02em] text-[#161212] tabular-nums">
-                {formatDetailPlaytime(game.totalPlaytimeSeconds)} total
-              </div>
-              <StatSparkline points={playtimeHistory} className="mt-3 h-[54px] w-full" />
+              <dl className="mt-2.5 space-y-2 text-[12.5px]">
+                <div className="flex items-center justify-between">
+                  <dt className="text-[#5e5454]">Total Playtime</dt>
+                  <dd className="font-semibold text-[#161212] tabular-nums">
+                    {formatDetailPlaytime(game.totalPlaytimeSeconds)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-[#5e5454]">Past 2 Weeks</dt>
+                  <dd className="font-medium text-[#161212] tabular-nums">
+                    {formatDetailPlaytime(game.lastTwoWeeksSeconds)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-[#5e5454]">Last Played</dt>
+                  <dd className="font-medium text-[#161212]">
+                    {formatLastPlayed(game.lastPlayedIso)}
+                  </dd>
+                </div>
+              </dl>
             </div>
           </div>
         </div>

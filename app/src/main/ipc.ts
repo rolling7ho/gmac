@@ -16,6 +16,7 @@ import {
   LaunchHomeItemResult,
   LauncherSetupResult,
   LauncherStatus,
+  LiveStatusSummary,
   SystemStatus,
   ThemePreference,
   ToolkitInstallResult
@@ -325,6 +326,25 @@ export function registerIpcHandlers(
     }
   )
 
+  ipcMain.handle(IPC_CHANNELS.GET_LIVE_STATUS, async (): Promise<LiveStatusSummary> => {
+    const emptyStatus: LiveStatusSummary = {
+      spaces: [],
+      steamRunning: false,
+      steamUiReady: false,
+      totalRunningSpaces: 0,
+      totalActiveProcesses: 0,
+      downloads: []
+    }
+    if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
+      return emptyStatus
+    }
+    try {
+      return await bridge.request<LiveStatusSummary>('home.liveStatus')
+    } catch {
+      return emptyStatus
+    }
+  })
+
   ipcMain.handle(
     IPC_CHANNELS.CREATE_BOTTLE,
     async (_event, name: string, icon?: string | null): Promise<BottleSummary> => {
@@ -332,7 +352,7 @@ export function registerIpcHandlers(
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         const trimmed = name.trim()
         if (!trimmed) {
-          throw new Error('PC name is required.')
+          throw new Error('Space name is required.')
         }
         const created: BottleSummary = {
           name: trimmed,
@@ -359,11 +379,11 @@ export function registerIpcHandlers(
       if (process.env.GMAC_FRESH_INSTALL === '1') {
         const trimmed = name.trim()
         if (!trimmed) {
-          throw new Error('PC name is required.')
+          throw new Error('Space name is required.')
         }
         const index = freshBottles.findIndex((bottle) => bottle.path === path)
         if (index === -1) {
-          throw new Error('PC not found.')
+          throw new Error('Space not found.')
         }
         const updated = { ...freshBottles[index], name: trimmed }
         freshBottles = freshBottles.map((bottle, idx) => (idx === index ? updated : bottle))

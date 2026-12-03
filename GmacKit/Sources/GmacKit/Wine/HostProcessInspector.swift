@@ -320,24 +320,74 @@ extension HostProcessInspector {
         countWineExes(inBottleAt: bottleURL, maxAge: maxAge, excluding: wineSystemDaemons)
     }
 
+    /// Returns the filenames (preserving case, sorted alphabetically) of running
+    /// user/game Wine `.exe` processes on the host, excluding background Wine
+    /// system daemons such as `services.exe` and `winedevice.exe`.
+    public static func runningUserWineExeNames(
+        inBottleAt bottleURL: URL? = nil,
+        maxAge: TimeInterval = defaultTTL
+    ) -> [String] {
+        let names = wineExeImageNames(
+            inBottleAt: bottleURL,
+            maxAge: maxAge,
+            excluding: wineSystemDaemons
+        )
+        return Array(Set(names)).sorted {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }
+    }
+
+    /// Returns PIDs of running `steam.exe` and `steamwebhelper.exe` processes from the host snapshot.
+    public static func steamProcessIDs(
+        maxAge: TimeInterval = defaultTTL
+    ) -> (steam: Set<pid_t>, webHelper: Set<pid_t>) {
+        var steam: Set<pid_t> = []
+        var webHelper: Set<pid_t> = []
+        for entry in snapshot(maxAge: maxAge) {
+            let lower = entry.argv0.lowercased()
+            let image = lower.split { $0 == "\\" || $0 == "/" }.last ?? Substring(lower)
+            if image == "steam.exe" {
+                steam.insert(entry.pid)
+            } else if image == "steamwebhelper.exe" {
+                webHelper.insert(entry.pid)
+            }
+        }
+        return (steam, webHelper)
+    }
+
     private static func countWineExes(
         inBottleAt bottleURL: URL?,
         maxAge: TimeInterval,
         excluding ignoredImages: Set<String>
     ) -> Int {
+        wineExeImageNames(
+            inBottleAt: bottleURL,
+            maxAge: maxAge,
+            excluding: ignoredImages
+        ).count
+    }
+
+    private static func wineExeImageNames(
+        inBottleAt bottleURL: URL?,
+        maxAge: TimeInterval,
+        excluding ignoredImages: Set<String>
+    ) -> [String] {
         let targetPrefix = bottleURL.map(canonicalPath)
-        return snapshot(maxAge: maxAge).count { entry in
+        return snapshot(maxAge: maxAge).compactMap { entry in
             let lowerArgv0 = entry.argv0.lowercased()
-            guard lowerArgv0.hasSuffix(".exe") else { return false }
-            if !ignoredImages.isEmpty {
-                let image = lowerArgv0.split { $0 == "\\" || $0 == "/" }.last ?? Substring(lowerArgv0)
-                if ignoredImages.contains(String(image)) {
-                    return false
+            guard lowerArgv0.hasSuffix(".exe") else { return nil }
+            let imageName = entry.argv0.split { $0 == "\\" || $0 == "/" }.last.map(String.init) ?? entry.argv0
+            if !ignoredImages.isEmpty, ignoredImages.contains(imageName.lowercased()) {
+                return nil
+            }
+            if let targetPrefix {
+                guard let rawPrefix = entry.winePrefix, !rawPrefix.isEmpty,
+                      canonicalPath(URL(filePath: rawPrefix)) == targetPrefix
+                else {
+                    return nil
                 }
             }
-            guard let targetPrefix else { return true }
-            guard let rawPrefix = entry.winePrefix, !rawPrefix.isEmpty else { return false }
-            return canonicalPath(URL(filePath: rawPrefix)) == targetPrefix
+            return imageName
         }
     }
 }

@@ -107,7 +107,7 @@ extension BridgeRouter {
         } else if let first = available.first {
             bottle = first
         } else {
-            throw BridgeError.operationFailed("Create a PC before exporting diagnostics.")
+            throw BridgeError.operationFailed("Create a Space before exporting diagnostics.")
         }
 
         let report = await StabilityDiagnostics.generateDiagnosticReport(for: bottle)

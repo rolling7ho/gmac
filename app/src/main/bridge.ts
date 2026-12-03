@@ -32,6 +32,7 @@ const RETRYABLE_READ_METHODS = new Set([
   'library.list',
   'home.summary',
   'home.launcherStatus',
+  'home.liveStatus',
   'bottles.runningSummary',
   'bottles.getConfig',
   'settings.get'

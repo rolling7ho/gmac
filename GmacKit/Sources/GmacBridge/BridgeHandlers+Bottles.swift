@@ -69,11 +69,11 @@ extension BridgeRouter {
     @MainActor
     func createBottle(params: [String: JSONValue]) async throws -> JSONValue {
         guard let rawName = params["name"]?.stringValue else {
-            throw BridgeError.invalidParams("Missing PC name.")
+            throw BridgeError.invalidParams("Missing Space name.")
         }
         let trimmedName = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            throw BridgeError.invalidParams("PC name cannot be empty.")
+            throw BridgeError.invalidParams("Space name cannot be empty.")
         }
 
         guard GmacWineInstaller.isGmacWineInstalled() else {
@@ -109,7 +109,7 @@ extension BridgeRouter {
 
             var bottlesList = BottleData()
             guard bottlesList.registerBottlePath(newBottleURL) else {
-                throw BridgeError.operationFailed("Failed to register the created PC.")
+                throw BridgeError.operationFailed("Failed to register the created Space.")
             }
 
             bottle.isAvailable = true
@@ -132,21 +132,21 @@ extension BridgeRouter {
     @MainActor
     func renameBottle(params: [String: JSONValue]) throws -> JSONValue {
         guard let rawPath = params["path"]?.stringValue, !rawPath.isEmpty else {
-            throw BridgeError.invalidParams("Missing PC path.")
+            throw BridgeError.invalidParams("Missing Space path.")
         }
         guard let rawName = params["name"]?.stringValue else {
-            throw BridgeError.invalidParams("Missing PC name.")
+            throw BridgeError.invalidParams("Missing Space name.")
         }
         let trimmedName = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            throw BridgeError.invalidParams("PC name cannot be empty.")
+            throw BridgeError.invalidParams("Space name cannot be empty.")
         }
 
         let targetCanonical = Self.canonicalBottlePath(URL(filePath: rawPath))
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles()
         guard let bottle = bottles.first(where: { Self.canonicalBottlePath($0.url) == targetCanonical }) else {
-            throw BridgeError.operationFailed("PC not found.")
+            throw BridgeError.operationFailed("Space not found.")
         }
 
         bottle.settings.name = trimmedName
@@ -160,7 +160,7 @@ extension BridgeRouter {
     @MainActor
     func deleteBottle(params: [String: JSONValue]) throws -> JSONValue {
         guard let rawPath = params["path"]?.stringValue, !rawPath.isEmpty else {
-            throw BridgeError.invalidParams("Missing PC path.")
+            throw BridgeError.invalidParams("Missing Space path.")
         }
 
         let targetCanonical = Self.canonicalBottlePath(URL(filePath: rawPath))
@@ -169,7 +169,7 @@ extension BridgeRouter {
             Self.canonicalBottlePath($0) == targetCanonical
         })
         else {
-            throw BridgeError.operationFailed("PC not found.")
+            throw BridgeError.operationFailed("Space not found.")
         }
 
         let fileManager = FileManager.default
@@ -192,7 +192,7 @@ extension BridgeRouter {
     @MainActor
     func setBottleIcon(params: [String: JSONValue]) throws -> JSONValue {
         guard let rawPath = params["path"]?.stringValue, !rawPath.isEmpty else {
-            throw BridgeError.invalidParams("Missing PC path.")
+            throw BridgeError.invalidParams("Missing Space path.")
         }
         guard let icon = params["icon"]?.stringValue, !icon.isEmpty else {
             throw BridgeError.invalidParams("Missing icon identifier.")
@@ -213,7 +213,7 @@ extension BridgeRouter {
     @MainActor
     func reorderBottles(params: [String: JSONValue]) throws -> JSONValue {
         guard let requestedPaths = params["paths"]?.stringArrayValue else {
-            throw BridgeError.invalidParams("Missing PC path order.")
+            throw BridgeError.invalidParams("Missing Space path order.")
         }
 
         var bottlesList = BottleData()

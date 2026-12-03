@@ -31,7 +31,7 @@ export function ImportPCsStep({
         className={`flex flex-col items-center ${stepParallaxClass(isActive, enterDirection, 1) ?? ''}`}
       >
         <h2 className="text-center text-[34px] leading-tight font-semibold tracking-[-0.03em] text-[#161212]">
-          Import existing PCs
+          Import existing Spaces
         </h2>
         <p className="mt-2.5 max-w-lg text-center text-[15px] text-[#5e5454]">
           Bottles from the original Whisky app are referenced in place without copying or moving
@@ -53,14 +53,14 @@ export function ImportPCsStep({
               No bottles from the original Whisky app were found.
             </p>
             <p className="mt-1 max-w-sm text-[13px] text-[#5e5454]">
-              You can import an existing PC folder at any time from File &gt; Import PC.
+              You can import an existing Space folder at any time from File &gt; Import Space.
             </p>
           </div>
         ) : (
           <>
             <div className="flex items-center justify-between pb-3">
               <span className="text-[13px] font-medium text-[#5e5454]">
-                {bottles.length} discovered {bottles.length === 1 ? 'PC' : 'PCs'}
+                {bottles.length} discovered {bottles.length === 1 ? 'Space' : 'Spaces'}
               </span>
               <button
                 type="button"

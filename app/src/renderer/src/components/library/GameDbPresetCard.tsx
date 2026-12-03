@@ -88,7 +88,7 @@ export function GameDbPresetCard({ game }: GameDbPresetCardProps) {
     })
     setChanges(res.changes)
     if (res.changes.length === 0) {
-      setStatusMessage('PC already matches every setting in this preset.')
+      setStatusMessage('Space already matches every setting in this preset.')
     }
   }
 

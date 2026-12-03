@@ -43,7 +43,7 @@ interface LauncherSetupStepProps {
 function stageLabel(stage: LauncherSetupStage, launcherName: string): string {
   switch (stage) {
     case 'creating':
-      return `Creating ${launcherName} PC...`
+      return `Creating ${launcherName} Space...`
     case 'downloading':
       return `Downloading ${launcherName} installer...`
     case 'installing':

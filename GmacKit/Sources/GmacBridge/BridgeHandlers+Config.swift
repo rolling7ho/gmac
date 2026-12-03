@@ -89,14 +89,14 @@ extension BridgeRouter {
     @MainActor
     func resolveBottleForConfig(path rawPath: String?) throws -> Bottle {
         guard let rawPath, !rawPath.isEmpty else {
-            throw BridgeError.invalidParams("Missing PC path.")
+            throw BridgeError.invalidParams("Missing Space path.")
         }
         let targetCanonical = Self.canonicalBottlePath(URL(filePath: rawPath))
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles()
         guard let bottle = bottles.first(where: { Self.canonicalBottlePath($0.url) == targetCanonical })
         else {
-            throw BridgeError.operationFailed("PC not found.")
+            throw BridgeError.operationFailed("Space not found.")
         }
         return bottle
     }
@@ -125,7 +125,7 @@ extension BridgeRouter {
             }
         }
 
-        throw BridgeError.operationFailed("Unable to locate game executable in PC.")
+        throw BridgeError.operationFailed("Unable to locate game executable in Space.")
     }
 
     private func applyBottleConfigPatch(params: [String: JSONValue], to settings: inout BottleSettings) {

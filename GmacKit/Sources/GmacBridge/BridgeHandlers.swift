@@ -129,6 +129,8 @@ struct BridgeRouter: Sendable {
         switch method {
         case "home.summary":
             await homeSummary()
+        case "home.liveStatus":
+            await liveStatus()
         case "home.launch":
             try await launchHomeItem(requestID: requestID, params: params)
         case "home.launcherStatus":

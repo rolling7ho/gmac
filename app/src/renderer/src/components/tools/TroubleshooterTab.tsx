@@ -93,27 +93,27 @@ export function TroubleshooterTab({ pcs }: TroubleshooterTabProps) {
   }
 
   return (
-    <div className="mt-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAF9F8] px-5 py-4">
+    <div className="mt-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-4 py-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-[#161212]">Guided Troubleshooter</h2>
-          <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
+          <h2 className="text-[14px] font-semibold text-[#161212]">Guided Troubleshooter</h2>
+          <p className="mt-0.5 text-[12px] text-[#5e5454]">
             Pick a symptom to run automated Wine environment checks and apply reversible fixes.
           </p>
         </div>
 
         <select
-          aria-label="PC to troubleshoot"
+          aria-label="Space to troubleshoot"
           value={selectedBottlePath}
           onChange={(event) => {
             setSelectedBottlePath(event.target.value)
             setRunResult(null)
             setAppliedFix(null)
           }}
-          className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08]"
+          className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212]"
         >
           {pcs.length === 0 ? (
-            <option value="">No PCs created</option>
+            <option value="">No Spaces created</option>
           ) : (
             pcs.map((pc) => (
               <option key={pc.path} value={pc.path}>

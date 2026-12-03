@@ -171,7 +171,7 @@ extension BridgeRouter {
         bottle.saveBottleSettings()
 
         guard registry.registerBottlePath(newBottleURL) else {
-            throw BridgeError.operationFailed("Failed to register the created PC.")
+            throw BridgeError.operationFailed("Failed to register the created Space.")
         }
 
         bottle.isAvailable = true

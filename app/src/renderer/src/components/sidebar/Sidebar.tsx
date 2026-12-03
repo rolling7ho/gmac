@@ -10,7 +10,8 @@ import {
   type MouseEvent,
   type PointerEvent
 } from 'react'
-import type { BottleSummary, HomeGameItem } from '../../../../shared/ipc'
+import type { BottleSummary, HomeGameItem, LiveStatusSummary } from '../../../../shared/ipc'
+import { findLiveSpace, isGameLikelyRunning } from '../../utils/liveStatus'
 import { GmacWordmark } from '../GmacWordmark'
 import { GameControllerIcon } from '../icons/OnboardingIcons'
 import { PcGlyph, type PcIconId } from '../icons/PcIcons'
@@ -45,6 +46,7 @@ interface SidebarProps {
   activeDestination: SidebarDestination
   pcs: BottleSummary[]
   games: HomeGameItem[]
+  liveStatus: LiveStatusSummary | null
   width: number
   isCollapsed: boolean
   isResizing: boolean
@@ -56,6 +58,8 @@ interface SidebarProps {
   onRequestChangeIcon: (pc: BottleSummary) => void
   onSelectPcIcon: (pc: BottleSummary, icon: PcIconId) => Promise<void>
   onReorderPcs: (orderedPaths: string[]) => Promise<void>
+  onStopSpace: (path: string) => Promise<void>
+  onStopAllSpaces: () => Promise<void>
 }
 
 interface ContextMenuState {
@@ -71,7 +75,7 @@ interface DropTargetState {
 }
 
 const NAV_BUTTON_BASE =
-  'app-no-drag flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60'
+  'app-no-drag flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60'
 
 function navButtonClass(isActive: boolean, muted = false): string {
   if (isActive) {
@@ -108,6 +112,7 @@ export function Sidebar({
   activeDestination,
   pcs,
   games,
+  liveStatus,
   width,
   isCollapsed,
   isResizing,
@@ -118,7 +123,9 @@ export function Sidebar({
   onRequestDeletePc,
   onRequestChangeIcon,
   onSelectPcIcon,
-  onReorderPcs
+  onReorderPcs,
+  onStopSpace,
+  onStopAllSpaces
 }: SidebarProps) {
   const [isLibraryExpanded, setIsLibraryExpanded] = useState(true)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
@@ -268,8 +275,8 @@ export function Sidebar({
                 : `opacity 260ms ease-out 55ms, transform ${SIDEBAR_EXPAND_EASING}`
           }}
         >
-          <div className="flex items-center px-4 pt-12 pb-4">
-            <GmacWordmark className="h-[26px] w-auto shrink-0" />
+          <div className="app-drag flex items-center px-3.5 pt-10 pb-3">
+            <GmacWordmark className="h-[22px] w-auto shrink-0" />
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5">
@@ -343,6 +350,10 @@ export function Sidebar({
                             activeDestination.kind === 'game' &&
                             activeDestination.gameId === game.id
                           const thumbSrc = game.portraitArtworkDataUrl ?? game.artworkDataUrl
+                          const gameRunning = isGameLikelyRunning(
+                            game,
+                            findLiveSpace(liveStatus, game.bottlePath)
+                          )
 
                           return (
                             <button
@@ -350,7 +361,7 @@ export function Sidebar({
                               type="button"
                               aria-current={isGameSelected ? 'page' : undefined}
                               onClick={() => onSelect({ kind: 'game', gameId: game.id })}
-                              className={`app-no-drag flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60 ${
+                              className={`app-no-drag flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#713131]/60 ${
                                 isGameSelected
                                   ? 'bg-[#713131]/[0.09] font-medium text-[#713131]'
                                   : 'font-normal text-[#4a4242] hover:bg-[#161212]/[0.05] hover:text-[#713131]'
@@ -361,14 +372,20 @@ export function Sidebar({
                                   src={thumbSrc}
                                   alt=""
                                   aria-hidden="true"
-                                  className="h-[18px] w-[18px] shrink-0 rounded-[4px] object-cover ring-1 ring-black/10"
+                                  className="h-[16px] w-[16px] shrink-0 rounded-[3px] object-cover ring-1 ring-black/10"
                                 />
                               ) : (
-                                <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] bg-[#161212]/[0.06] text-[#5e5454]">
+                                <span className="inline-flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-[3px] bg-[#161212]/[0.06] text-[#5e5454]">
                                   <GameControllerIcon className="h-3 w-3" />
                                 </span>
                               )}
-                              <span className="truncate">{game.name}</span>
+                              <span className="min-w-0 flex-1 truncate">{game.name}</span>
+                              {gameRunning && (
+                                <span
+                                  title="Running"
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                                />
+                              )}
                             </button>
                           )
                         })
@@ -387,12 +404,14 @@ export function Sidebar({
 
             <div className="flex flex-col">
               <div className="flex items-center justify-between px-2.5 pb-1.5">
-                <span className="text-[11.5px] font-semibold text-[#5e5454]">PCs</span>
+                <span className="text-[11px] font-semibold tracking-[0.04em] text-[#5e5454] uppercase">
+                  Spaces
+                </span>
                 <button
                   type="button"
                   onClick={onOpenCreatePc}
-                  aria-label="Create PC"
-                  title="Create PC"
+                  aria-label="Create Space"
+                  title="Create Space"
                   className="app-no-drag inline-flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md text-[#5e5454] transition-colors hover:bg-[#161212]/[0.06] hover:text-[#713131] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713131]/60"
                 >
                   <PlusIcon className="h-[14px] w-[14px]" />
@@ -410,6 +429,10 @@ export function Sidebar({
                     dropTarget?.path === pc.path && dropTarget.position === 'before'
                   const showAfterIndicator =
                     dropTarget?.path === pc.path && dropTarget.position === 'after'
+                  const spaceLive = findLiveSpace(liveStatus, pc.path)
+                  const spaceRunning = spaceLive?.isRunning ?? false
+                  const spaceLaunching = spaceLive?.isLaunching ?? false
+                  const procCount = spaceLive?.activeProcessCount ?? 0
 
                   return (
                     <div
@@ -419,7 +442,7 @@ export function Sidebar({
                       onDragOver={(event) => handleDragOverRow(event, pc.path)}
                       onDrop={(event) => handleDropOnRow(event, pc.path)}
                       onDragEnd={clearDragState}
-                      className={`relative ${isDragging ? 'opacity-45' : ''}`}
+                      className={`group/space relative ${isDragging ? 'opacity-45' : ''}`}
                     >
                       {showBeforeIndicator && (
                         <div className="pointer-events-none absolute -top-[1px] right-2 left-2 z-10 flex items-center">
@@ -441,21 +464,50 @@ export function Sidebar({
                             onBlur={() => void commitInlineRename(pc)}
                             onKeyDown={(event) => handleRenameKeyDown(event, pc)}
                             aria-label={`Rename ${pc.name}`}
-                            className="w-full min-w-0 rounded border border-[#713131]/30 bg-white px-1.5 py-0.5 text-[13px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
+                            className="w-full min-w-0 rounded border border-[#713131]/30 bg-white px-1.5 py-0.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
                           />
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          data-pc-context-trigger="true"
-                          aria-current={isSelected ? 'page' : undefined}
-                          onClick={() => onSelect({ kind: 'pc', path: pc.path })}
-                          onContextMenu={(event) => handlePcContextMenu(event, pc)}
-                          className={navButtonClass(isSelected, !pc.isAvailable)}
-                        >
-                          <PcGlyph icon={pc.icon} className="h-[16px] w-[16px] shrink-0" />
-                          <span className="truncate">{pc.name}</span>
-                        </button>
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            data-pc-context-trigger="true"
+                            aria-current={isSelected ? 'page' : undefined}
+                            onClick={() => onSelect({ kind: 'pc', path: pc.path })}
+                            onContextMenu={(event) => handlePcContextMenu(event, pc)}
+                            className={`${navButtonClass(isSelected, !pc.isAvailable)} min-w-0 flex-1`}
+                          >
+                            <PcGlyph icon={pc.icon} className="h-[15px] w-[15px] shrink-0" />
+                            <span className="min-w-0 flex-1 truncate">{pc.name}</span>
+                            {spaceRunning ? (
+                              <span
+                                title={`Running (${procCount} active ${procCount === 1 ? 'process' : 'processes'})`}
+                                className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 tabular-nums"
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                {procCount > 0 ? procCount : 'ON'}
+                              </span>
+                            ) : spaceLaunching ? (
+                              <span
+                                title="Starting..."
+                                className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                              />
+                            ) : null}
+                          </button>
+                          {spaceRunning && (
+                            <button
+                              type="button"
+                              onClick={() => void onStopSpace(pc.path)}
+                              aria-label={`Stop ${pc.name}`}
+                              title={`Stop ${pc.name}`}
+                              className="app-no-drag hidden h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#5e5454] transition-colors group-hover/space:inline-flex hover:bg-red-500/10 hover:text-red-700"
+                            >
+                              <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="currentColor" aria-hidden="true">
+                                <rect x="2.5" y="2.5" width="7" height="7" rx="1" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
                       )}
 
                       {showAfterIndicator && (
@@ -472,9 +524,9 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={onOpenCreatePc}
-                className="app-no-drag cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-[13px] text-[#5e5454]/85 transition-colors hover:bg-[#161212]/[0.05] hover:text-[#713131]"
+                className="app-no-drag cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-[#5e5454]/85 transition-colors hover:bg-[#161212]/[0.05] hover:text-[#713131]"
               >
-                Create your first PC
+                Create your first Space
               </button>
             )}
             </div>
@@ -482,7 +534,7 @@ export function Sidebar({
 
           <div className="mx-3 my-2 h-px bg-[#161212]/[0.08]" role="separator" />
 
-          <div className="space-y-0.5 px-2.5 pt-1 pb-3">
+          <div className="space-y-0.5 px-2.5 pt-1 pb-2">
             <button
               type="button"
               aria-current={isToolsActive ? 'page' : undefined}
@@ -490,7 +542,7 @@ export function Sidebar({
               className={navButtonClass(isToolsActive)}
             >
               <svg
-                className="h-[17px] w-[17px] shrink-0"
+                className="h-[16px] w-[16px] shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -509,9 +561,34 @@ export function Sidebar({
               onClick={() => onSelect({ kind: 'settings' })}
               className={navButtonClass(isSettingsActive)}
             >
-              <SettingsGearIcon className="h-[17px] w-[17px] shrink-0" />
+              <SettingsGearIcon className="h-[16px] w-[16px] shrink-0" />
               <span>Settings</span>
             </button>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[#161212]/[0.08] bg-white/70 px-3 py-2 text-[11px] text-[#5e5454]">
+            {liveStatus && liveStatus.totalRunningSpaces > 0 ? (
+              <>
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-emerald-800">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                  <span className="truncate tabular-nums">
+                    {liveStatus.totalRunningSpaces} running · {liveStatus.totalActiveProcesses} procs
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void onStopAllSpaces()}
+                  className="app-no-drag shrink-0 cursor-pointer font-medium text-red-600 hover:underline"
+                >
+                  Stop All
+                </button>
+              </>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[#5e5454]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#5e5454]/40" />
+                <span>Idle · 0 active</span>
+              </span>
+            )}
           </div>
         </aside>
       </div>

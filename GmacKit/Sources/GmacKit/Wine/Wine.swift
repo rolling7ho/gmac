@@ -575,6 +575,19 @@ public class Wine {
     }
 
     @MainActor
+    private static func reconcileLaunchPrerequisites(
+        for url: URL,
+        bottle: Bottle,
+        launcher: LauncherType?
+    ) {
+        WineUserProfile.reconcile(bottleURL: bottle.url)
+        if launcher == .steam {
+            let steamRoot = SteamLibrary.detectInstall(bottleURL: bottle.url) ?? url.deletingLastPathComponent()
+            SteamLauncher.ensureDownloadConfig(steamRoot: steamRoot)
+        }
+    }
+
+    @MainActor
     private static func reconcileIdleWineserverSync(
         for bottle: Bottle,
         programOverrides: ProgramOverrides?
@@ -638,7 +651,7 @@ public class Wine {
 
         // The profile has to resolve under whichever name this runtime uses
         // before anything in the bottle starts, or the app boots into an empty one.
-        WineUserProfile.reconcile(bottleURL: bottle.url)
+        reconcileLaunchPrerequisites(for: url, bottle: bottle, launcher: launcher)
 
         try prepareBackendPrefix(effectiveBackend, bottle: bottle)
         syncGmacD3D12(bottle: bottle, launched: url, backend: effectiveBackend)

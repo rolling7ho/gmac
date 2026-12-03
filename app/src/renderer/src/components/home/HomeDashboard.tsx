@@ -1,17 +1,29 @@
-import { memo, useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import type { HomeGameItem, HomeLauncherItem, HomeSummary } from '../../../../shared/ipc'
+import type {
+  BottleSummary,
+  HomeGameItem,
+  HomeLauncherItem,
+  HomeSummary,
+  LiveStatusSummary
+} from '../../../../shared/ipc'
 import { LauncherBrandImage } from '../icons/LauncherLogos'
 import { GameControllerIcon, SpinnerIcon } from '../icons/OnboardingIcons'
+import { PcGlyph } from '../icons/PcIcons'
 import { PlayTriangleIcon, PlusIcon } from '../icons/SidebarIcons'
-import { StatSparkline } from '../shared/StatSparkline'
+import {
+  findLiveSpace,
+  formatBytesCompact,
+  formatLastPlayedCompact,
+  formatPlaytimeCompact,
+  isGameLikelyRunning
+} from '../../utils/liveStatus'
 
 interface HomeDashboardProps {
   summary: HomeSummary | null
+  pcs: BottleSummary[]
+  liveStatus: LiveStatusSummary | null
   favoriteGames: HomeGameItem[]
   isLoading: boolean
-  visitKey: number
   launchingId: string | null
-  steamRunning?: boolean
   errorMessage: string | null
   onPlayGame: (game: HomeGameItem) => void
   onOpenGame: (gameId: string) => void
@@ -19,591 +31,535 @@ interface HomeDashboardProps {
   onSetupLauncher: (launcher: HomeLauncherItem) => void
   onOpenLibrary: () => void
   onOpenCreatePc: () => void
+  onOpenPc: (path: string) => void
+  onStopSpace: (path: string) => Promise<void>
+  onOpenFolder: (path: string) => Promise<void>
 }
-
-function useCountUp(
-  target: number,
-  triggerKey: number,
-  options?: { durationMs?: number; delayMs?: number; decay?: number }
-): number {
-  const durationMs = options?.durationMs ?? 1450
-  const delayMs = options?.delayMs ?? 0
-  const decay = options?.decay ?? 9
-  const [displayValue, setDisplayValue] = useState(0)
-
-  useEffect(() => {
-    if (target <= 0) {
-      setDisplayValue(0)
-      return
-    }
-
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReducedMotion || document.hidden) {
-      setDisplayValue(target)
-      return
-    }
-
-    setDisplayValue(0)
-    let frameId: number | null = null
-    let startTimestamp: number | null = null
-    const denom = 1 - Math.pow(2, -decay)
-
-    const delayTimer = window.setTimeout(() => {
-      const tick = (now: number) => {
-        if (startTimestamp === null) {
-          startTimestamp = now
-        }
-        const progress = Math.min(1, (now - startTimestamp) / durationMs)
-        const eased = progress >= 1 ? 1 : (1 - Math.pow(2, -decay * progress)) / denom
-        setDisplayValue(target * eased)
-
-        if (progress < 1) {
-          frameId = window.requestAnimationFrame(tick)
-        } else {
-          setDisplayValue(target)
-        }
-      }
-
-      frameId = window.requestAnimationFrame(tick)
-    }, delayMs)
-
-    return () => {
-      window.clearTimeout(delayTimer)
-      if (frameId !== null) {
-        window.cancelAnimationFrame(frameId)
-      }
-    }
-  }, [target, triggerKey, durationMs, delayMs, decay])
-
-  return displayValue
-}
-
-function splitPlaytime(seconds: number): { value: number; unit: 'hrs' | 'min'; decimals: number } {
-  if (!Number.isFinite(seconds) || seconds <= 0) {
-    return { value: 0, unit: 'hrs', decimals: 0 }
-  }
-  if (seconds < 3600) {
-    return { value: Math.max(1, Math.round(seconds / 60)), unit: 'min', decimals: 0 }
-  }
-  const hours = seconds / 3600
-  return {
-    value: hours,
-    unit: 'hrs',
-    decimals: hours < 1000 ? 1 : 0
-  }
-}
-
-function formatRecentPlaytime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) {
-    return '0 hrs played'
-  }
-  if (seconds < 60) {
-    return '< 1 min played'
-  }
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) {
-    return `${minutes} min played`
-  }
-  const hours = seconds / 3600
-  if (hours < 100) {
-    return `${hours.toFixed(1)} hrs played`
-  }
-  return `${Math.round(hours)} hrs played`
-}
-
-function formatRelativeDate(iso: string | null): string {
-  if (!iso) {
-    return 'Never played'
-  }
-  const timestamp = Date.parse(iso)
-  if (Number.isNaN(timestamp)) {
-    return 'Recently'
-  }
-  const diffMs = Date.now() - timestamp
-  const diffMinutes = Math.floor(diffMs / 60_000)
-  if (diffMinutes < 5) {
-    return 'Just now'
-  }
-  if (diffMinutes < 60) {
-    return `${diffMinutes}m ago`
-  }
-  const diffHours = Math.floor(diffMinutes / 60)
-  if (diffHours < 24) {
-    return `${diffHours}h ago`
-  }
-  const diffDays = Math.floor(diffHours / 24)
-  if (diffDays === 1) {
-    return 'Yesterday'
-  }
-  if (diffDays < 30) {
-    return `${diffDays}d ago`
-  }
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(
-    new Date(timestamp)
-  )
-}
-
-function staggerStyle(delayMs: number): CSSProperties {
-  return { '--stagger-delay': `${delayMs}ms` } as CSSProperties
-}
-
-function handleCardKeyDown(event: KeyboardEvent<HTMLElement>, onOpen: () => void) {
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    onOpen()
-  }
-}
-
-interface HomeGameTileProps {
-  game: HomeGameItem
-  isLaunching: boolean
-  disablePlay: boolean
-  onOpen: () => void
-  onPlay: () => void
-}
-
-const HomeGameTile = memo(function HomeGameTile({
-  game,
-  isLaunching,
-  disablePlay,
-  onOpen,
-  onPlay
-}: HomeGameTileProps) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${game.name} in Library`}
-      onClick={onOpen}
-      onKeyDown={(event) => handleCardKeyDown(event, onOpen)}
-      className="app-no-drag group relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-[#1C1414] shadow-[0_6px_18px_rgba(22,18,18,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(22,18,18,0.15)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#713131]/60"
-    >
-      {game.artworkDataUrl ? (
-        <img
-          src={game.artworkDataUrl}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-        />
-      ) : (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#2B1B1B] to-[#4A2525] text-white/30">
-          <GameControllerIcon className="h-9 w-9" />
-        </div>
-      )}
-
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/52 via-transparent to-black/72" />
-
-      <div className="pointer-events-none absolute top-3.5 left-3.5 z-10 max-w-[180px]">
-        {game.logoDataUrl ? (
-          <img
-            src={game.logoDataUrl}
-            alt={game.name}
-            className="max-h-10 max-w-full object-contain object-left drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]"
-          />
-        ) : (
-          <span className="block truncate text-[15px] leading-tight font-bold tracking-[-0.02em] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
-            {game.name}
-          </span>
-        )}
-      </div>
-
-      <div className="pointer-events-none absolute right-14 bottom-3.5 left-3.5 z-10 truncate text-[11.5px] font-medium text-white/75 tabular-nums">
-        {formatRecentPlaytime(game.totalPlaytimeSeconds)} &middot;{' '}
-        {formatRelativeDate(game.lastPlayedIso)}
-      </div>
-
-      <button
-        type="button"
-        disabled={disablePlay}
-        aria-label={`Play ${game.name}`}
-        onClick={(event) => {
-          event.stopPropagation()
-          onPlay()
-        }}
-        className="app-no-drag absolute right-3 bottom-3 z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#007AFF] text-white shadow-[0_6px_18px_rgba(0,122,255,0.42)] transition-all duration-150 hover:scale-105 hover:bg-[#0066D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {isLaunching ? <SpinnerIcon className="h-4 w-4" /> : <PlayTriangleIcon className="h-4 w-4" />}
-      </button>
-    </div>
-  )
-})
 
 export function HomeDashboard({
   summary,
+  pcs,
+  liveStatus,
   favoriteGames,
   isLoading,
-  visitKey,
   launchingId,
-  steamRunning = false,
   errorMessage,
   onPlayGame,
   onOpenGame,
   onOpenLauncher,
   onSetupLauncher,
   onOpenLibrary,
-  onOpenCreatePc
+  onOpenCreatePc,
+  onOpenPc,
+  onStopSpace,
+  onOpenFolder
 }: HomeDashboardProps) {
-  const stats = summary?.stats ?? {
-    totalPlaytimeSeconds: 0,
-    lastTwoWeeksSeconds: 0,
-    gamesInstalled: 0,
-    pcsCount: 0,
-    hoursHistory: [],
-    recentHoursHistory: [],
-    gamesHistory: []
-  }
-
-  const totalPlaytimeMetric = splitPlaytime(stats.totalPlaytimeSeconds)
-  const recentPlaytimeMetric = splitPlaytime(stats.lastTwoWeeksSeconds)
-
-  const animatedTotal = useCountUp(totalPlaytimeMetric.value, visitKey, {
-    durationMs: 1450,
-    delayMs: 30,
-    decay: 9
-  })
-  const animatedRecent = useCountUp(recentPlaytimeMetric.value, visitKey, {
-    durationMs: 1350,
-    delayMs: 90,
-    decay: 8.5
-  })
-  const animatedGames = useCountUp(stats.gamesInstalled, visitKey, {
-    durationMs: 1150,
-    delayMs: 150,
-    decay: 6
-  })
-
-  const continuePlaying = summary?.continuePlaying ?? null
-  const recentlyPlayed = summary?.recentlyPlayed ?? []
+  const stats = summary?.stats
+  const allGames = summary?.allGames ?? []
   const launchers = summary?.launchers ?? []
-  const steamLauncher = launchers.find((item) => item.id === 'steam' && item.installed) ?? null
-  const showSkeletonValue = isLoading && !summary
+  const steamLauncher = launchers.find((entry) => entry.id === 'steam' && entry.installed) ?? null
+  const runningSpaces = liveStatus?.spaces.filter((space) => space.isRunning) ?? []
+  const downloads = liveStatus?.downloads ?? []
+  const totalRunningSpaces = liveStatus?.totalRunningSpaces ?? 0
+  const totalActiveProcesses = liveStatus?.totalActiveProcesses ?? 0
+
+  const totalHoursText = `${((stats?.totalPlaytimeSeconds ?? 0) / 3_600).toFixed(1)}h`
+  const twoWeekHoursText = `${((stats?.lastTwoWeeksSeconds ?? 0) / 3_600).toFixed(1)}h`
+  const visibleGames =
+    favoriteGames.length > 0
+      ? [...favoriteGames, ...allGames.filter((g) => !favoriteGames.some((f) => f.id === g.id))].slice(
+          0,
+          8
+        )
+      : allGames.slice(0, 8)
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white">
-      <div key={visitKey} className="mx-auto w-full max-w-[1040px] px-9 pt-12 pb-14">
-        <h1 className="text-[28px] font-bold tracking-[-0.035em] text-[#161212]">Home</h1>
-
+    <main className="flex-1 overflow-y-auto bg-white">
+      <div className="mx-auto w-full max-w-[1040px] space-y-5 px-6 pt-5 pb-10">
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-500/20 bg-red-50/90 px-4 py-2.5 text-[13px] text-red-700"
+            className="app-no-drag rounded-md border border-red-500/25 bg-red-50/90 px-3.5 py-2 text-[12.5px] text-red-700"
           >
             {errorMessage}
           </div>
         )}
 
-        <section
-          aria-label="Playtime statistics"
-          className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3"
-        >
-          <div
-            style={staggerStyle(0)}
-            className="animate-home-rise rounded-2xl border border-[#161212]/[0.04] bg-[#FAF9F8] px-6 pt-5 pb-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-colors duration-200 hover:border-[#713131]/15"
-          >
-            <div className="text-[12.5px] font-medium text-[#5e5454]">Hours Played</div>
-            <div className="mt-2.5 flex items-baseline gap-1.5 text-[#161212] tabular-nums">
-              <span className="text-[34px] leading-none font-bold tracking-[-0.04em]">
-                {showSkeletonValue
-                  ? '...'
-                  : totalPlaytimeMetric.value <= 0
-                    ? '0'
-                    : animatedTotal.toFixed(totalPlaytimeMetric.decimals)}
-              </span>
-              {!showSkeletonValue && (
-                <span className="text-[15px] font-medium text-[#6d6262]">
-                  {totalPlaytimeMetric.unit}
-                </span>
-              )}
-            </div>
-            <StatSparkline points={stats.hoursHistory} />
-          </div>
-
-          <div
-            style={staggerStyle(55)}
-            className="animate-home-rise rounded-2xl border border-[#161212]/[0.04] bg-[#FAF9F8] px-6 pt-5 pb-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-colors duration-200 hover:border-[#713131]/15"
-          >
-            <div className="text-[12.5px] font-medium text-[#5e5454]">Last 2 Weeks</div>
-            <div className="mt-2.5 flex items-baseline gap-1.5 text-[#161212] tabular-nums">
-              <span className="text-[34px] leading-none font-bold tracking-[-0.04em]">
-                {showSkeletonValue
-                  ? '...'
-                  : recentPlaytimeMetric.value <= 0
-                    ? '0'
-                    : animatedRecent.toFixed(recentPlaytimeMetric.decimals)}
-              </span>
-              {!showSkeletonValue && (
-                <span className="text-[15px] font-medium text-[#6d6262]">
-                  {recentPlaytimeMetric.unit}
-                </span>
-              )}
-            </div>
-            <StatSparkline points={stats.recentHoursHistory} />
-          </div>
-
-          <div
-            style={staggerStyle(110)}
-            className="animate-home-rise rounded-2xl border border-[#161212]/[0.04] bg-[#FAF9F8] px-6 pt-5 pb-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-colors duration-200 hover:border-[#713131]/15"
-          >
-            <div className="text-[12.5px] font-medium text-[#5e5454]">Games Installed</div>
-            <div className="mt-2.5 flex items-baseline gap-1.5 text-[#161212] tabular-nums">
-              <span className="text-[34px] leading-none font-bold tracking-[-0.04em]">
-                {showSkeletonValue ? '...' : `${Math.round(animatedGames)}`}
-              </span>
-              {!showSkeletonValue && (
-                <span className="text-[15px] font-medium text-[#6d6262]">titles</span>
-              )}
-            </div>
-            <StatSparkline points={stats.gamesHistory} />
-          </div>
-        </section>
-
-        <section
-          aria-label="Continue playing"
-          style={staggerStyle(140)}
-          className="animate-home-rise mt-8"
-        >
-          <h2 className="mb-3 text-[13px] font-semibold tracking-[-0.01em] text-[#5e5454]">
-            Continue Playing
-          </h2>
-
-          {continuePlaying ? (
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label={`Open ${continuePlaying.name} in Library`}
-              onClick={() => onOpenGame(continuePlaying.id)}
-              onKeyDown={(event) =>
-                handleCardKeyDown(event, () => onOpenGame(continuePlaying.id))
-              }
-              className="app-no-drag group relative min-h-[256px] cursor-pointer overflow-hidden rounded-[20px] bg-[#241515] shadow-[0_14px_34px_rgba(22,18,18,0.1)] transition-all duration-200 hover:shadow-[0_18px_40px_rgba(22,18,18,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#713131]/60"
-            >
-              {continuePlaying.artworkDataUrl ? (
-                <>
-                  <img
-                    src={continuePlaying.artworkDataUrl}
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.025]"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#120D0D]/72 via-[#161212]/18 to-[#120D0D]/50" />
-                </>
-              ) : (
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#241515] via-[#5a2828] to-[#713131]" />
-              )}
-
-              <div className="pointer-events-none absolute top-1 right-6 z-10 flex justify-end">
-                {continuePlaying.logoDataUrl ? (
-                  <img
-                    src={continuePlaying.logoDataUrl}
-                    alt={continuePlaying.name}
-                    className="max-h-[126px] max-w-[380px] object-contain object-right drop-shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
-                  />
-                ) : (
-                  <span className="max-w-[320px] truncate text-right text-[32px] leading-tight font-extrabold tracking-[-0.03em] text-white drop-shadow-[0_3px_12px_rgba(0,0,0,0.5)]">
-                    {continuePlaying.name}
-                  </span>
-                )}
-              </div>
-
-              <button
-                type="button"
-                disabled={launchingId !== null}
-                aria-label={`Play ${continuePlaying.name}`}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onPlayGame(continuePlaying)
-                }}
-                className="app-no-drag absolute bottom-6 left-7 z-10 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#007AFF] text-white shadow-[0_6px_18px_rgba(0,122,255,0.42)] transition-all duration-150 hover:scale-105 hover:bg-[#0066D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {launchingId === continuePlaying.id ? (
-                  <SpinnerIcon className="h-5 w-5" />
-                ) : (
-                  <PlayTriangleIcon className="h-5 w-5" />
-                )}
-              </button>
-
-              <div className="pointer-events-none absolute right-7 bottom-6 z-10 text-right text-[12.5px] font-medium text-white/75 tabular-nums">
-                {formatRecentPlaytime(continuePlaying.totalPlaytimeSeconds)} &middot;{' '}
-                {formatRelativeDate(continuePlaying.lastPlayedIso)}
-              </div>
-            </div>
-          ) : (
-            <div className="flex min-h-[196px] flex-col justify-between gap-5 rounded-[20px] border border-[#161212]/[0.04] bg-gradient-to-br from-[#FAF9F8] via-[#FAF8F8] to-[#F3EAEA]/55 p-7 sm:flex-row sm:items-center">
-              <div className="max-w-lg">
-                <h3 className="text-[22px] font-bold tracking-[-0.025em] text-[#161212]">
-                  Ready to play your first game
-                </h3>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#5e5454]">
-                  {steamLauncher
-                    ? 'Open Steam to install a game, or create a dedicated PC for another launcher.'
-                    : 'Create a PC or set up a storefront below to start building your Windows game library.'}
-                </p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2.5">
-                {steamLauncher ? (
-                  <button
-                    type="button"
-                    disabled={launchingId !== null}
-                    onClick={() => onOpenLauncher(steamLauncher)}
-                    className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#713131] px-5 py-2.5 text-[13.5px] font-medium text-white transition-all duration-150 hover:bg-[#5E2828] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {launchingId === `launcher:${steamLauncher.id}` ? (
-                      <SpinnerIcon className="h-4 w-4" />
-                    ) : (
-                      <LauncherBrandImage id="steam" className="h-4 w-4 object-contain" />
-                    )}
-                    <span>
-                      {launchingId === `launcher:${steamLauncher.id}`
-                        ? 'Starting Steam...'
-                        : steamRunning
-                          ? 'Show Steam'
-                          : 'Open Steam'}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenCreatePc}
-                    className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#713131] px-5 py-2.5 text-[13.5px] font-medium text-white transition-all duration-150 hover:bg-[#5E2828] active:scale-[0.98]"
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    <span>Create a PC</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {favoriteGames.length > 0 && (
+        {(runningSpaces.length > 0 || downloads.length > 0) && (
           <section
-            aria-label="Favorites"
-            style={staggerStyle(175)}
-            className="animate-home-rise mt-9"
+            aria-label="Live Activity and Downloads"
+            className="space-y-2.5 rounded-lg border border-[#161212]/[0.1] bg-[#FAF9F8] p-3.5"
           >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[#5e5454]">
-                Favorites
+            <div className="flex items-center justify-between">
+              <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+                Live Activity &amp; Downloads
               </h2>
+              <span className="text-[11.5px] text-[#5e5454] tabular-nums">
+                {runningSpaces.length > 0
+                  ? `${runningSpaces.length} active ${runningSpaces.length === 1 ? 'Space' : 'Spaces'}`
+                  : `${downloads.length} pending ${downloads.length === 1 ? 'download' : 'downloads'}`}
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-              {favoriteGames.map((game) => (
-                <HomeGameTile
-                  key={game.id}
-                  game={game}
-                  isLaunching={launchingId === game.id}
-                  disablePlay={launchingId !== null}
-                  onOpen={() => onOpenGame(game.id)}
-                  onPlay={() => onPlayGame(game)}
-                />
-              ))}
-            </div>
+            {runningSpaces.length > 0 && (
+              <div className="grid gap-2 md:grid-cols-2">
+                {runningSpaces.map((space) => (
+                  <div
+                    key={space.bottlePath}
+                    className="flex items-center justify-between gap-3 rounded-md border border-emerald-500/30 bg-white px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                        <button
+                          type="button"
+                          onClick={() => onOpenPc(space.bottlePath)}
+                          className="app-no-drag cursor-pointer truncate text-[13px] font-semibold text-[#161212] hover:text-[#713131]"
+                        >
+                          {space.name}
+                        </button>
+                        <span className="shrink-0 rounded bg-emerald-500/12 px-1.5 py-0.5 text-[10.5px] font-medium text-emerald-800 tabular-nums">
+                          {space.activeProcessCount}{' '}
+                          {space.activeProcessCount === 1 ? 'proc' : 'procs'}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate font-mono text-[11px] text-[#5e5454]">
+                        {space.activeProcesses.length > 0
+                          ? space.activeProcesses.join(', ')
+                          : 'wineserver active'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void onStopSpace(space.bottlePath)}
+                      className="app-no-drag shrink-0 cursor-pointer rounded-md border border-red-500/30 bg-white px-2.5 py-1 text-[11.5px] font-medium text-red-700 transition-colors hover:bg-red-50"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {downloads.length > 0 && (
+              <div className="space-y-2">
+                {downloads.map((download) => {
+                  const pct = Math.round(download.progress * 100)
+                  return (
+                    <div
+                      key={`${download.bottlePath}:${download.appId}`}
+                      className="rounded-md border border-[#161212]/[0.08] bg-white px-3 py-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-[13px] font-semibold text-[#161212]">
+                            {download.name}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10.5px] font-medium ${
+                              download.isPaused
+                                ? 'bg-amber-500/15 text-amber-800'
+                                : 'bg-blue-500/15 text-blue-700'
+                            }`}
+                          >
+                            {download.isPaused ? 'Paused' : 'Downloading'}
+                          </span>
+                          <span className="truncate text-[11.5px] text-[#5e5454]">
+                            in {download.bottleName}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="font-mono text-[11.5px] text-[#4a4242] tabular-nums">
+                            {formatBytesCompact(download.bytesDownloaded)} /{' '}
+                            {formatBytesCompact(download.bytesToDownload)} ({pct}%)
+                          </span>
+                          {steamLauncher && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenLauncher(steamLauncher)}
+                              className="app-no-drag cursor-pointer rounded border border-[#161212]/[0.1] bg-[#FAF9F8] px-2 py-0.5 text-[11px] font-medium text-[#161212] hover:bg-[#EFEBEB]"
+                            >
+                              Show Steam
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-[#161212]/[0.08]">
+                        <div
+                          className={`h-full ${download.isPaused ? 'bg-amber-500' : 'bg-[#713131]'}`}
+                          style={{ width: `${Math.max(2, Math.min(100, pct))}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </section>
         )}
 
         <section
-          aria-label="Recently played"
-          style={staggerStyle(210)}
-          className="animate-home-rise mt-9"
+          aria-label="Runtime summary"
+          className="grid grid-cols-2 divide-x divide-y divide-[#161212]/[0.08] rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] sm:grid-cols-4 sm:divide-y-0"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[#5e5454]">
-              Recently Played
-            </h2>
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Spaces</div>
+            <div className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#161212] tabular-nums">
+              {pcs.length}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#5e5454]">Configured containers</div>
+          </div>
+
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Running</div>
+            <div
+              className={`mt-1 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.02em] tabular-nums ${
+                totalRunningSpaces > 0 ? 'text-emerald-700' : 'text-[#161212]'
+              }`}
+            >
+              {totalRunningSpaces > 0 && (
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              )}
+              <span>{totalRunningSpaces}</span>
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#5e5454] tabular-nums">
+              {totalActiveProcesses} active {totalActiveProcesses === 1 ? 'process' : 'processes'}
+            </div>
+          </div>
+
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Games Installed</div>
+            <div className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#161212] tabular-nums">
+              {isLoading && !stats ? '--' : (stats?.gamesInstalled ?? allGames.length)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#5e5454]">Across all Spaces</div>
+          </div>
+
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium text-[#5e5454] uppercase">Playtime</div>
+            <div className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-[#161212] tabular-nums">
+              {isLoading && !stats ? '--' : totalHoursText}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#5e5454] tabular-nums">
+              {twoWeekHoursText} past 2 weeks
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Spaces">
+          <div className="flex items-center justify-between pb-2">
+            <h2 className="text-[14px] font-semibold text-[#161212]">Spaces</h2>
             <button
               type="button"
-              onClick={onOpenLibrary}
-              className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[#713131] transition-colors hover:text-[#522222]"
+              onClick={onOpenCreatePc}
+              className="app-no-drag inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-[#161212] transition-colors hover:bg-[#FAF9F8]"
             >
-              View Library
+              <PlusIcon className="h-3 w-3" />
+              <span>Create Space</span>
             </button>
           </div>
 
-          {recentlyPlayed.length > 0 ? (
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-              {recentlyPlayed.map((game) => (
-                <HomeGameTile
-                  key={game.id}
-                  game={game}
-                  isLaunching={launchingId === game.id}
-                  disablePlay={launchingId !== null}
-                  onOpen={() => onOpenGame(game.id)}
-                  onPlay={() => onPlayGame(game)}
-                />
-              ))}
+          {pcs.length > 0 ? (
+            <div className="overflow-hidden rounded-lg border border-[#161212]/[0.08] bg-white">
+              <div className="divide-y divide-[#161212]/[0.06]">
+                {pcs.map((pc) => {
+                  const spaceLive = findLiveSpace(liveStatus, pc.path)
+                  const isRunning = spaceLive?.isRunning ?? false
+                  const isLaunching = spaceLive?.isLaunching ?? false
+                  const procCount = spaceLive?.activeProcessCount ?? 0
+
+                  return (
+                    <div
+                      key={pc.path}
+                      className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-[#FAF9F8]"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#161212]/[0.08] bg-[#FAF9F8] text-[#4a4242]">
+                          <PcGlyph icon={pc.icon} className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onOpenPc(pc.path)}
+                              className="app-no-drag cursor-pointer truncate text-[13.5px] font-semibold text-[#161212] hover:text-[#713131]"
+                            >
+                              {pc.name}
+                            </button>
+                            {isRunning ? (
+                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/12 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800 tabular-nums">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                Running · {procCount} {procCount === 1 ? 'proc' : 'procs'}
+                              </span>
+                            ) : isLaunching ? (
+                              <span className="inline-flex items-center gap-1 rounded bg-amber-500/12 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                                Starting...
+                              </span>
+                            ) : (
+                              <span className="rounded bg-[#161212]/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-[#5e5454]">
+                                Idle
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11.5px] text-[#5e5454]">
+                            {pc.windowsVersion} · {pc.graphicsBackend}
+                            {spaceLive && spaceLive.activeProcesses.length > 0
+                              ? ` · ${spaceLive.activeProcesses.join(', ')}`
+                              : ''}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onOpenPc(pc.path)}
+                          className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-[#161212] hover:bg-[#FAF9F8]"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void onOpenFolder(pc.path)}
+                          className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-[#5e5454] hover:bg-[#FAF9F8] hover:text-[#161212]"
+                        >
+                          Finder
+                        </button>
+                        {isRunning && (
+                          <button
+                            type="button"
+                            onClick={() => void onStopSpace(pc.path)}
+                            className="app-no-drag cursor-pointer rounded-md border border-red-500/30 bg-white px-2.5 py-1 text-[12px] font-medium text-red-700 hover:bg-red-50"
+                          >
+                            Stop
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between rounded-2xl border border-dashed border-[#161212]/[0.1] bg-[#FAF9F8]/70 px-5 py-4 text-[13px] text-[#5e5454]">
-              <span>Games you play across your PCs appear here for quick launching.</span>
+            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-5 py-6 text-center">
+              <p className="text-[13px] font-medium text-[#161212]">No Spaces created yet</p>
+              <p className="mt-1 text-[12px] text-[#5e5454]">
+                Create a Space to install Windows launchers or run standalone executables.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenCreatePc}
+                className="app-no-drag mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#713131] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#5E2828]"
+              >
+                <PlusIcon className="h-3.5 w-3.5" />
+                <span>Create Space</span>
+              </button>
             </div>
           )}
         </section>
 
-        <section
-          aria-label="Launchers"
-          style={staggerStyle(260)}
-          className="animate-home-rise mt-9"
-        >
-          <div className="mb-3 flex items-center">
-            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[#5e5454]">
-              Launchers
-            </h2>
-          </div>
+        {launchers.length > 0 && (
+          <section aria-label="Launchers">
+            <h2 className="pb-2 text-[14px] font-semibold text-[#161212]">Launchers</h2>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {launchers.map((launcher) => {
+                const actionId = `launcher:${launcher.id}`
+                const isBusy = launchingId === actionId
+                const spaceLive = launcher.bottlePath
+                  ? findLiveSpace(liveStatus, launcher.bottlePath)
+                  : null
+                const isSteamRunning =
+                  launcher.id === 'steam' && Boolean(liveStatus?.steamRunning)
+                const exeName = launcher.executablePath
+                  ? launcher.executablePath.split(/[/\\]/).pop()?.toLowerCase()
+                  : null
+                const isLauncherRunning =
+                  isSteamRunning ||
+                  Boolean(
+                    exeName &&
+                      spaceLive?.activeProcesses.some((p) => p.toLowerCase() === exeName)
+                  )
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-            {launchers.map((launcher) => {
-              const isBusy = launchingId === `launcher:${launcher.id}`
-              return (
-                <button
-                  key={launcher.id}
-                  type="button"
-                  disabled={launchingId !== null}
-                  onClick={() =>
-                    launcher.installed ? onOpenLauncher(launcher) : onSetupLauncher(launcher)
-                  }
-                  className="app-no-drag group flex cursor-pointer flex-col justify-between rounded-xl border border-[#161212]/[0.04] bg-[#FAF9F8] p-3.5 text-left transition-all duration-150 hover:border-[#713131]/20 hover:bg-white hover:shadow-xs disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <div className="flex items-center">
-                    {isBusy ? (
-                      <SpinnerIcon className="h-6 w-6 text-[#713131]" />
-                    ) : (
+                return (
+                  <div
+                    key={launcher.id}
+                    className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
+                      isLauncherRunning
+                        ? 'border-emerald-500/35 bg-emerald-500/[0.04]'
+                        : 'border-[#161212]/[0.08] bg-[#FAF9F8]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <LauncherBrandImage
                         id={launcher.id}
-                        className="h-7 w-7 shrink-0 object-contain"
+                        className="h-7 w-7 shrink-0 rounded-md"
                       />
-                    )}
-                  </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[13px] font-medium text-[#161212]">
+                            {launcher.name}
+                          </span>
+                          {isLauncherRunning && (
+                            <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                              Running
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-[11px] text-[#5e5454]">
+                          {launcher.installed
+                            ? launcher.bottleName ?? 'Installed'
+                            : 'Not installed'}
+                        </div>
+                      </div>
+                    </div>
 
-                  <div className="mt-3">
-                    <div className="truncate text-[13px] font-semibold text-[#161212] group-hover:text-[#713131]">
-                      {launcher.name}
-                    </div>
-                    <div
-                      className={`mt-0.5 text-[11.5px] ${
-                        launcher.installed
-                          ? 'text-[#6d6262]'
-                          : 'font-medium text-[#8C2D2D]'
-                      }`}
-                    >
-                      {isBusy
-                        ? launcher.id === 'steam'
-                          ? 'Starting...'
-                          : 'Opening...'
-                        : launcher.installed
-                          ? launcher.id === 'steam' && steamRunning
-                            ? 'Show'
-                            : 'Open'
-                          : 'Set up'}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          launcher.installed
+                            ? onOpenLauncher(launcher)
+                            : onSetupLauncher(launcher)
+                        }
+                        className="app-no-drag inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#161212] hover:bg-[#F3EFEF] disabled:opacity-55"
+                      >
+                        {isBusy && <SpinnerIcon className="h-3 w-3" />}
+                        <span>
+                          {isBusy
+                            ? 'Opening'
+                            : launcher.installed
+                              ? isLauncherRunning
+                                ? 'Show'
+                                : 'Open'
+                              : 'Set Up'}
+                        </span>
+                      </button>
+                      {isLauncherRunning && launcher.bottlePath && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (launcher.bottlePath) {
+                              void onStopSpace(launcher.bottlePath)
+                            }
+                          }}
+                          className="app-no-drag cursor-pointer rounded-md border border-red-500/30 bg-white px-2 py-1 text-[11.5px] font-medium text-red-700 hover:bg-red-50"
+                        >
+                          Stop
+                        </button>
+                      )}
                     </div>
                   </div>
-                </button>
-              )
-            })}
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        <section aria-label="Games">
+          <div className="flex items-center justify-between pb-2">
+            <h2 className="text-[14px] font-semibold text-[#161212]">
+              {favoriteGames.length > 0 ? 'Pinned & Recent Games' : 'Games'}
+            </h2>
+            <button
+              type="button"
+              onClick={onOpenLibrary}
+              className="app-no-drag cursor-pointer text-[12px] font-medium text-[#713131] hover:underline"
+            >
+              View All ({allGames.length})
+            </button>
           </div>
+
+          {visibleGames.length > 0 ? (
+            <div className="overflow-hidden rounded-lg border border-[#161212]/[0.08] bg-white">
+              <div className="divide-y divide-[#161212]/[0.06]">
+                {visibleGames.map((game) => {
+                  const thumb = game.portraitArtworkDataUrl ?? game.artworkDataUrl
+                  const isLaunchingGame = launchingId === game.id
+                  const spaceLive = findLiveSpace(liveStatus, game.bottlePath)
+                  const gameRunning = isGameLikelyRunning(game, spaceLive)
+
+                  return (
+                    <div
+                      key={game.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2 transition-colors hover:bg-[#FAF9F8]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenGame(game.id)}
+                        className="app-no-drag flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                      >
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt=""
+                            aria-hidden="true"
+                            className="h-9 w-9 shrink-0 rounded object-cover ring-1 ring-black/10"
+                          />
+                        ) : (
+                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#F3EFEF] text-[#5e5454]">
+                            <GameControllerIcon className="h-4 w-4" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-[13px] font-medium text-[#161212]">
+                              {game.name}
+                            </span>
+                            {gameRunning && (
+                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-800">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                Running
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11.5px] text-[#5e5454]">
+                            {game.bottleName} · {formatPlaytimeCompact(game.totalPlaytimeSeconds)} ·{' '}
+                            {formatLastPlayedCompact(game.lastPlayedIso)}
+                          </div>
+                        </div>
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {gameRunning ? (
+                          <button
+                            type="button"
+                            onClick={() => void onStopSpace(game.bottlePath)}
+                            className="app-no-drag cursor-pointer rounded-md border border-red-500/30 bg-white px-2.5 py-1 text-[12px] font-medium text-red-700 hover:bg-red-50"
+                          >
+                            Stop
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isLaunchingGame}
+                            onClick={() => onPlayGame(game)}
+                            className="app-no-drag inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#713131] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#5E2828] disabled:opacity-55"
+                          >
+                            {isLaunchingGame ? (
+                              <SpinnerIcon className="h-3 w-3" />
+                            ) : (
+                              <PlayTriangleIcon className="h-2.5 w-2.5" />
+                            )}
+                            <span>{isLaunchingGame ? 'Starting' : 'Play'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-4 py-5 text-[12.5px] text-[#5e5454]">
+              {isLoading
+                ? 'Scanning Spaces for installed games...'
+                : 'No games detected yet. Install a game in a Space or pin an executable.'}
+            </div>
+          )}
         </section>
       </div>
-    </div>
+    </main>
   )
 }

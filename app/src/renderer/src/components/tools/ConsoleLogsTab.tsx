@@ -131,16 +131,16 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
                 </button>
               )}
             </div>
-            <pre className="h-[410px] overflow-auto rounded-xl bg-white p-3.5 font-mono text-[11.5px] leading-relaxed text-[#161212] ring-1 ring-[#161212]/[0.06]">
+            <pre className="h-[410px] overflow-auto rounded-lg border border-[#161212]/[0.08] bg-white p-3.5 font-mono text-[11.5px] leading-relaxed text-[#161212]">
               {content || 'Log file is empty.'}
             </pre>
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl bg-[#FAF9F8] px-6 py-10 text-center text-[13px] text-[#5e5454]">
+        <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-5 py-8 text-center text-[12.5px] text-[#5e5454]">
           {isLoading
             ? 'Loading Wine logs...'
-            : 'No log files found yet. Launch a game or PC to record runtime output.'}
+            : 'No log files found yet. Launch a game or Space to record runtime output.'}
         </div>
       )}
     </div>

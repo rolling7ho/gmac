@@ -114,7 +114,7 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
                 <button
                   type="button"
                   onClick={() => void handleRemovePin(pin.path)}
-                  className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-1.5 text-[12px] font-medium text-red-600 ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-red-500/[0.08]"
+                  className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1 text-[12px] font-medium text-red-600 transition-colors hover:bg-red-500/[0.08]"
                 >
                   Unpin
                 </button>
@@ -123,8 +123,8 @@ export function PinsPanel({ pc, isManagedPc, onRunExecutable }: PinsPanelProps) 
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl bg-[#FAF9F8] px-6 py-8 text-center text-[13px] text-[#5e5454]">
-          {isLoading ? 'Loading pinned programs...' : 'No executables pinned in this PC yet.'}
+        <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-5 py-6 text-center text-[12.5px] text-[#5e5454]">
+          {isLoading ? 'Loading pinned programs...' : 'No executables pinned in this Space yet.'}
         </div>
       )}
     </div>

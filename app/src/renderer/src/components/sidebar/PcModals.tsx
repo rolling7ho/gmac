@@ -364,7 +364,7 @@ export function CreatePcModal({
       await onCreate(trimmedName, selectedIcon)
       onClose()
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to create PC.')
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to create Space.')
     } finally {
       setIsCreating(false)
     }
@@ -383,20 +383,20 @@ export function CreatePcModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-pc-title"
-        className="animate-context-in w-full max-w-[460px] rounded-[22px] bg-white p-6 shadow-[0_24px_64px_rgba(22,18,18,0.22)] ring-1 ring-[#161212]/[0.06]"
+        className="w-full max-w-[440px] rounded-xl border border-[#161212]/[0.1] bg-white p-5 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="create-pc-title" className="text-[19px] font-bold tracking-[-0.025em] text-[#161212]">
-          Create a PC
+        <h2 id="create-pc-title" className="text-[17px] font-semibold tracking-[-0.02em] text-[#161212]">
+          Create Space
         </h2>
 
         <form onSubmit={(event) => void handleSubmit(event)} className="mt-4 space-y-4">
           <div>
             <label
               htmlFor="create-pc-name"
-              className="block text-[12.5px] font-medium text-[#4a4242]"
+              className="block text-[12px] font-medium text-[#4a4242]"
             >
-              PC Name
+              Space Name
             </label>
             <input
               id="create-pc-name"
@@ -405,14 +405,14 @@ export function CreatePcModal({
               value={name}
               onChange={(event) => setName(event.target.value)}
               disabled={isCreating}
-              placeholder="Gaming PC"
-              className="mt-1.5 w-full rounded-xl bg-[#FAF9F8] px-3.5 py-2.5 text-[14px] text-[#161212] placeholder-[#5e5454]/45 ring-1 ring-[#161212]/[0.08] transition-colors focus:bg-white focus:ring-2 focus:ring-[#713131]/35 focus:outline-none disabled:opacity-60"
+              placeholder="Gaming Space"
+              className="mt-1.5 w-full rounded-md border border-[#161212]/[0.12] bg-[#FAF9F8] px-3 py-2 text-[13.5px] text-[#161212] placeholder-[#5e5454]/45 transition-colors focus:border-[#713131] focus:bg-white focus:outline-none disabled:opacity-60"
             />
           </div>
 
           <div>
-            <div className="text-[12.5px] font-medium text-[#4a4242]">Icon</div>
-            <div className="mt-1.5 grid grid-cols-6 gap-1 rounded-2xl bg-[#FAF9F8] p-2">
+            <div className="text-[12px] font-medium text-[#4a4242]">Icon</div>
+            <div className="mt-1.5 grid grid-cols-6 gap-1 rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-1.5">
               {PC_ICON_OPTIONS.map((option) => {
                 const isSelected = selectedIcon === option.id
                 return (
@@ -424,13 +424,13 @@ export function CreatePcModal({
                     aria-pressed={isSelected}
                     title={option.label}
                     onClick={() => setSelectedIcon(option.id)}
-                    className={`flex h-10 cursor-pointer items-center justify-center rounded-xl transition-all ${
+                    className={`flex h-9 cursor-pointer items-center justify-center rounded-md transition-colors ${
                       isSelected
-                        ? 'bg-white text-[#713131] shadow-xs ring-1 ring-[#713131]/25'
+                        ? 'border border-[#713131]/30 bg-white text-[#713131]'
                         : 'text-[#4a4242] hover:bg-white/70 hover:text-[#713131]'
                     }`}
                   >
-                    <PcGlyph icon={option.id} className="h-[17px] w-[17px]" />
+                    <PcGlyph icon={option.id} className="h-[16px] w-[16px]" />
                   </button>
                 )
               })}
@@ -440,7 +440,7 @@ export function CreatePcModal({
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-xl border border-red-500/20 bg-red-50/90 px-3 py-2 text-[12.5px] text-red-700"
+              className="rounded-md border border-red-500/20 bg-red-50/90 px-3 py-2 text-[12px] text-red-700"
             >
               {errorMessage}
             </div>
@@ -451,17 +451,17 @@ export function CreatePcModal({
               type="button"
               disabled={isCreating}
               onClick={onClose}
-              className="cursor-pointer rounded-xl px-4 py-2 text-[13.5px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.05] hover:text-[#161212] disabled:opacity-50"
+              className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212] disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!trimmedName || isCreating}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#713131] px-5 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#713131] px-4 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isCreating && <SpinnerIcon className="h-3.5 w-3.5" />}
-              <span>{isCreating ? 'Creating...' : 'Create PC'}</span>
+              <span>{isCreating ? 'Creating...' : 'Create Space'}</span>
             </button>
           </div>
         </form>
@@ -605,7 +605,7 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
       await onConfirmDelete(pc)
       onClose()
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to delete PC.')
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to delete Space.')
     } finally {
       setIsDeleting(false)
     }
@@ -624,21 +624,21 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-pc-title"
-        className="w-full max-w-sm rounded-2xl border border-[#161212]/[0.08] bg-white p-6 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
+        className="w-full max-w-sm rounded-xl border border-[#161212]/[0.1] bg-white p-5 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="delete-pc-title" className="text-[18px] font-semibold text-[#161212]">
+        <h2 id="delete-pc-title" className="text-[17px] font-semibold text-[#161212]">
           Delete &ldquo;{pc.name}&rdquo;?
         </h2>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-[#5e5454]">
-          This permanently deletes the PC and all files inside it from disk.
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5e5454]">
+          This permanently deletes the Space and all files inside it from disk.
         </p>
 
         <form onSubmit={(event) => void handleSubmit(event)} className="mt-4 space-y-4">
           <div>
             <label
               htmlFor="delete-pc-confirm"
-              className="block text-[12.5px] font-medium text-[#4a4242]"
+              className="block text-[12px] font-medium text-[#4a4242]"
             >
               Type <span className="font-semibold text-[#161212]">{pc.name}</span> to confirm.
             </label>
@@ -650,14 +650,14 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
               onChange={(event) => setConfirmInput(event.target.value)}
               disabled={isDeleting}
               placeholder={pc.name}
-              className="mt-1.5 w-full rounded-xl border border-[#161212]/12 bg-white px-3.5 py-2 text-[14px] text-[#161212] placeholder-[#5e5454]/45 focus:border-red-500 focus:outline-none disabled:opacity-60"
+              className="mt-1.5 w-full rounded-md border border-[#161212]/12 bg-white px-3 py-1.5 text-[13.5px] text-[#161212] placeholder-[#5e5454]/45 focus:border-red-500 focus:outline-none disabled:opacity-60"
             />
           </div>
 
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-xl border border-red-500/20 bg-red-50/90 px-3 py-2 text-[12.5px] text-red-700"
+              className="rounded-md border border-red-500/20 bg-red-50/90 px-3 py-2 text-[12px] text-red-700"
             >
               {errorMessage}
             </div>
@@ -668,17 +668,17 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
               type="button"
               disabled={isDeleting}
               onClick={onClose}
-              className="cursor-pointer rounded-full px-4 py-2 text-[13.5px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.05] hover:text-[#161212] disabled:opacity-50"
+              className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212] disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!isMatch || isDeleting}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-red-600 px-5 py-2 text-[13.5px] font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-red-600 px-4 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isDeleting && <SpinnerIcon className="h-3.5 w-3.5" />}
-              <span>{isDeleting ? 'Deleting...' : 'Delete PC'}</span>
+              <span>{isDeleting ? 'Deleting...' : 'Delete Space'}</span>
             </button>
           </div>
         </form>

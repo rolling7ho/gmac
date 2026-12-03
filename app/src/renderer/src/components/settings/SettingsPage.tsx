@@ -302,7 +302,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
     setStatusError(null)
     try {
       await window.gmac?.clearShaderCaches()
-      showTransientNotice('Shader caches cleared for installed PCs.')
+      showTransientNotice('Shader caches cleared for installed Spaces.')
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Unable to clear shader caches.')
     }
@@ -344,10 +344,10 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
   return (
     <div className="flex-1 overflow-y-auto bg-white">
-      <div className="mx-auto w-full max-w-[960px] px-9 pt-12 pb-16">
+      <div className="mx-auto w-full max-w-[960px] px-6 pt-5 pb-12">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <h1 className="text-[28px] font-bold tracking-[-0.035em] text-[#161212]">Settings</h1>
+            <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#161212]">Settings</h1>
           </div>
 
           {savedNoticeVisible && (
@@ -449,11 +449,11 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
+                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
                   Startup &amp; Shell
                 </h2>
-                <div className="mt-3 divide-y divide-[#161212]/[0.06]">
+                <div className="mt-2.5 divide-y divide-[#161212]/[0.06]">
                   <ToggleRow
                     label="Open Gmac at login"
                     description="Launch Gmac automatically when you sign in to macOS."
@@ -462,7 +462,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                   />
                   <ToggleRow
                     label="Ask before quitting while games are running"
-                    description="Quitting Gmac stops active Windows processes inside your PCs."
+                    description="Quitting Gmac stops active Windows processes inside your Spaces."
                     checked={settings.askBeforeQuitting}
                     onToggle={() =>
                       updateSettings({ askBeforeQuitting: !settings.askBeforeQuitting })
@@ -486,7 +486,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         Preferred Terminal
                       </label>
                       <div className="mt-0.5 text-[12px] text-[#5e5454]">
-                        Application opened when launching a Wine shell for a PC.
+                        Application opened when launching a Wine shell for a Space.
                       </div>
                     </div>
                     <select
@@ -498,7 +498,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                             .value as AppSettingsData['preferredTerminal']
                         })
                       }
-                      className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+                      className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
                     >
                       <option value="terminal">Terminal</option>
                       <option value="iterm">iTerm2</option>
@@ -509,11 +509,11 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  New PCs
+              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
+                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+                  New Spaces
                 </h2>
-                <div className="mt-4 space-y-4">
+                <div className="mt-3 space-y-3.5">
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
                       <label
@@ -523,7 +523,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         Default Windows Version
                       </label>
                       <div className="mt-0.5 text-[12px] text-[#5e5454]">
-                        Initial compatibility target assigned when creating a new PC.
+                        Initial compatibility target assigned when creating a new Space.
                       </div>
                     </div>
                     <select
@@ -535,7 +535,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                             .value as AppSettingsData['defaultWinVersion']
                         })
                       }
-                      className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+                      className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
                     >
                       <option value="Windows 11">Windows 11</option>
                       <option value="Windows 10">Windows 10</option>
@@ -546,7 +546,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
                   <div className="border-t border-[#161212]/[0.06] pt-3">
                     <div className="text-[13.5px] font-medium text-[#161212]">
-                      Default PCs Location
+                      Default Spaces Location
                     </div>
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-[#161212]/[0.06]">
                       <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[#4a4242]">
@@ -578,14 +578,14 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
           {activeTab === 'gaming' && (
             <>
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
+                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
                   macOS Gaming
                 </h2>
-                <div className="mt-3 divide-y divide-[#161212]/[0.06]">
+                <div className="mt-2.5 divide-y divide-[#161212]/[0.06]">
                   <ToggleRow
                     label="Open Steam when Gmac opens"
-                    description="Start Steam in its assigned PC automatically on launch if installed."
+                    description="Start Steam in its assigned Space automatically on launch if installed."
                     checked={settings.openSteamAtLaunch}
                     onToggle={() =>
                       updateSettings({ openSteamAtLaunch: !settings.openSteamAtLaunch })
@@ -608,11 +608,11 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
+              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
+                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
                   Default Graphics
                 </h2>
-                <div className="mt-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <div className="mt-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
                     <label
                       htmlFor="settings-default-graphics"
@@ -621,7 +621,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                       Default Graphics Backend
                     </label>
                     <div className="mt-0.5 text-[12px] text-[#5e5454]">
-                      Global DirectX translation layer used for newly created PCs.
+                      Global DirectX translation layer used for newly created Spaces.
                     </div>
                   </div>
                   <select
@@ -661,7 +661,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                     </div>
                     {audioStatus.devices.length > 1 && (
                       <div className="text-[12px] text-[#5e5454]">
-                        {audioStatus.devices.length} output devices detected on this Mac. Configure per-PC device pinning under PC Configuration &gt; Audio.
+                        {audioStatus.devices.length} output devices detected on this Mac. Configure per-Space device pinning under Space Configuration &gt; Audio.
                       </div>
                     )}
                   </div>
@@ -697,7 +697,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         Gmac Windows Engine
                       </div>
                       <div className="mt-0.5 text-[12px] text-[#5e5454]">
-                        Core compatibility runtime powering every Windows PC.
+                        Core compatibility runtime powering every Windows Space.
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2.5">
@@ -750,11 +750,11 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
               </div>
 
               {onOpenOnboarding && (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#FAF9F8] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
                   <div>
                     <div className="text-[13.5px] font-semibold text-[#161212]">Setup Wizard</div>
-                    <div className="mt-0.5 text-[12.5px] text-[#5e5454]">
-                      Re-run first-time setup to inspect engine downloads, GPTK import, or PC migration.
+                    <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      Re-run first-time setup to inspect engine downloads, GPTK import, or Space migration.
                     </div>
                   </div>
                   <button
@@ -811,7 +811,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                   <div className="divide-y divide-[#161212]/[0.06] border-t border-[#161212]/[0.06] pt-3">
                     <div className="flex items-center justify-between gap-4 py-2.5">
                       <div className="min-w-0">
-                        <div className="text-[13.5px] font-medium text-[#161212]">PCs Folder</div>
+                        <div className="text-[13.5px] font-medium text-[#161212]">Spaces Folder</div>
                         <div className="mt-0.5 truncate font-mono text-[12px] text-[#5e5454]">
                           {settings.defaultPcsLocation}
                         </div>
@@ -893,7 +893,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         Reset Local UI Preferences
                       </div>
                       <div className="mt-0.5 text-[12px] text-[#5e5454]">
-                        Restore Gmac settings, per-game overrides, PC configurations, and favorites.
+                        Restore Gmac settings, per-game overrides, Space configurations, and favorites.
                       </div>
                     </div>
                     <button
@@ -1065,22 +1065,22 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
               Clear shader caches?
             </h2>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#5e5454]">
-              Running PCs will be stopped before clearing compiled graphics caches.
+              Running Spaces will be stopped before clearing compiled graphics caches.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmClearShaders(false)}
-                className="cursor-pointer rounded-xl px-4 py-2 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.05] hover:text-[#161212]"
+                className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmClearShaders()}
-                className="cursor-pointer rounded-xl bg-red-600 px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
+                className="cursor-pointer rounded-md bg-red-600 px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
               >
-                Stop PCs and Clear
+                Stop Spaces and Clear
               </button>
             </div>
           </div>
@@ -1096,27 +1096,27 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-prefs-title"
-            className="animate-context-in w-full max-w-sm rounded-[22px] bg-white p-6 shadow-[0_24px_64px_rgba(22,18,18,0.22)] ring-1 ring-[#161212]/[0.06]"
+            className="w-full max-w-sm rounded-xl border border-[#161212]/[0.1] bg-white p-5 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 id="reset-prefs-title" className="text-[18px] font-bold text-[#161212]">
+            <h2 id="reset-prefs-title" className="text-[17px] font-semibold text-[#161212]">
               Reset local UI preferences?
             </h2>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#5e5454]">
-              This restores default app settings, per-game overrides, PC configurations, and clears Home favorites.
+              This restores default app settings, per-game overrides, Space configurations, and clears Home favorites.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmResetPrefs(false)}
-                className="cursor-pointer rounded-xl px-4 py-2 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.05] hover:text-[#161212]"
+                className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmResetPrefs}
-                className="cursor-pointer rounded-xl bg-red-600 px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
+                className="cursor-pointer rounded-md bg-red-600 px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
               >
                 Reset Preferences
               </button>
@@ -1130,7 +1130,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
           bottles={systemStatus?.legacyWhiskyBottles ?? []}
           onClose={() => setShowWhiskyModal(false)}
           onImported={(count) => {
-            showTransientNotice(`Imported ${count} PC(s) from Whisky.`)
+            showTransientNotice(`Imported ${count} Space(s) from Whisky.`)
             void refreshSystemStatus()
           }}
         />

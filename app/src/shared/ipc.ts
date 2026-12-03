@@ -13,6 +13,7 @@ export const IPC_CHANNELS = {
   GET_HOME_SUMMARY: 'gmac:get-home-summary',
   LAUNCH_HOME_ITEM: 'gmac:launch-home-item',
   GET_LAUNCHER_STATUS: 'gmac:get-launcher-status',
+  GET_LIVE_STATUS: 'gmac:get-live-status',
   GET_BOTTLE_CONFIG: 'gmac:get-bottle-config',
   UPDATE_BOTTLE_CONFIG: 'gmac:update-bottle-config',
   GET_GAME_SETTINGS: 'gmac:get-game-settings',
@@ -183,6 +184,36 @@ export interface LauncherStatus {
   wineserverRunning?: boolean
   activeWineProcesses?: number
   programRunning?: boolean | null
+}
+
+export interface SpaceLiveStatus {
+  name: string
+  bottlePath: string
+  isRunning: boolean
+  activeProcessCount: number
+  activeProcesses: string[]
+  isLaunching: boolean
+  isPrewarming: boolean
+}
+
+export interface SteamDownloadStatus {
+  bottleName: string
+  bottlePath: string
+  appId: number
+  name: string
+  bytesDownloaded: number
+  bytesToDownload: number
+  progress: number
+  isPaused: boolean
+}
+
+export interface LiveStatusSummary {
+  spaces: SpaceLiveStatus[]
+  steamRunning: boolean
+  steamUiReady: boolean
+  totalRunningSpaces: number
+  totalActiveProcesses: number
+  downloads: SteamDownloadStatus[]
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -520,6 +551,7 @@ export interface GmacApi {
     bottlePath?: string | null,
     programName?: string | null
   ) => Promise<LauncherStatus>
+  getLiveStatus: () => Promise<LiveStatusSummary>
   installEngine: () => Promise<{ installed: boolean }>
   pickToolkitFile: () => Promise<string | null>
   pickExecutableFile: (defaultPath?: string) => Promise<string | null>

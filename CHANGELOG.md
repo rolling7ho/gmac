@@ -8,9 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Live runtime telemetry (`home.liveStatus`) across `GmacKit` (`HostProcessInspector.runningUserWineExeNames`, `HostProcessInspector.steamProcessIDs`, `SteamLibrary.enumerateDownloads`), `GmacBridge` (`BridgeHandlers+LiveStatus`), and Electron IPC (`getLiveStatus`), polling every 3 seconds when active to surface running Spaces, active executable names/counts, direct `Stop` / `Stop All` controls, and live/paused Steam download progress bars.
 - Live launch progress banner (`LaunchProgressBanner`) and `home.launch` progress streaming across `GmacBridge` and Electron so long first-time Steam, launcher, and game startups display real-time stages, elapsed time, a stop control, and window-focus auto-refresh.
 
 ### Changed
+- Redesigned the Electron UI into a compact, utilitarian macOS desktop utility: prioritized native SF Pro system fonts, removed promotional hero billboards, count-up animations, fake playtime sparklines, floating hover-card popups, and screen-transition overlays; added a compact 40px top runtime toolbar, dense bordered metric/Spaces/Library tables (with List/Grid toggle and Finder reveal actions), 3-second auto-refreshing process inspection, and renamed user-facing `PC`/`PCs` labels to `Space`/`Spaces` across the app and `GmacBridge`.
+- Added automatic first-launch `SteamLauncher.ensureDownloadConfig(steamRoot:)` (`steam_dev.cfg`) disabling HTTP/2 transport (`@nClientDownloadEnableHTTP2PlatformWindows 0`) and allowing immediate ramp-up to 15 CDN download sources (`@fDownloadRateImprovementToAddAnotherConnection 1.0`, `@cMaxInitialDownloadSources 15`) when `steam_dev.cfg` is absent.
 - Improved bridge and Electron IPC reliability: ignored `SIGPIPE` and preserved numeric JSON-RPC request IDs in `GmacBridge`, added buffer cleanup on exit/dispose, enforced per-RPC timeouts (25 seconds default, 180 seconds for long operations), and retried idempotent read RPCs once across unexpected bridge restarts.
 - Tuned Steam Chromium (`steamwebhelper.exe`) browsing performance by defaulting `H264HWAccel` to `0` when unset and supplying a managed fallback `DXVK_CONFIG_FILE` enabling `dxgi.syncInterval = 0`, `dxgi.numBackBuffers = 3`, `d3d11.cachedDynamicResources = a`, `d3d11.relaxedBarriers = True`, and `dxvk.enableAsync = True`. Active Store scroll frame rates rose from 7.2 to 13.7 FPS (up to 1,661 ms frame spikes) to 81.9 FPS webview / 102.6 to 111.7 FPS chrome.
 

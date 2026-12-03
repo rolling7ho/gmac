@@ -72,22 +72,22 @@ export function DiagnosticsTab({ pcs, initialLogPath }: DiagnosticsTabProps) {
   }
 
   return (
-    <div className="mt-6 space-y-5">
-      <div className="rounded-2xl bg-[#FAF9F8] p-5">
+    <div className="mt-4 space-y-4">
+      <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#161212]">Crash &amp; Log Diagnostics</h2>
-            <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
+            <h2 className="text-[14px] font-semibold text-[#161212]">Crash &amp; Log Diagnostics</h2>
+            <p className="mt-0.5 text-[12px] text-[#5e5454]">
               Classify Wine errors against known crash patterns and generate stability reports.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {pcs.length > 0 && (
               <select
-                aria-label="Target PC for export"
+                aria-label="Target Space for export"
                 value={selectedBottlePath}
                 onChange={(event) => setSelectedBottlePath(event.target.value)}
-                className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08]"
+                className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212]"
               >
                 {pcs.map((pc) => (
                   <option key={pc.path} value={pc.path}>
