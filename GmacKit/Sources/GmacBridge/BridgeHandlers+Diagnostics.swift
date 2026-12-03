@@ -104,7 +104,15 @@ extension BridgeRouter {
             throw BridgeError.invalidParams("Provide logText or logPath.")
         }
 
-        let exitCode = params["exitCode"]?.intValue.map { Int32($0) }
+        let exitCode: Int32?
+        if let rawExitCode = params["exitCode"]?.intValue {
+            guard let narrowed = Int32(exactly: rawExitCode) else {
+                throw BridgeError.invalidParams("exitCode out of Int32 range.")
+            }
+            exitCode = narrowed
+        } else {
+            exitCode = nil
+        }
         return try await Task.detached(priority: .userInitiated) {
             let logText: String = if let providedText, !providedText.isEmpty {
                 providedText
@@ -258,7 +266,11 @@ extension BridgeRouter {
         let allowedRoots = [Self.bridgeLogsFolder.standardizedFileURL.resolvingSymlinksInPath()]
             + bottlesList.loadBottles().map { $0.url.standardizedFileURL.resolvingSymlinksInPath() }
         let candidatePath = candidate.path(percentEncoded: false)
-        let allowed = allowedRoots.contains { candidatePath.hasPrefix($0.path(percentEncoded: false)) }
+        let allowed = allowedRoots.contains { root in
+            let rootPath = root.path(percentEncoded: false)
+            let rootPrefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+            return candidatePath == rootPath || candidatePath.hasPrefix(rootPrefix)
+        }
         guard allowed else {
             throw BridgeError.invalidParams("Log path is outside permitted Gmac folders.")
         }

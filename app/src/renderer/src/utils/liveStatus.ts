@@ -178,8 +178,10 @@ export function liveStatusEquals(
     const a = lhs.downloads[i]
     const b = rhs.downloads[i]
     if (
+      a.bottleName !== b.bottleName ||
       a.bottlePath !== b.bottlePath ||
       a.appId !== b.appId ||
+      a.name !== b.name ||
       a.bytesDownloaded !== b.bytesDownloaded ||
       a.bytesToDownload !== b.bytesToDownload ||
       a.progress !== b.progress ||
@@ -383,14 +385,20 @@ export function formatBytesCompact(bytes: number): string {
   }
   const gb = bytes / 1_073_741_824
   if (gb >= 1) {
-    return `${gb.toFixed(gb >= 100 ? 0 : 1)} GB`
+    return `${gb >= 99.95 ? Math.round(gb) : gb.toFixed(1)} GB`
   }
   const mb = bytes / 1_048_576
   if (mb >= 1) {
-    return `${mb.toFixed(mb >= 100 ? 0 : 1)} MB`
+    if (mb >= 1023.95) {
+      return '1.0 GB'
+    }
+    return `${mb >= 99.95 ? Math.round(mb) : mb.toFixed(1)} MB`
   }
-  const kb = bytes / 1_024
-  return `${Math.max(1, Math.round(kb))} KB`
+  const kbRounded = Math.max(1, Math.round(bytes / 1_024))
+  if (kbRounded >= 1_024) {
+    return '1.0 MB'
+  }
+  return `${kbRounded} KB`
 }
 
 export function formatPlaytimeCompact(seconds: number): string {
@@ -398,10 +406,14 @@ export function formatPlaytimeCompact(seconds: number): string {
     return '0m'
   }
   if (seconds < 3_600) {
-    return `${Math.max(1, Math.round(seconds / 60))}m`
+    const mins = Math.max(1, Math.round(seconds / 60))
+    if (mins >= 60) {
+      return '1.0h'
+    }
+    return `${mins}m`
   }
   const hours = seconds / 3_600
-  return `${hours.toFixed(hours >= 100 ? 0 : 1)}h`
+  return `${hours >= 99.95 ? Math.round(hours) : hours.toFixed(1)}h`
 }
 
 export function formatLastPlayedCompact(iso: string | null | undefined): string {

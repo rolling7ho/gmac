@@ -243,8 +243,6 @@ public struct DLLOverrideResolver: Sendable {
         }
     }
 
-    // swiftlint:disable cyclomatic_complexity
-
     /// Resolves all override sources into a `WINEDLLOVERRIDES` string and warnings.
     ///
     /// Per-DLL resolution: the most specific source wins per DLL name.
@@ -253,57 +251,31 @@ public struct DLLOverrideResolver: Sendable {
     /// - Returns: A tuple of the rendered override string and any conflict warnings.
     public func resolve() -> (overrides: String, warnings: [DLLOverrideWarning]) {
         // Build per-DLL effective mode: managed -> bottleCustom -> programCustom
+        // Keys are normalized to lowercased DLL names so user overrides match
+        // managed overrides case-insensitively (as Wine does).
         var effectiveMode: [String: DLLOverrideMode] = [:]
+        var canonicalName: [String: String] = [:]
         var managedSources: [String: DLLOverrideSource] = [:]
         var managedModes: [String: DLLOverrideMode] = [:]
 
         // Layer 1: Managed overrides
         for (entry, source) in managed {
-            effectiveMode[entry.dllName] = entry.mode
-            managedSources[entry.dllName] = source
-            managedModes[entry.dllName] = entry.mode
+            let key = entry.dllName.lowercased()
+            effectiveMode[key] = entry.mode
+            canonicalName[key] = entry.dllName
+            managedSources[key] = source
+            managedModes[key] = entry.mode
         }
 
-        // Layer 2: Bottle custom overrides (wins over managed)
-        for entry in bottleCustom {
-            effectiveMode[entry.dllName] = entry.mode
-        }
+        applyCustomOverrides(bottleCustom, effectiveMode: &effectiveMode, canonicalName: &canonicalName)
+        applyCustomOverrides(programCustom, effectiveMode: &effectiveMode, canonicalName: &canonicalName)
 
-        // Layer 3: Program custom overrides (wins over all)
-        for entry in programCustom {
-            effectiveMode[entry.dllName] = entry.mode
-        }
-
-        // Generate warnings for overridden managed DLLs
-        var warnings: [DLLOverrideWarning] = []
-        for (dllName, source) in managedSources {
-            guard let finalMode = effectiveMode[dllName] else { continue }
-
-            guard let managedMode = managedModes[dllName], finalMode != managedMode else { continue }
-
-            // Check if overridden by bottle or program custom
-            let isBottleOverride = bottleCustom.contains { $0.dllName == dllName }
-            let isProgramOverride = programCustom.contains { $0.dllName == dllName }
-
-            if isBottleOverride || isProgramOverride {
-                let sourceDesc: String
-                switch source {
-                case .dxvk:
-                    sourceDesc = "DXVK"
-                case .dxmt:
-                    sourceDesc = "DXMT"
-                case let .launcher(name):
-                    sourceDesc = name
-                case .userBottle, .userProgram:
-                    continue
-                }
-                warnings.append(DLLOverrideWarning(
-                    dllName: dllName,
-                    overriddenSource: source,
-                    message: "Override for \(dllName) overrides \(sourceDesc) setting"
-                ))
-            }
-        }
+        let warnings = collectOverrideWarnings(
+            managedSources: managedSources,
+            managedModes: managedModes,
+            effectiveMode: effectiveMode,
+            canonicalName: canonicalName
+        )
 
         // Render the WINEDLLOVERRIDES string
         guard !effectiveMode.isEmpty else {
@@ -311,12 +283,63 @@ public struct DLLOverrideResolver: Sendable {
         }
 
         let overrideString = effectiveMode
-            .sorted { $0.key < $1.key }
-            .map { "\($0.key)=\($0.value.rawValue)" }
+            .map { (name: canonicalName[$0.key] ?? $0.key, mode: $0.value) }
+            .sorted { $0.name < $1.name }
+            .map { "\($0.name)=\($0.mode.rawValue)" }
             .joined(separator: ";")
 
         return (overrides: overrideString, warnings: warnings)
     }
 
-    // swiftlint:enable cyclomatic_complexity
+    private func applyCustomOverrides(
+        _ entries: [DLLOverrideEntry],
+        effectiveMode: inout [String: DLLOverrideMode],
+        canonicalName: inout [String: String]
+    ) {
+        for entry in entries {
+            let key = entry.dllName.lowercased()
+            effectiveMode[key] = entry.mode
+            if canonicalName[key] == nil {
+                canonicalName[key] = entry.dllName
+            }
+        }
+    }
+
+    private func collectOverrideWarnings(
+        managedSources: [String: DLLOverrideSource],
+        managedModes: [String: DLLOverrideMode],
+        effectiveMode: [String: DLLOverrideMode],
+        canonicalName: [String: String]
+    ) -> [DLLOverrideWarning] {
+        var warnings: [DLLOverrideWarning] = []
+        for (key, source) in managedSources {
+            guard let finalMode = effectiveMode[key],
+                  let managedMode = managedModes[key],
+                  finalMode != managedMode
+            else { continue }
+
+            let isOverridden = bottleCustom.contains { $0.dllName.lowercased() == key } ||
+                programCustom.contains { $0.dllName.lowercased() == key }
+            guard isOverridden else { continue }
+
+            let sourceDesc: String
+            switch source {
+            case .dxvk:
+                sourceDesc = "DXVK"
+            case .dxmt:
+                sourceDesc = "DXMT"
+            case let .launcher(name):
+                sourceDesc = name
+            case .userBottle, .userProgram:
+                continue
+            }
+            let displayName = canonicalName[key] ?? key
+            warnings.append(DLLOverrideWarning(
+                dllName: displayName,
+                overriddenSource: source,
+                message: "Override for \(displayName) overrides \(sourceDesc) setting"
+            ))
+        }
+        return warnings
+    }
 }

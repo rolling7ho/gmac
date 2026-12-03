@@ -4,6 +4,8 @@ import type { HomeGameItem, LiveStatusSummary, SpaceLiveStatus } from '../../../
 import {
   buildLiveStatusIndex,
   filterAndSortLibraryGames,
+  formatBytesCompact,
+  formatPlaytimeCompact,
   isGameLikelyRunning,
   liveStatusEquals
 } from './liveStatus.ts'
@@ -224,5 +226,40 @@ describe('buildLiveStatusIndex and liveStatusEquals', () => {
     assert.equal(liveStatusEquals(liveStatus, clone), true)
     clone.totalActiveProcesses = 3
     assert.equal(liveStatusEquals(liveStatus, clone), false)
+  })
+
+  it('detects download name and bottleName changes and keeps compact units monotonic', () => {
+    const base: LiveStatusSummary = {
+      spaces: [],
+      steamRunning: true,
+      steamUiReady: true,
+      totalRunningSpaces: 0,
+      totalActiveProcesses: 0,
+      downloads: [
+        {
+          bottleName: 'Gaming',
+          bottlePath: '/Bottles/Gaming',
+          appId: 570,
+          name: 'Dota 2',
+          bytesDownloaded: 100,
+          bytesToDownload: 200,
+          progress: 0.5,
+          isPaused: true
+        }
+      ]
+    }
+    const nameChanged: LiveStatusSummary = JSON.parse(JSON.stringify(base)) as LiveStatusSummary
+    nameChanged.downloads[0].name = 'Dota 2 Test'
+    assert.equal(liveStatusEquals(base, nameChanged), false)
+
+    const bottleNameChanged: LiveStatusSummary = JSON.parse(JSON.stringify(base)) as LiveStatusSummary
+    bottleNameChanged.downloads[0].bottleName = 'Gaming Renamed'
+    assert.equal(liveStatusEquals(base, bottleNameChanged), false)
+
+    assert.equal(formatPlaytimeCompact(3_570), '1.0h')
+    assert.equal(formatPlaytimeCompact(99.96 * 3_600), '100h')
+    assert.equal(formatBytesCompact(1_048_575), '1.0 MB')
+    assert.equal(formatBytesCompact(1_073_741_823), '1.0 GB')
+    assert.equal(formatBytesCompact(99.96 * 1_048_576), '100 MB')
   })
 })

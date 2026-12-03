@@ -175,8 +175,23 @@ public extension ShortcutCreator {
         return "C:\\" + rest.replacingOccurrences(of: "/", with: "\\")
     }
 
-    /// Wraps a value in single quotes for safe shell interpolation.
+    /// Wraps a value in single quotes for safe POSIX shell interpolation.
+    ///
+    /// Iterates Unicode scalars so a quote followed by a combining mark
+    /// (`'\u{0301}`) cannot bypass single-quote escaping. Preserves literal
+    /// backslashes inside single quotes for POSIX `/bin/sh`.
     static func shellQuoted(_ value: String) -> String {
-        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        var quoted = "'"
+        for scalar in value.unicodeScalars {
+            if scalar == "\0" {
+                continue
+            }
+            if scalar == "'" {
+                quoted += #"'\''"#
+            } else {
+                quoted.unicodeScalars.append(scalar)
+            }
+        }
+        return quoted + "'"
     }
 }

@@ -52,7 +52,7 @@ public class Tar {
         // (which also put the user's home directory name into every export).
         // COPYFILE_DISABLE keeps bsdtar from adding `._` AppleDouble entries.
         process.arguments = [
-            "-zcf", toURL.path, "-C", folder.deletingLastPathComponent().path, folder.lastPathComponent
+            "-zcf", toURL.path, "-C", folder.deletingLastPathComponent().path, "--", folder.lastPathComponent
         ]
         var environment = ProcessInfo.processInfo.environment
         environment["COPYFILE_DISABLE"] = "1"
@@ -157,7 +157,9 @@ public class Tar {
         let output = try pipe.fileHandleForReading.readToEnd() ?? Data()
         process.waitUntilExit()
 
-        let listing = String(data: output, encoding: .utf8) ?? ""
+        guard let listing = String(data: output, encoding: .utf8) else {
+            throw TarError.commandFailed(output: "tar listing is not valid UTF-8")
+        }
 
         // Ensure the tar listing command succeeded - if it fails, we cannot
         // safely validate the archive contents and must abort extraction
@@ -212,8 +214,9 @@ public class Tar {
     /// - Throws: `TarError.unsafeSymlink` if any symlink target escapes `root`.
     static func auditSymlinks(underRoot root: URL) throws {
         let fileManager = FileManager.default
-        let rootPath = root.standardizedFileURL.path
-        let rootPrefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        let canonicalRoot = root.resolvingSymlinksInPath().standardizedFileURL.path
+        let rootComponents = canonicalRoot.split(separator: "/").map(String.init)
+        let rootPrefix = canonicalRoot.hasSuffix("/") ? canonicalRoot : canonicalRoot + "/"
 
         guard let enumerator = fileManager.enumerator(
             at: root,
@@ -225,26 +228,76 @@ public class Tar {
             let isSymlink = (try? item.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) ?? false
             guard isSymlink else { continue }
 
-            let itemPath = item.standardizedFileURL.path
-            let relativePath = itemPath.hasPrefix(rootPrefix)
-                ? String(itemPath.dropFirst(rootPrefix.count))
-                : itemPath
-            let target = try fileManager.destinationOfSymbolicLink(
-                atPath: item.path(percentEncoded: false)
+            try auditSingleSymlink(
+                item: item,
+                fileManager: fileManager,
+                canonicalRoot: canonicalRoot,
+                rootComponents: rootComponents,
+                rootPrefix: rootPrefix
             )
+        }
+    }
 
-            // Absolute targets always escape
-            if target.hasPrefix("/") {
-                throw TarError.unsafeSymlink(path: relativePath, target: target)
+    private static func auditSingleSymlink(
+        item: URL,
+        fileManager: FileManager,
+        canonicalRoot: String,
+        rootComponents: [String],
+        rootPrefix: String
+    ) throws {
+        let itemPath = item.standardizedFileURL.path
+        let relativePath = itemPath.hasPrefix(rootPrefix)
+            ? String(itemPath.dropFirst(rootPrefix.count))
+            : itemPath
+        let target = try fileManager.destinationOfSymbolicLink(
+            atPath: item.path(percentEncoded: false)
+        )
+
+        if target.hasPrefix("/") {
+            throw TarError.unsafeSymlink(path: relativePath, target: target)
+        }
+
+        // Walk and resolve intermediate symlink components left-to-right so chained
+        // symlinks such as `a/link1 -> ..`, `a/link2 -> link1/..` cannot escape root.
+        let startDir = item.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
+        var resolvedComponents = startDir.split(separator: "/").map(String.init)
+        var pending = target.split(separator: "/").map(String.init)
+        var symlinkDepth = 0
+
+        while !pending.isEmpty {
+            let component = pending.removeFirst()
+            if component.isEmpty || component == "." {
+                continue
+            }
+            if component == ".." {
+                if resolvedComponents.count <= rootComponents.count {
+                    throw TarError.unsafeSymlink(path: relativePath, target: target)
+                }
+                resolvedComponents.removeLast()
+                continue
             }
 
-            // Resolve the target lexically from the symlink's parent directory
-            let resolvedPath = item.deletingLastPathComponent()
-                .appendingPathComponent(target).standardizedFileURL.path
-
-            if resolvedPath != rootPath, !resolvedPath.hasPrefix(rootPrefix) {
-                throw TarError.unsafeSymlink(path: relativePath, target: target)
+            resolvedComponents.append(component)
+            let candidatePath = "/" + resolvedComponents.joined(separator: "/")
+            let attrs = try? fileManager.attributesOfItem(atPath: candidatePath)
+            if (attrs?[.type] as? FileAttributeType) == .typeSymbolicLink {
+                symlinkDepth += 1
+                if symlinkDepth > 40 {
+                    throw TarError.unsafeSymlink(path: relativePath, target: target)
+                }
+                let nextTarget = try fileManager.destinationOfSymbolicLink(atPath: candidatePath)
+                if nextTarget.hasPrefix("/") {
+                    throw TarError.unsafeSymlink(path: relativePath, target: target)
+                }
+                resolvedComponents.removeLast()
+                let expanded = nextTarget.split(separator: "/").map(String.init)
+                pending = expanded + pending
             }
+        }
+
+        let resolvedPath = "/" + resolvedComponents.joined(separator: "/")
+        if resolvedPath != canonicalRoot, !resolvedPath.hasPrefix(rootPrefix) {
+            throw TarError.unsafeSymlink(path: relativePath, target: target)
         }
     }
 

@@ -336,6 +336,9 @@ public struct PEFile: Hashable, Equatable, Sendable {
     ) -> NSImage? {
         switch candidate.payload {
         case .rawData:
+            guard candidate.entry.size > 0, candidate.entry.size <= 16 * 1_024 * 1_024 else {
+                return nil
+            }
             do {
                 try handle.seek(toOffset: candidate.offset)
                 if let iconData = try handle.read(upToCount: Int(candidate.entry.size)) {

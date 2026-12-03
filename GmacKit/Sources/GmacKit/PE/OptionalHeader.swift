@@ -62,9 +62,11 @@ extension PEFile {
         public let numberOfRvaAndSizes: UInt32
 
         init?(handle: FileHandle, offset: UInt64) {
-            let data = handle.readBytes(at: offset, count: 96) ?? Data()
-            let rawMagic = data.readLittleEndian(UInt16.self, at: 0) ?? 0
+            let magicProbe = handle.readBytes(at: offset, count: 2) ?? Data()
+            let rawMagic = magicProbe.readLittleEndian(UInt16.self, at: 0) ?? 0
             let magic = Magic(rawValue: rawMagic) ?? .unknown
+            let headerSize = magic == .pe32Plus ? 112 : 96
+            let data = handle.readBytes(at: offset, count: headerSize) ?? Data()
             self.magic = magic
             self.majorLinkerVersion = data.readLittleEndian(UInt8.self, at: 2) ?? 0
             self.minorLinkerVersion = data.readLittleEndian(UInt8.self, at: 3) ?? 0
@@ -99,12 +101,17 @@ extension PEFile {
             self.checkSum = data.readLittleEndian(UInt32.self, at: 64) ?? 0
             self.subsystem = data.readLittleEndian(UInt16.self, at: 68) ?? 0
             self.dllCharacteristics = data.readLittleEndian(UInt16.self, at: 70) ?? 0
-            self.sizeOfStackReserve = data.readLittleEndian(UInt32.self, at: 72) ?? 0
-            self.sizeOfStackCommit = data.readLittleEndian(UInt32.self, at: 76) ?? 0
-            self.sizeOfHeapReserve = data.readLittleEndian(UInt32.self, at: 80) ?? 0
-            self.sizeOfHeapCommit = data.readLittleEndian(UInt32.self, at: 84) ?? 0
-            self.loaderFlags = data.readLittleEndian(UInt32.self, at: 88) ?? 0
-            self.numberOfRvaAndSizes = data.readLittleEndian(UInt32.self, at: 92) ?? 0
+            let isPlus = magic == .pe32Plus
+            self.sizeOfStackReserve = isPlus ? UInt32(clamping: data.readLittleEndian(UInt64.self, at: 72) ?? 0)
+                : (data.readLittleEndian(UInt32.self, at: 72) ?? 0)
+            self.sizeOfStackCommit = isPlus ? UInt32(clamping: data.readLittleEndian(UInt64.self, at: 80) ?? 0)
+                : (data.readLittleEndian(UInt32.self, at: 76) ?? 0)
+            self.sizeOfHeapReserve = isPlus ? UInt32(clamping: data.readLittleEndian(UInt64.self, at: 88) ?? 0)
+                : (data.readLittleEndian(UInt32.self, at: 80) ?? 0)
+            self.sizeOfHeapCommit = isPlus ? UInt32(clamping: data.readLittleEndian(UInt64.self, at: 96) ?? 0)
+                : (data.readLittleEndian(UInt32.self, at: 84) ?? 0)
+            self.loaderFlags = data.readLittleEndian(UInt32.self, at: isPlus ? 104 : 88) ?? 0
+            self.numberOfRvaAndSizes = data.readLittleEndian(UInt32.self, at: isPlus ? 108 : 92) ?? 0
         }
     }
 }

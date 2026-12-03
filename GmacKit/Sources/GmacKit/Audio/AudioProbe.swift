@@ -116,7 +116,7 @@ public struct CoreAudioDeviceProbe: AudioProbe {
             ))
         }
 
-        if device.sampleRate < 22_050 {
+        if device.sampleRate > 0, device.sampleRate < 22_050 {
             findings.append(AudioFinding(
                 id: "low-sample-rate",
                 description: "Low sample rate detected: \(Int(device.sampleRate)) Hz",
@@ -124,7 +124,7 @@ public struct CoreAudioDeviceProbe: AudioProbe {
                 evidence: "Sample rate \(Int(device.sampleRate)) Hz is unusually low (expected >= 44100 Hz)",
                 suggestedAction: "Check if Bluetooth Hands-Free mode is active; switch to A2DP for better quality"
             ))
-        } else if device.sampleRate < 44_100, device.sampleRate > 0 {
+        } else if device.sampleRate >= 22_050, device.sampleRate < 44_100 {
             findings.append(AudioFinding(
                 id: "low-sample-rate",
                 description: "Low sample rate detected: \(Int(device.sampleRate)) Hz",

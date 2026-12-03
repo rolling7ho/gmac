@@ -1,8 +1,9 @@
-import { ChildProcessWithoutNullStreams, spawn } from 'child_process'
+import { type ChildProcessWithoutNullStreams, spawn } from 'child_process'
 import { existsSync } from 'fs'
-import { join, resolve } from 'path'
-import { app } from 'electron'
-import { StdoutLineFramer } from './lineFramer'
+import { dirname, join, resolve } from 'path'
+import { fileURLToPath } from 'url'
+import * as electron from 'electron'
+import { StdoutLineFramer } from './lineFramer.ts'
 import type { BridgeProgressEvent } from '../shared/ipc'
 
 interface PendingRequest {
@@ -14,7 +15,7 @@ interface PendingRequest {
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 25_000
 const LONG_REQUEST_TIMEOUT_MS = 180_000
-const LONG_RUNNING_METHODS = new Set([
+export const LONG_RUNNING_METHODS = new Set([
   'home.launch',
   'engine.install',
   'gptk.install',
@@ -24,7 +25,7 @@ const LONG_RUNNING_METHODS = new Set([
   'bottles.create',
   'diagnostics.export',
   'diagnostics.analyze',
-  'audio.runTest',
+  'audio.test',
   'audio.troubleshoot'
 ])
 const RETRYABLE_READ_METHODS = new Set([
@@ -51,6 +52,7 @@ interface BridgeMessage {
 
 export class GmacBridgeClient {
   private child: ChildProcessWithoutNullStreams | null = null
+  private disposed = false
   private readonly lineFramer = new StdoutLineFramer()
   private cachedBinaryPath: string | null | undefined = undefined
   private cachedEnvOverride: string | undefined = undefined
@@ -113,6 +115,7 @@ export class GmacBridgeClient {
   }
 
   dispose(): void {
+    this.disposed = true
     this.lineFramer.reset()
     if (this.child) {
       this.child.kill()
@@ -131,12 +134,13 @@ export class GmacBridgeClient {
     if (envOverride) {
       candidates.push(envOverride)
     }
-    if (app.isPackaged) {
+    if (electron.app?.isPackaged) {
       candidates.push(join(process.resourcesPath, 'gmac-bridge'))
     }
+    const baseDir = typeof __dirname === 'string' ? __dirname : dirname(fileURLToPath(import.meta.url))
     candidates.push(
-      resolve(__dirname, '../../../GmacKit/.build/release/gmac-bridge'),
-      resolve(__dirname, '../../../GmacKit/.build/debug/gmac-bridge')
+      resolve(baseDir, '../../../GmacKit/.build/release/gmac-bridge'),
+      resolve(baseDir, '../../../GmacKit/.build/debug/gmac-bridge')
     )
 
     let resolved: string | null = null
@@ -152,6 +156,9 @@ export class GmacBridgeClient {
   }
 
   private ensureProcess(): ChildProcessWithoutNullStreams {
+    if (this.disposed) {
+      throw new Error('GmacBridge has been disposed')
+    }
     if (this.child && !this.child.killed && this.child.exitCode === null) {
       return this.child
     }
@@ -167,8 +174,12 @@ export class GmacBridgeClient {
       stdio: ['pipe', 'pipe', 'pipe']
     })
 
+    // Prevent unhandled EPIPE 'error' events on child.stdin from crashing Electron main.
+    spawned.stdin.on('error', () => {})
+
     spawned.stdout.setEncoding('utf8')
     spawned.stdout.on('data', (chunk: string) => {
+      if (this.child !== spawned) return
       this.handleStdoutChunk(chunk)
     })
 
@@ -181,6 +192,7 @@ export class GmacBridgeClient {
     })
 
     spawned.on('error', (error) => {
+      if (this.child !== spawned) return
       this.child = null
       this.lineFramer.reset()
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
@@ -190,6 +202,7 @@ export class GmacBridgeClient {
     })
 
     spawned.on('exit', (code, signal) => {
+      if (this.child !== spawned) return
       this.child = null
       this.lineFramer.reset()
       this.rejectAll(
@@ -224,7 +237,11 @@ export class GmacBridgeClient {
         data: parsed.data
       }
       for (const listener of this.progressListeners) {
-        listener(event)
+        try {
+          listener(event)
+        } catch (err) {
+          console.error('[gmac-bridge] progress listener failed:', err)
+        }
       }
       return
     }

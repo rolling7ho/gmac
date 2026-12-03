@@ -29,48 +29,25 @@ public extension String {
     ///   backslash-escaped newlines in shell are treated as line continuations, which can enable command chaining
     ///   instead of representing literal newlines.
     var esc: String {
-        // First, remove control characters (newlines, tabs, carriage returns, etc.)
-        // These could be used for command injection if present in filenames or arguments
-        var str = self.filter { char in
-            // Allow only printable characters (ASCII 32-126) and extended Unicode
-            // Reject control characters (ASCII 0-31 and 127)
-            guard let ascii = char.asciiValue else {
-                // Non-ASCII characters (Unicode) are allowed
-                return true
-            }
-            return ascii >= 32 && ascii != 127
-        }
-
-        // Escape shell metacharacters
-        let metacharacters = [
-            "\\",
-            "\"",
-            "'",
-            " ",
-            "(",
-            ")",
-            "[",
-            "]",
-            "{",
-            "}",
-            "&",
-            "|",
-            ";",
-            "<",
-            ">",
-            "`",
-            "$",
-            "!",
-            "*",
-            "?",
-            "#",
-            "~",
-            "="
+        let metacharacters: Set<Unicode.Scalar> = [
+            "\\", "\"", "'", " ", "(", ")", "[", "]", "{", "}",
+            "&", "|", ";", "<", ">", "`", "$", "!", "*", "?",
+            "#", "~", "="
         ]
-        for char in metacharacters {
-            str = str.replacingOccurrences(of: char, with: "\\" + char)
+        var result = String.UnicodeScalarView()
+        result.reserveCapacity(unicodeScalars.count)
+        // Walk Unicode scalars rather than Characters so combining marks after
+        // a shell metacharacter (e.g. ";\u{0301}") cannot bypass escaping.
+        for scalar in unicodeScalars {
+            if scalar.isASCII && (scalar.value < 32 || scalar.value == 127) {
+                continue
+            }
+            if metacharacters.contains(scalar) {
+                result.append("\\")
+            }
+            result.append(scalar)
         }
-        return str
+        return String(result)
     }
 }
 
@@ -83,7 +60,12 @@ public extension URL {
         var prettyPath = path(percentEncoded: false)
         prettyPath = prettyPath
             .replacingOccurrences(of: Bundle.main.bundleIdentifier ?? Bundle.gmacBundleIdentifier, with: "Gmac")
-            .replacingOccurrences(of: "/Users/\(NSUserName())", with: "~")
+        let userHome = "/Users/\(NSUserName())"
+        if prettyPath == userHome {
+            prettyPath = "~"
+        } else if prettyPath.hasPrefix(userHome + "/") {
+            prettyPath = "~" + prettyPath.dropFirst(userHome.count)
+        }
         return prettyPath
     }
 
