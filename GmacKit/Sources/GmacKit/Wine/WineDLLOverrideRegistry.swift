@@ -286,6 +286,9 @@ public extension Wine {
     static func registryDocument(for scopes: [(key: String, overrides: [String: String])]) -> String {
         var lines = ["Windows Registry Editor Version 5.00", ""]
         for scope in scopes {
+            guard !scope.key.contains("\r"), !scope.key.contains("\n"),
+                  !scope.key.contains("["), !scope.key.contains("]")
+            else { continue }
             lines.append("[-\(scope.key)]")
             lines.append("")
             let renderable = scope.overrides

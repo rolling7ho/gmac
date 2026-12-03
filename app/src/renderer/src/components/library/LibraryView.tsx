@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import type { BottleSummary, HomeGameItem, LiveStatusSummary } from '../../../../shared/ipc'
 import {
   filterAndSortLibraryGames,
@@ -8,7 +8,8 @@ import {
   isGameLikelyRunning,
   type LibraryFilterMode,
   type LibraryLayoutMode,
-  type LibrarySortMode
+  type LibrarySortMode,
+  type LiveStatusIndex
 } from '../../utils/liveStatus'
 import { GameControllerIcon, SpinnerIcon } from '../icons/OnboardingIcons'
 import { HeartIcon, PlayTriangleIcon, PlusIcon, SearchIcon } from '../icons/SidebarIcons'
@@ -18,6 +19,7 @@ interface LibraryViewProps {
   pcs: BottleSummary[]
   favoriteGameIds: string[]
   liveStatus: LiveStatusSummary | null
+  liveStatusIndex?: LiveStatusIndex | null
   launchingId: string | null
   errorMessage: string | null
   onSelectGame: (gameId: string) => void
@@ -54,11 +56,12 @@ function loadLayoutMode(): LibraryLayoutMode {
   return 'list'
 }
 
-export function LibraryView({
+export const LibraryView = memo(function LibraryView({
   games,
   pcs,
   favoriteGameIds,
   liveStatus,
+  liveStatusIndex,
   launchingId,
   errorMessage,
   onSelectGame,
@@ -91,6 +94,8 @@ export function LibraryView({
     }
   }
 
+  const favoriteSet = useMemo(() => new Set(favoriteGameIds), [favoriteGameIds])
+
   const filteredAndSortedGames = useMemo(
     () =>
       filterAndSortLibraryGames({
@@ -100,9 +105,10 @@ export function LibraryView({
         filterMode,
         spaceFilter,
         favoriteGameIds,
-        liveStatus
+        liveStatus,
+        liveStatusIndex
       }),
-    [games, searchQuery, sortMode, filterMode, spaceFilter, favoriteGameIds, liveStatus]
+    [games, searchQuery, sortMode, filterMode, spaceFilter, favoriteGameIds, liveStatus, liveStatusIndex]
   )
 
   return (
@@ -260,12 +266,14 @@ export function LibraryView({
                   {filteredAndSortedGames.map((game) => {
                     const coverSrc = game.portraitArtworkDataUrl ?? game.artworkDataUrl
                     const isLaunching = launchingId === game.id
-                    const isFavorite = favoriteGameIds.includes(game.id)
-                    const gameRunning = isGameLikelyRunning(
-                      game,
-                      findLiveSpace(liveStatus, game.bottlePath),
-                      games
-                    )
+                    const isFavorite = favoriteSet.has(game.id)
+                    const gameRunning = liveStatusIndex
+                      ? liveStatusIndex.runningGameIds.has(game.id)
+                      : isGameLikelyRunning(
+                          game,
+                          findLiveSpace(liveStatus, game.bottlePath),
+                          games
+                        )
 
                     return (
                       <div
@@ -282,6 +290,8 @@ export function LibraryView({
                               src={coverSrc}
                               alt=""
                               aria-hidden="true"
+                              loading="lazy"
+                              decoding="async"
                               className="h-8 w-8 shrink-0 rounded-[var(--r-xs)] object-cover ring-1 ring-black/10"
                             />
                           ) : (
@@ -381,12 +391,14 @@ export function LibraryView({
                 {filteredAndSortedGames.map((game) => {
                   const coverSrc = game.portraitArtworkDataUrl ?? game.artworkDataUrl
                   const isLaunching = launchingId === game.id
-                  const isFavorite = favoriteGameIds.includes(game.id)
-                  const gameRunning = isGameLikelyRunning(
-                    game,
-                    findLiveSpace(liveStatus, game.bottlePath),
-                    games
-                  )
+                  const isFavorite = favoriteSet.has(game.id)
+                  const gameRunning = liveStatusIndex
+                    ? liveStatusIndex.runningGameIds.has(game.id)
+                    : isGameLikelyRunning(
+                        game,
+                        findLiveSpace(liveStatus, game.bottlePath),
+                        games
+                      )
                   return (
                     <div
                       key={game.id}
@@ -402,6 +414,8 @@ export function LibraryView({
                             <img
                               src={coverSrc}
                               alt={game.name}
+                              loading="lazy"
+                              decoding="async"
                               className="gm-media-zoom h-full w-full object-cover"
                             />
                           ) : (
@@ -498,4 +512,4 @@ export function LibraryView({
       </div>
     </div>
   )
-}
+})

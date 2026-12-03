@@ -127,7 +127,7 @@ final class ProgramPrefixBootstrapTests {
             "env -u WINEDLLOVERRIDES \(Wine.wineBinary.esc) start /unix \(program.url.esc) -windowed"
         ))
         let permissions = try FileManager.default.attributesOfItem(atPath: script.path)[.posixPermissions] as? Int
-        #expect(permissions == 0o755)
+        #expect(permissions == 0o700)
     }
 
     @Test("Run in Terminal creates a missing Wine prefix first")

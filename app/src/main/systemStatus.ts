@@ -1,9 +1,21 @@
-import { execFileSync } from 'child_process'
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
+import { execFile } from 'child_process'
+import { access, readdir, readFile, stat } from 'fs/promises'
 import { homedir } from 'os'
 import { basename, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
+import { promisify } from 'util'
 import type { DiscoveredBottle, SystemStatus } from '../shared/ipc'
+
+const execFileAsync = promisify(execFile)
+
+async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
 
 const GMAC_BUNDLE_ID = 'com.rolling7ho.Gmac'
 const WHISKY_BUNDLE_ID = 'com.isaacmarovitz.Whisky'
@@ -11,16 +23,16 @@ const ROSETTA_RUNTIME_PATH = '/Library/Apple/usr/libexec/oah/libRosettaRuntime'
 
 const plistJsonCache = new Map<string, Record<string, unknown> | null>()
 
-function decodeXmlEntities(text: string): string {
+export function decodeXmlEntities(text: string): string {
   return text
-    .replaceAll('&amp;', '&')
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&quot;', '"')
     .replaceAll('&apos;', "'")
+    .replaceAll('&amp;', '&')
 }
 
-function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
+export function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
   const tokenRegex = /<(\/?)(dict|array|key|string|integer|real|true|false)\s*\/?>/g
   const stack: Array<{ kind: 'dict' | 'array'; value: Record<string, unknown> | unknown[]; pendingKey?: string }> = []
   let root: Record<string, unknown> | null = null
@@ -48,7 +60,9 @@ function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
     const isSelfClosing = match[0].endsWith('/>')
 
     if (tag === 'true' || tag === 'false') {
-      pushValue(tag === 'true')
+      if (!isClosing) {
+        pushValue(tag === 'true')
+      }
       continue
     }
     if (tag === 'dict') {
@@ -111,27 +125,28 @@ function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
   return root
 }
 
-function readPlistAsJson(filePath: string): Record<string, unknown> | null {
+async function readPlistAsJson(filePath: string): Promise<Record<string, unknown> | null> {
   const cached = plistJsonCache.get(filePath)
   if (cached !== undefined) {
     return cached
   }
 
   let parsed: Record<string, unknown> | null = null
-  if (existsSync(filePath)) {
+  if (await pathExists(filePath)) {
     try {
-      const rawBuffer = readFileSync(filePath)
+      const rawBuffer = await readFile(filePath)
       const isBinary = rawBuffer.subarray(0, 6).toString('ascii') === 'bplist'
       if (!isBinary) {
         parsed = parseXmlPlistObject(rawBuffer.toString('utf8'))
       }
       if (!parsed) {
-        const raw = execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', filePath], {
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'ignore']
-        })
-        const value: unknown = JSON.parse(raw)
-        if (typeof value === 'object' && value !== null) {
+        const { stdout } = await execFileAsync(
+          '/usr/bin/plutil',
+          ['-convert', 'json', '-o', '-', filePath],
+          { encoding: 'utf8' }
+        )
+        const value: unknown = JSON.parse(stdout)
+        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
           parsed = value as Record<string, unknown>
         }
       }
@@ -170,8 +185,8 @@ function parseUrlEntry(entry: unknown): string | null {
   return null
 }
 
-function readRegisteredBottlePaths(plistPath: string): string[] {
-  const json = readPlistAsJson(plistPath)
+async function readRegisteredBottlePaths(plistPath: string): Promise<string[]> {
+  const json = await readPlistAsJson(plistPath)
   if (!json || !Array.isArray(json.paths)) {
     return []
   }
@@ -186,16 +201,12 @@ function readRegisteredBottlePaths(plistPath: string): string[] {
   return paths
 }
 
-function isBottleDirectory(dirPath: string): boolean {
-  try {
-    return existsSync(join(dirPath, 'Metadata.plist'))
-  } catch {
-    return false
-  }
+async function isBottleDirectory(dirPath: string): Promise<boolean> {
+  return await pathExists(join(dirPath, 'Metadata.plist'))
 }
 
-function readBottleName(dirPath: string): string {
-  const metadata = readPlistAsJson(join(dirPath, 'Metadata.plist'))
+async function readBottleName(dirPath: string): Promise<string> {
+  const metadata = await readPlistAsJson(join(dirPath, 'Metadata.plist'))
   if (metadata) {
     if (typeof metadata.info === 'object' && metadata.info !== null) {
       const infoName = (metadata.info as { name?: unknown }).name
@@ -210,10 +221,10 @@ function readBottleName(dirPath: string): string {
   return basename(dirPath)
 }
 
-function findNewestDownloadedToolkit(
+async function findNewestDownloadedToolkit(
   downloadsDir: string
-): { file: string; path: string } | null {
-  if (!existsSync(downloadsDir)) {
+): Promise<{ file: string; path: string } | null> {
+  if (!(await pathExists(downloadsDir))) {
     return null
   }
 
@@ -221,7 +232,7 @@ function findNewestDownloadedToolkit(
     let bestFile: { file: string; path: string } | null = null
     let bestMtime = -1
 
-    for (const entry of readdirSync(downloadsDir)) {
+    for (const entry of await readdir(downloadsDir)) {
       const lower = entry.toLowerCase()
       if (!lower.endsWith('.dmg')) {
         continue
@@ -238,7 +249,7 @@ function findNewestDownloadedToolkit(
 
       const fullPath = join(downloadsDir, entry)
       try {
-        const stats = statSync(fullPath)
+        const stats = await stat(fullPath)
         if (stats.isFile() && stats.mtimeMs > bestMtime) {
           bestMtime = stats.mtimeMs
           bestFile = { file: entry, path: fullPath }
@@ -254,21 +265,24 @@ function findNewestDownloadedToolkit(
   }
 }
 
-function findLegacyWhiskyBottles(home: string, gmacRegistryPlist: string): DiscoveredBottle[] {
+async function findLegacyWhiskyBottles(
+  home: string,
+  gmacRegistryPlist: string
+): Promise<DiscoveredBottle[]> {
   const legacyContainer = join(home, 'Library', 'Containers', WHISKY_BUNDLE_ID)
-  if (!existsSync(legacyContainer)) {
+  if (!(await pathExists(legacyContainer))) {
     return []
   }
 
-  const existingGmac = new Set(readRegisteredBottlePaths(gmacRegistryPlist))
+  const existingGmac = new Set(await readRegisteredBottlePaths(gmacRegistryPlist))
   const candidates: string[] = []
 
-  candidates.push(...readRegisteredBottlePaths(join(legacyContainer, 'BottleVM.plist')))
+  candidates.push(...(await readRegisteredBottlePaths(join(legacyContainer, 'BottleVM.plist'))))
 
   const legacyBottlesDir = join(legacyContainer, 'Bottles')
-  if (existsSync(legacyBottlesDir)) {
+  if (await pathExists(legacyBottlesDir)) {
     try {
-      for (const entry of readdirSync(legacyBottlesDir)) {
+      for (const entry of await readdir(legacyBottlesDir)) {
         candidates.push(resolve(join(legacyBottlesDir, entry)))
       }
     } catch {
@@ -284,12 +298,12 @@ function findLegacyWhiskyBottles(home: string, gmacRegistryPlist: string): Disco
       continue
     }
     seen.add(candidate)
-    if (!isBottleDirectory(candidate)) {
+    if (!(await isBottleDirectory(candidate))) {
       continue
     }
     bottles.push({
       id: candidate,
-      name: readBottleName(candidate),
+      name: await readBottleName(candidate),
       path: candidate
     })
   }
@@ -297,13 +311,13 @@ function findLegacyWhiskyBottles(home: string, gmacRegistryPlist: string): Disco
   return bottles.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-function detectSteamInstalled(home: string, gmacRegistryPlist: string): boolean {
-  const candidateDirs = new Set<string>(readRegisteredBottlePaths(gmacRegistryPlist))
+async function detectSteamInstalled(home: string, gmacRegistryPlist: string): Promise<boolean> {
+  const candidateDirs = new Set<string>(await readRegisteredBottlePaths(gmacRegistryPlist))
   const gmacBottlesDir = join(home, 'Library', 'Containers', GMAC_BUNDLE_ID, 'Bottles')
 
-  if (existsSync(gmacBottlesDir)) {
+  if (await pathExists(gmacBottlesDir)) {
     try {
-      for (const entry of readdirSync(gmacBottlesDir)) {
+      for (const entry of await readdir(gmacBottlesDir)) {
         candidateDirs.add(resolve(join(gmacBottlesDir, entry)))
       }
     } catch {
@@ -313,7 +327,7 @@ function detectSteamInstalled(home: string, gmacRegistryPlist: string): boolean 
 
   for (const bottlePath of candidateDirs) {
     const steamExe = join(bottlePath, 'drive_c', 'Program Files (x86)', 'Steam', 'steam.exe')
-    if (existsSync(steamExe)) {
+    if (await pathExists(steamExe)) {
       return true
     }
   }
@@ -321,10 +335,10 @@ function detectSteamInstalled(home: string, gmacRegistryPlist: string): boolean 
   return false
 }
 
-export function getSystemStatus(): SystemStatus {
+export async function getSystemStatus(): Promise<SystemStatus> {
   plistJsonCache.clear()
   const home = homedir()
-  const detectedToolkit = findNewestDownloadedToolkit(join(home, 'Downloads'))
+  const detectedToolkit = await findNewestDownloadedToolkit(join(home, 'Downloads'))
 
   if (process.env.GMAC_FRESH_INSTALL === '1') {
     return {
@@ -341,18 +355,26 @@ export function getSystemStatus(): SystemStatus {
   const librariesDir = join(home, 'Library', 'Application Support', GMAC_BUNDLE_ID, 'Libraries')
   const gmacRegistryPlist = join(home, 'Library', 'Containers', GMAC_BUNDLE_ID, 'BottleVM.plist')
 
-  const rosettaInstalled = existsSync(ROSETTA_RUNTIME_PATH)
+  const [
+    rosettaInstalled,
+    hasVersionPlist,
+    hasWine64,
+    hasDxgi,
+    hasD3dShared,
+    legacyWhiskyBottles,
+    steamInstalled
+  ] = await Promise.all([
+    pathExists(ROSETTA_RUNTIME_PATH),
+    pathExists(join(librariesDir, 'WhiskyWineVersion.plist')),
+    pathExists(join(librariesDir, 'Wine', 'bin', 'wine64')),
+    pathExists(join(librariesDir, 'Wine', 'lib', 'wine', 'x86_64-unix', 'dxgi.so')),
+    pathExists(join(librariesDir, 'Wine', 'lib', 'external', 'libd3dshared.dylib')),
+    findLegacyWhiskyBottles(home, gmacRegistryPlist),
+    detectSteamInstalled(home, gmacRegistryPlist)
+  ])
 
-  const engineInstalled =
-    existsSync(join(librariesDir, 'WhiskyWineVersion.plist')) &&
-    existsSync(join(librariesDir, 'Wine', 'bin', 'wine64'))
-
-  const toolkitInstalled =
-    existsSync(join(librariesDir, 'Wine', 'lib', 'wine', 'x86_64-unix', 'dxgi.so')) &&
-    existsSync(join(librariesDir, 'Wine', 'lib', 'external', 'libd3dshared.dylib'))
-
-  const legacyWhiskyBottles = findLegacyWhiskyBottles(home, gmacRegistryPlist)
-  const steamInstalled = detectSteamInstalled(home, gmacRegistryPlist)
+  const engineInstalled = hasVersionPlist && hasWine64
+  const toolkitInstalled = hasDxgi && hasD3dShared
 
   return {
     rosettaInstalled,

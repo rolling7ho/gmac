@@ -248,7 +248,9 @@ public enum WhiskyBuildMigration {
     /// has byte offsets that a text replacement would break.
     static func rewritePlist(at url: URL, old: String, new: String) throws {
         let data = try Data(contentsOf: url)
-        guard data.range(of: Data(old.utf8)) != nil else { return }
+        let hasUTF8 = data.range(of: Data(old.utf8)) != nil
+        let hasUTF16BE = old.data(using: .utf16BigEndian).map { data.range(of: $0) != nil } ?? false
+        guard hasUTF8 || hasUTF16BE else { return }
         var format = PropertyListSerialization.PropertyListFormat.xml
         let object = try PropertyListSerialization.propertyList(from: data, format: &format)
         let updated = try PropertyListSerialization.data(

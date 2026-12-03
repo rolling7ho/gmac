@@ -126,7 +126,11 @@ plutil -lint "$PLIST"
 #    quarantine and other xattrs out of the shipped archive.
 OUT="$WORKDIR/Libraries-v$NEW_VERSION.tar.gz"
 rm -f "$WORKDIR/Libraries.tar.gz"
-( cd "$WORKDIR" && COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT" Libraries )
+if command -v pigz >/dev/null 2>&1; then
+  ( cd "$WORKDIR" && COPYFILE_DISABLE=1 tar --no-xattrs -I pigz -cf "$OUT" Libraries )
+else
+  ( cd "$WORKDIR" && COPYFILE_DISABLE=1 tar --no-xattrs -czf "$OUT" Libraries )
+fi
 
 DIGEST="$(shasum -a 256 "$OUT" | awk '{print $1}')"
 cat <<SUMMARY

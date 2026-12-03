@@ -21,7 +21,7 @@
     "start": "electron-vite preview",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
-    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "typecheck": "node -e \"const {spawnSync}=require('child_process');const r=Promise.all(['typecheck:node','typecheck:web'].map(s=>new Promise(res=>{const c=require('child_process').spawn('npm',['run',s],{stdio:'inherit'});c.on('exit',code=>res(code??1));})));r.then(codes=>process.exit(codes.some(c=>c!==0)?1:0))\"",
     "test": "node --no-warnings --test \"src/**/*.test.ts\""
   },
   "dependencies": {

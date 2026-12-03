@@ -273,8 +273,18 @@ extension BridgeRouter {
     }
 
     private static func isVersion(_ candidate: String, newerThan current: String) -> Bool {
-        let lhs = candidate.split(separator: ".").compactMap { Int($0) }
-        let rhs = current.split(separator: ".").compactMap { Int($0) }
+        func parseComponents(_ version: String) -> [Int] {
+            var trimmed = version.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.hasPrefix("v") || trimmed.hasPrefix("V") {
+                trimmed.removeFirst()
+            }
+            return trimmed.split(separator: ".").map { component in
+                let digits = component.prefix(while: \.isNumber)
+                return Int(digits) ?? 0
+            }
+        }
+        let lhs = parseComponents(candidate)
+        let rhs = parseComponents(current)
         let count = max(lhs.count, rhs.count)
         for index in 0 ..< count {
             let left = index < lhs.count ? lhs[index] : 0
@@ -301,7 +311,7 @@ extension BridgeRouter {
         let fitBelowNotch = defaults.bool(forKey: WineGameMode.fitBelowNotchDefaultsKey)
         let defaultGraphicsBackend = defaults.string(forKey: "defaultGraphicsBackend") ?? "recommended"
         let logRetentionDays = defaults.object(forKey: "logRetentionDays") as? Int ?? 7
-        let autoCheckAppUpdates = defaults.bool(forKey: "SUEnableAutomaticChecks")
+        let autoCheckAppUpdates = defaults.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true
         let autoCheckEngineUpdates = defaults.object(forKey: "checkGmacWineUpdates") as? Bool ?? true
 
         return .object([

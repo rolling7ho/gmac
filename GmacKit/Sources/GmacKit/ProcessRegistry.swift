@@ -83,13 +83,15 @@ public final class ProcessRegistry: @unchecked Sendable {
             hasher.combine(launchTime)
             hasher.combine(bottleURL)
             hasher.combine(programName)
+            hasher.combine(processIdentity)
         }
 
         public static func == (lhs: ProcessInfo, rhs: ProcessInfo) -> Bool {
             lhs.pid == rhs.pid &&
                 lhs.launchTime == rhs.launchTime &&
                 lhs.bottleURL == rhs.bottleURL &&
-                lhs.programName == rhs.programName
+                lhs.programName == rhs.programName &&
+                lhs.processIdentity == rhs.processIdentity
         }
     }
 
@@ -196,8 +198,6 @@ public final class ProcessRegistry: @unchecked Sendable {
     }
 
     /// Returns all active processes across all bottles.
-    ///
-    /// - Returns: Dictionary mapping bottle URLs to process sets
     public func getAllProcesses() -> [URL: Set<ProcessInfo>] {
         lock.lock()
         defer { lock.unlock() }
@@ -205,12 +205,6 @@ public final class ProcessRegistry: @unchecked Sendable {
     }
 
     /// Returns the number of active processes for a specific bottle.
-    ///
-    /// This is more efficient than ``getProcesses(for:)`` when only the count
-    /// is needed (e.g. for badge indicators).
-    ///
-    /// - Parameter bottle: The bottle to query.
-    /// - Returns: The number of tracked processes for the bottle.
     public func getProcessCount(for bottle: Bottle) -> Int {
         lock.lock()
         defer { lock.unlock() }
@@ -218,12 +212,6 @@ public final class ProcessRegistry: @unchecked Sendable {
     }
 
     /// Returns the number of active processes for a bottle identified by URL.
-    ///
-    /// Use this overload from non-`@MainActor` contexts where a ``Bottle``
-    /// reference is unavailable.
-    ///
-    /// - Parameter bottleURL: The URL of the bottle to query.
-    /// - Returns: The number of tracked processes for the bottle.
     public func getProcessCount(for bottleURL: URL) -> Int {
         lock.lock()
         defer { lock.unlock() }
@@ -231,9 +219,6 @@ public final class ProcessRegistry: @unchecked Sendable {
     }
 
     /// Returns whether any active processes exist for a bottle identified by URL.
-    ///
-    /// - Parameter bottleURL: The URL of the bottle to check.
-    /// - Returns: `true` if the bottle has at least one tracked process.
     public func hasActiveProcesses(for bottleURL: URL) -> Bool {
         getProcessCount(for: bottleURL) > 0
     }
@@ -241,22 +226,12 @@ public final class ProcessRegistry: @unchecked Sendable {
     // MARK: - Cleanup
 
     /// Cleans up all processes across all bottles.
-    ///
-    /// This method attempts graceful shutdown first (SIGTERM), waits for a timeout,
-    /// then optionally force kills (SIGKILL) if processes are still running.
-    ///
-    /// - Parameters:
-    ///   - bottles: Array of bottles to check for processes to clean up
-    ///   - force: If true, force kills processes after timeout. If false, only attempts graceful shutdown.
     public func cleanupAll(bottles: [Bottle], force: Bool) async {
-        let allProcesses = getAllProcesses()
-
-        for (bottleURL, _) in allProcesses {
+        for (bottleURL, _) in getAllProcesses() {
             guard let bottle = bottles.first(where: { $0.url == bottleURL }) else {
                 logger.warning("Bottle not found for cleanup: \(bottleURL.path)")
                 continue
             }
-
             await cleanup(for: bottle, force: force)
         }
     }
@@ -310,10 +285,21 @@ public final class ProcessRegistry: @unchecked Sendable {
             await waitUntilGone(remainingProcesses.map(\.pid), timeout: 1)
         }
 
-        // Clear registry for this bottle
-        clearRegistry(for: bottle.url)
+        // Only remove processes that are no longer alive; preserve any surviving
+        // processes (e.g. when force == false) and keep the display wake assertion.
+        pruneDeadProcesses(for: bottle.url)
 
         logger.info("Completed cleanup for bottle '\(bottle.url.lastPathComponent)'")
+    }
+
+    private func pruneDeadProcesses(for bottleURL: URL) {
+        lock.lock()
+        if var current = activeProcesses[bottleURL] {
+            current = current.filter { Self.isAlive(pid: $0.pid) }
+            activeProcesses[bottleURL] = current.isEmpty ? nil : current
+        }
+        releaseDisplayWakeAssertionIfIdleLocked()
+        lock.unlock()
     }
 
     /// Clears the registry for a specific bottle URL.

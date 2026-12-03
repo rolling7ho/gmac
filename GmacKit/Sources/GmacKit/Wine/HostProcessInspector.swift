@@ -31,6 +31,7 @@ public enum HostProcessInspector {
     }
 
     private static let cache = SnapshotCache()
+    private static let canonicalPathCache = CanonicalPathCache()
     /// Default snapshot cache lifetime in seconds.
     public static let defaultTTL: TimeInterval = 0.25
 
@@ -107,16 +108,27 @@ public enum HostProcessInspector {
         return sawUnknownPrefix ? nil : false
     }
 
-    private static func isWineserverEntry(_ entry: Entry) -> Bool {
+    static func isWineserverEntry(_ entry: Entry) -> Bool {
         entry.execPath.hasSuffix("/wineserver") || entry.commandLine.contains("/bin/wineserver")
     }
 
-    private static func canonicalPath(_ url: URL) -> String {
-        var path = url.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
-        if path.count > 1, path.hasSuffix("/") {
-            path.removeLast()
+    static func canonicalPath(_ url: URL) -> String {
+        canonicalPath(url.path(percentEncoded: false))
+    }
+
+    static func canonicalPath(_ rawPath: String) -> String {
+        canonicalPathCache.resolve(rawPath)
+    }
+
+    private static func isCandidateWineProcess(execPath: String, argv0: String) -> Bool {
+        let lowerExec = execPath.lowercased()
+        if lowerExec.hasSuffix("/wineserver") || lowerExec.hasSuffix("/wine") || lowerExec.hasSuffix("/wine64")
+            || lowerExec.hasSuffix("/wine-preloader") || lowerExec.hasSuffix("/wine64-preloader")
+            || lowerExec.contains("/wine") {
+            return true
         }
-        return path
+        let lowerArgv0 = argv0.lowercased()
+        return lowerArgv0.hasSuffix(".exe") || lowerArgv0.contains("wine") || lowerArgv0.contains("steam")
     }
 
     /// Reads all host PIDs and their `KERN_PROCARGS2` metadata in a single pass.
@@ -189,9 +201,26 @@ public enum HostProcessInspector {
             return nil
         }
 
-        let args = readArgv(buffer: buffer, size: size, argc: argc, cursor: &cursor)
-        guard let argv0 = args.first else {
+        guard let argv0 = readFirstArgv(buffer: buffer, size: size, cursor: &cursor) else {
             return nil
+        }
+
+        // Skip remaining argv parsing and environment scanning for non-Wine host processes.
+        guard isCandidateWineProcess(execPath: execPath, argv0: argv0) else {
+            return Entry(
+                pid: pid,
+                execPath: execPath,
+                argv0: argv0,
+                commandLine: argv0,
+                winePrefix: nil
+            )
+        }
+
+        var args: [String] = [argv0]
+        if argc > 1 {
+            args.reserveCapacity(min(Int(argc), 16))
+            let tail = readArgv(buffer: buffer, size: size, argc: argc - 1, cursor: &cursor)
+            args.append(contentsOf: tail)
         }
         let winePrefix = readWinePrefixEnv(buffer: buffer, size: size, cursor: &cursor)
 
@@ -202,6 +231,22 @@ public enum HostProcessInspector {
             commandLine: args.joined(separator: " "),
             winePrefix: winePrefix
         )
+    }
+
+    private static func readFirstArgv(
+        buffer: [UInt8],
+        size: Int,
+        cursor: inout Int
+    ) -> String? {
+        let start = cursor
+        while cursor < size, buffer[cursor] != 0 {
+            cursor += 1
+        }
+        let text = cursor > start ? String(bytes: buffer[start ..< cursor], encoding: .utf8) : nil
+        if cursor < size {
+            cursor += 1
+        }
+        return text
     }
 
     private static func readNullTerminatedUTF8(
@@ -265,129 +310,53 @@ public enum HostProcessInspector {
         }
         return nil
     }
+}
 
-    private final class SnapshotCache: @unchecked Sendable {
-        private let lock = NSLock()
-        private var stored: [Entry] = []
-        private var storedAt = Date.distantPast
+private final class SnapshotCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [HostProcessInspector.Entry] = []
+    private var storedAt = Date.distantPast
 
-        func entries(youngerThan maxAge: TimeInterval) -> [Entry]? {
-            lock.lock()
-            defer { lock.unlock() }
-            guard Date().timeIntervalSince(storedAt) < maxAge else {
-                return nil
-            }
-            return stored
+    func entries(youngerThan maxAge: TimeInterval) -> [HostProcessInspector.Entry]? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard Date().timeIntervalSince(storedAt) < maxAge else {
+            return nil
         }
+        return stored
+    }
 
-        func store(_ entries: [Entry]) {
-            lock.lock()
-            defer { lock.unlock() }
-            stored = entries
-            storedAt = Date()
-        }
+    func store(_ entries: [HostProcessInspector.Entry]) {
+        lock.lock()
+        defer { lock.unlock() }
+        stored = entries
+        storedAt = Date()
     }
 }
 
-extension HostProcessInspector {
-    /// Background Wine system processes spawned automatically during `wineserver` boot.
-    public static let wineSystemDaemons: Set<String> = [
-        "services.exe",
-        "winedevice.exe",
-        "plugplay.exe",
-        "svchost.exe",
-        "rpcss.exe",
-        "explorer.exe",
-        "conhost.exe",
-        "tabtip.exe"
-    ]
+private final class CanonicalPathCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cache: [String: String] = [:]
 
-    /// Returns the number of running Wine `.exe` processes on the host,
-    /// optionally scoped to `bottleURL`.
-    public static func runningWineExeCount(
-        inBottleAt bottleURL: URL? = nil,
-        maxAge: TimeInterval = defaultTTL
-    ) -> Int {
-        countWineExes(inBottleAt: bottleURL, maxAge: maxAge, excluding: [])
-    }
-
-    /// Returns the number of running user/game Wine `.exe` processes on the host,
-    /// excluding background Wine system daemons such as `services.exe` and `winedevice.exe`.
-    public static func runningUserWineExeCount(
-        inBottleAt bottleURL: URL? = nil,
-        maxAge: TimeInterval = defaultTTL
-    ) -> Int {
-        countWineExes(inBottleAt: bottleURL, maxAge: maxAge, excluding: wineSystemDaemons)
-    }
-
-    /// Returns the filenames (preserving case, sorted alphabetically) of running
-    /// user/game Wine `.exe` processes on the host, excluding background Wine
-    /// system daemons such as `services.exe` and `winedevice.exe`.
-    public static func runningUserWineExeNames(
-        inBottleAt bottleURL: URL? = nil,
-        maxAge: TimeInterval = defaultTTL
-    ) -> [String] {
-        let names = wineExeImageNames(
-            inBottleAt: bottleURL,
-            maxAge: maxAge,
-            excluding: wineSystemDaemons
-        )
-        return Array(Set(names)).sorted {
-            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+    func resolve(_ rawPath: String) -> String {
+        lock.lock()
+        if let existing = cache[rawPath] {
+            lock.unlock()
+            return existing
         }
-    }
+        lock.unlock()
 
-    /// Returns PIDs of running `steam.exe` and `steamwebhelper.exe` processes from the host snapshot.
-    public static func steamProcessIDs(
-        maxAge: TimeInterval = defaultTTL
-    ) -> (steam: Set<pid_t>, webHelper: Set<pid_t>) {
-        var steam: Set<pid_t> = []
-        var webHelper: Set<pid_t> = []
-        for entry in snapshot(maxAge: maxAge) {
-            let lower = entry.argv0.lowercased()
-            let image = lower.split { $0 == "\\" || $0 == "/" }.last ?? Substring(lower)
-            if image == "steam.exe" {
-                steam.insert(entry.pid)
-            } else if image == "steamwebhelper.exe" {
-                webHelper.insert(entry.pid)
-            }
+        var path = URL(filePath: rawPath).standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+        if path.count > 1, path.hasSuffix("/") {
+            path.removeLast()
         }
-        return (steam, webHelper)
-    }
 
-    private static func countWineExes(
-        inBottleAt bottleURL: URL?,
-        maxAge: TimeInterval,
-        excluding ignoredImages: Set<String>
-    ) -> Int {
-        wineExeImageNames(
-            inBottleAt: bottleURL,
-            maxAge: maxAge,
-            excluding: ignoredImages
-        ).count
-    }
-
-    private static func wineExeImageNames(
-        inBottleAt bottleURL: URL?,
-        maxAge: TimeInterval,
-        excluding ignoredImages: Set<String>
-    ) -> [String] {
-        let targetPrefix = bottleURL.map(canonicalPath)
-        return snapshot(maxAge: maxAge).compactMap { entry in
-            let lowerArgv0 = entry.argv0.lowercased()
-            guard lowerArgv0.hasSuffix(".exe") else { return nil }
-            let imageName = entry.argv0.split { $0 == "\\" || $0 == "/" }.last.map(String.init) ?? entry.argv0
-            if !ignoredImages.isEmpty, ignoredImages.contains(imageName.lowercased()) {
-                return nil
-            }
-            if let targetPrefix {
-                guard let rawPrefix = entry.winePrefix, !rawPrefix.isEmpty,
-                      canonicalPath(URL(filePath: rawPrefix)) == targetPrefix
-                else {
-                    return nil
-                }
-            }
-            return imageName
+        lock.lock()
+        if cache.count > 512 {
+            cache.removeAll(keepingCapacity: true)
         }
+        cache[rawPath] = path
+        lock.unlock()
+        return path
     }
 }

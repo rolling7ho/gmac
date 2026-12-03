@@ -27,11 +27,11 @@
 
 import fnmatch
 import html
+import json
 import os
 import re
 import subprocess
 import sys
-import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PAGES = os.path.join(ROOT, "dist", "pages")
@@ -39,7 +39,35 @@ OUT = os.path.join(PAGES, "docs")
 SITE_BASE = "https://rolling7ho.github.io/gmac"
 REPO = "rolling7ho/gmac"
 BRANCH = "main"
-MARKED = ["npx", "--yes", "marked@18.3.0", "--gfm"]
+MARKED_BATCH_SCRIPT = r"""
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+
+const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+let markedBin = null;
+for (const dir of pathDirs) {
+  const candidate = path.join(dir, 'marked');
+  if (fs.existsSync(candidate)) {
+    markedBin = fs.realpathSync(candidate);
+    break;
+  }
+}
+if (!markedBin) {
+  throw new Error('marked binary not found on PATH');
+}
+const req = createRequire(markedBin);
+const markedEntry = req.resolve('marked');
+const { marked } = await import(pathToFileURL(markedEntry).href);
+
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const output = {};
+for (const [key, markdown] of Object.entries(input)) {
+  output[key] = marked.parse(markdown, { gfm: true });
+}
+process.stdout.write(JSON.stringify(output));
+""".strip()
 
 # Target locations mirrored into dist/pages/docs/.
 # Adding a Markdown file to a watched folder publishes it on the next build;
@@ -439,6 +467,7 @@ def extract_summary(text):
 
 def discover_docs():
     discovered = []
+    raw_texts = {}
     seen_paths = set()
     seen_slugs = {}
 
@@ -476,12 +505,13 @@ def discover_docs():
 
             with open(full_path, encoding="utf-8") as handle:
                 text = handle.read()
+            raw_texts[rel_path] = text
             title = extract_title(text, rel_path)
             summary = extract_summary(text)
             discovered.append((slug, title, rel_path, group, summary))
 
     by_path = {path: slug for slug, _, path, _, _ in discovered}
-    return discovered, by_path
+    return discovered, by_path, raw_texts
 
 
 def resolve_href(href, doc_path, by_path):
@@ -520,16 +550,18 @@ def rewrite_urls(body, doc_path, by_path):
     return re.sub(r'src="([^"]+)"', src_repl, body)
 
 
-def render(markdown_text, doc_path):
-    with tempfile.TemporaryDirectory() as tmp:
-        source = os.path.join(tmp, "in.md")
-        target = os.path.join(tmp, "out.html")
-        with open(source, "w", encoding="utf-8") as handle:
-            handle.write(markdown_text)
-        subprocess.run(MARKED + ["-i", source, "-o", target], check=True,
-                       stdout=subprocess.DEVNULL)
-        with open(target, encoding="utf-8") as handle:
-            return handle.read()
+def render_batch(markdown_by_path):
+    if not markdown_by_path:
+        return {}
+    proc = subprocess.run(
+        ["npx", "--yes", "-p", "marked@18.3.0", "-c", "node --input-type=module -e \"$GMAC_MARKED_SCRIPT\""],
+        input=json.dumps(markdown_by_path),
+        text=True,
+        capture_output=True,
+        check=True,
+        env={**os.environ, "GMAC_MARKED_SCRIPT": MARKED_BATCH_SCRIPT},
+    )
+    return json.loads(proc.stdout)
 
 
 ALERT_LABELS = {
@@ -640,13 +672,8 @@ def enhance_markdown_html(body):
     return wrap_code_blocks(body), headings
 
 
-def build_page(slug, title, path, group, by_path):
-    with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
-        raw_text = handle.read()
-    text = strip_leading_hero(raw_text)
-    text = drop_badges(text)
-    text = drop_h1(text)
-    body, headings = enhance_markdown_html(rewrite_urls(render(text, path), path, by_path))
+def build_page(slug, title, path, group, by_path, raw_text, rendered_html):
+    body, headings = enhance_markdown_html(rewrite_urls(rendered_html, path, by_path))
     safe_markdown = re.sub(r"</(script)", r"<\/\1", raw_text, flags=re.IGNORECASE)
     return TEMPLATE.format(title=html.escape(title), slug=slug, group=html.escape(group),
                            body=body, toc=build_toc(headings), copy_page=COPY_PAGE_HTML,
@@ -701,11 +728,20 @@ def build_sitemap(docs):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    docs, by_path = discover_docs()
+    docs, by_path, raw_texts = discover_docs()
+    prepared = {
+        path: drop_h1(drop_badges(strip_leading_hero(raw_texts[path])))
+        for _, _, path, _, _ in docs
+    }
+    try:
+        rendered_by_path = render_batch(prepared)
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+        sys.exit("marked is unavailable. Install node and ensure npx can fetch marked@18.3.0.")
+
     written = {"index.html"}
 
     for slug, title, path, group, _ in docs:
-        page = build_page(slug, title, path, group, by_path)
+        page = build_page(slug, title, path, group, by_path, raw_texts[path], rendered_by_path[path])
         filename = f"{slug}.html"
         with open(os.path.join(OUT, filename), "w", encoding="utf-8") as handle:
             handle.write(page)
@@ -725,9 +761,4 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        subprocess.run(MARKED + ["--help"], check=True, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.CalledProcessError):
-        sys.exit("marked is unavailable. Install node and ensure npx can fetch marked@18.3.0.")
     main()

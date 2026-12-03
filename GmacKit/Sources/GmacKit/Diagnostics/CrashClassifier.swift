@@ -40,8 +40,11 @@ import Foundation
 /// let diagnosis = classifier.classify(log: wineLogOutput, exitCode: exitCode)
 /// ```
 public struct CrashClassifier: Sendable {
+    /// Shared classifier instance backed by precompiled bundled patterns.
+    public static let shared = CrashClassifier()
+
     /// Compiled patterns ready for matching.
-    private var patterns: [CrashPattern]
+    private let patterns: [CrashPattern]
 
     /// Available remediation actions keyed by ID.
     private let remediations: [String: RemediationAction]
@@ -54,11 +57,15 @@ public struct CrashClassifier: Sendable {
     ///   - patterns: Array of crash patterns to match against.
     ///   - remediations: Dictionary of remediation actions keyed by ID.
     public init(patterns: [CrashPattern], remediations: [String: RemediationAction]) {
-        var compiled = patterns
-        for index in compiled.indices {
-            compiled[index].compileRegex()
+        if patterns.allSatisfy(\.hasCompiledRegex) {
+            self.patterns = patterns
+        } else {
+            var compiled = patterns
+            for index in compiled.indices {
+                compiled[index].compileRegex()
+            }
+            self.patterns = compiled
         }
-        self.patterns = compiled
         self.remediations = remediations
     }
 
@@ -79,18 +86,17 @@ public struct CrashClassifier: Sendable {
     /// - Returns: A ``CrashDiagnosis`` containing all matches, category counts,
     ///   and applicable remediation IDs.
     public func classify(log: String, exitCode: Int32? = nil) -> CrashDiagnosis {
-        let lines = log.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let lines = log.split(separator: "\n", omittingEmptySubsequences: false)
         var allMatches: [DiagnosisMatch] = []
-        var mutablePatterns = patterns
 
         // Step 1-2: Scan each line against all patterns
         for (lineIndex, line) in lines.enumerated() {
-            for patternIndex in mutablePatterns.indices {
-                if let patternMatch = mutablePatterns[patternIndex].match(line: line) {
+            for pattern in patterns {
+                if let patternMatch = pattern.matchCompiled(line: line) {
                     let diagMatch = DiagnosisMatch(
-                        pattern: mutablePatterns[patternIndex],
+                        pattern: pattern,
                         lineIndex: lineIndex,
-                        lineText: line,
+                        lineText: String(line),
                         captures: patternMatch.captures
                     )
                     allMatches.append(diagMatch)

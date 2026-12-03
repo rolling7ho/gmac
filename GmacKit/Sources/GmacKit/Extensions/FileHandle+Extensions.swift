@@ -157,6 +157,18 @@ extension FileHandle {
         static let maxEnvironmentKeysToLog = 200
     }
 
+    func readBytes(at offset: UInt64, count: Int) -> Data? {
+        guard count > 0 else {
+            return Data()
+        }
+        do {
+            try self.seek(toOffset: offset)
+            return try self.read(upToCount: count)
+        } catch {
+            return nil
+        }
+    }
+
     func extract<T>(_ type: T.Type, offset: UInt64 = 0) -> T? {
         do {
             try self.seek(toOffset: offset)
@@ -257,5 +269,27 @@ extension FileHandle {
         }
 
         writeWineLog(line: header)
+    }
+}
+
+extension Data {
+    func readLittleEndian<T: FixedWidthInteger>(_ type: T.Type, at offset: Int) -> T? {
+        let size = MemoryLayout<T>.size
+        guard offset >= 0, count - offset >= size else {
+            return nil
+        }
+        return withUnsafeBytes { raw in
+            T(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: T.self))
+        }
+    }
+
+    func readBigEndian<T: FixedWidthInteger>(_ type: T.Type, at offset: Int) -> T? {
+        let size = MemoryLayout<T>.size
+        guard offset >= 0, count - offset >= size else {
+            return nil
+        }
+        return withUnsafeBytes { raw in
+            T(bigEndian: raw.loadUnaligned(fromByteOffset: offset, as: T.self))
+        }
     }
 }

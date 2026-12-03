@@ -41,7 +41,7 @@ public struct CrashLogCheck: TroubleshootingCheck {
 
         let logText: String
         do {
-            logText = try String(contentsOf: logURL, encoding: .utf8)
+            logText = try Wine.classificationWindow(of: logURL) ?? ""
         } catch {
             return CheckResult(
                 outcome: .error,
@@ -51,8 +51,7 @@ public struct CrashLogCheck: TroubleshootingCheck {
             )
         }
 
-        let classifier = CrashClassifier()
-        let diagnosis = classifier.classify(log: logText, exitCode: context.preflight.lastExitCode)
+        let diagnosis = CrashClassifier.shared.classify(log: logText, exitCode: context.preflight.lastExitCode)
 
         if diagnosis.isEmpty {
             return CheckResult(

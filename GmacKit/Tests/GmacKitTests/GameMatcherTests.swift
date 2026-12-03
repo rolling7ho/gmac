@@ -340,4 +340,23 @@ final class GameMatcherTests: XCTestCase {
         XCTAssertEqual(upperIds, lowerIds, "Case should not affect search results")
         XCTAssertEqual(lowerIds, mixedIds, "Case should not affect search results")
     }
+
+    func testIndexedBestMatchAndSearchThroughput() {
+        let entries = GameDBLoader.loadDefaults()
+        let meta = ProgramMetadata(exeName: "eldenring.exe", steamAppId: 1_245_620)
+        let exeOnlyMeta = ProgramMetadata(exeName: "eldenring.exe")
+        let clock = ContinuousClock()
+        var matched: MatchResult?
+        var searched: [GameDBEntry] = []
+        let elapsed = clock.measure {
+            for _ in 0 ..< 500 {
+                matched = GameMatcher.bestMatch(metadata: meta, against: entries)
+                _ = GameMatcher.bestMatch(metadata: exeOnlyMeta, against: entries)
+                searched = GameMatcher.searchEntries("elden ring", in: entries)
+            }
+        }
+        XCTAssertEqual(matched?.entry.steamAppId, 1_245_620)
+        XCTAssertFalse(searched.isEmpty)
+        print("BENCHMARK GameMatcher500x: \(elapsed)")
+    }
 }

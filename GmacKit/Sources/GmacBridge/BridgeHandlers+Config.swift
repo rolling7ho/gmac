@@ -92,13 +92,17 @@ extension BridgeRouter {
             throw BridgeError.invalidParams("Missing Space path.")
         }
         let targetCanonical = Self.canonicalBottlePath(URL(filePath: rawPath))
-        var bottlesList = BottleData()
-        let bottles = bottlesList.loadBottles()
-        guard let bottle = bottles.first(where: { Self.canonicalBottlePath($0.url) == targetCanonical })
+        let bottlePaths = BottleData().paths
+        guard let matchedURL = bottlePaths.first(where: { Self.canonicalBottlePath($0) == targetCanonical })
         else {
             throw BridgeError.operationFailed("Space not found.")
         }
-        return bottle
+        let metadataPath = matchedURL
+            .appending(path: "Metadata")
+            .appendingPathExtension("plist")
+            .path(percentEncoded: false)
+        let isAvailable = FileManager.default.fileExists(atPath: metadataPath)
+        return Bottle(bottleUrl: matchedURL, isAvailable: isAvailable)
     }
 
     @MainActor

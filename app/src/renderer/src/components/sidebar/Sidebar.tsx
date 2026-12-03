@@ -1,6 +1,7 @@
 import {
   Suspense,
   lazy,
+  memo,
   useEffect,
   useMemo,
   useRef,
@@ -11,7 +12,12 @@ import {
   type PointerEvent
 } from 'react'
 import type { BottleSummary, HomeGameItem, LiveStatusSummary } from '../../../../shared/ipc'
-import { findLiveSpace, isGameLikelyRunning } from '../../utils/liveStatus'
+import {
+  findLiveSpace,
+  findLiveSpaceFromIndex,
+  isGameLikelyRunning,
+  type LiveStatusIndex
+} from '../../utils/liveStatus'
 import type { SidebarDestination } from '../../utils/navigationHistory'
 import { GmacWordmark } from '../GmacWordmark'
 import { GameControllerIcon } from '../icons/OnboardingIcons'
@@ -42,6 +48,7 @@ interface SidebarProps {
   pcs: BottleSummary[]
   games: HomeGameItem[]
   liveStatus: LiveStatusSummary | null
+  liveStatusIndex?: LiveStatusIndex | null
   width: number
   isCollapsed: boolean
   isResizing: boolean
@@ -103,11 +110,12 @@ function computeReorderedPaths(
   return unchanged ? null : next
 }
 
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   activeDestination,
   pcs,
   games,
   liveStatus,
+  liveStatusIndex,
   width,
   isCollapsed,
   isResizing,
@@ -345,11 +353,13 @@ export function Sidebar({
                             activeDestination.kind === 'game' &&
                             activeDestination.gameId === game.id
                           const thumbSrc = game.portraitArtworkDataUrl ?? game.artworkDataUrl
-                          const gameRunning = isGameLikelyRunning(
-                            game,
-                            findLiveSpace(liveStatus, game.bottlePath),
-                            games
-                          )
+                          const gameRunning = liveStatusIndex
+                            ? liveStatusIndex.runningGameIds.has(game.id)
+                            : isGameLikelyRunning(
+                                game,
+                                findLiveSpace(liveStatus, game.bottlePath),
+                                games
+                              )
 
                           return (
                             <button
@@ -368,6 +378,8 @@ export function Sidebar({
                                   src={thumbSrc}
                                   alt=""
                                   aria-hidden="true"
+                                  loading="lazy"
+                                  decoding="async"
                                   className="h-[16px] w-[16px] shrink-0 rounded-[3px] object-cover ring-1 ring-black/10"
                                 />
                               ) : (
@@ -424,7 +436,9 @@ export function Sidebar({
                     dropTarget?.path === pc.path && dropTarget.position === 'before'
                   const showAfterIndicator =
                     dropTarget?.path === pc.path && dropTarget.position === 'after'
-                  const spaceLive = findLiveSpace(liveStatus, pc.path)
+                  const spaceLive =
+                    findLiveSpaceFromIndex(liveStatusIndex, pc.path) ??
+                    findLiveSpace(liveStatus, pc.path)
                   const spaceRunning = spaceLive?.isRunning ?? false
                   const spaceLaunching = spaceLive?.isLaunching ?? false
                   const procCount = spaceLive?.activeProcessCount ?? 0
@@ -627,4 +641,4 @@ export function Sidebar({
       )}
     </div>
   )
-}
+})

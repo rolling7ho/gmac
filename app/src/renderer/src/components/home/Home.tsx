@@ -21,7 +21,12 @@ import {
   type CommandPaletteItem,
   type ToolsTabId
 } from '../../utils/commandPalette'
-import { findLiveSpace } from '../../utils/liveStatus'
+import {
+  buildLiveStatusIndex,
+  findLiveSpace,
+  findLiveSpaceFromIndex,
+  liveStatusEquals
+} from '../../utils/liveStatus'
 import {
   canGoBack,
   canGoForward,
@@ -187,19 +192,25 @@ export function Home({ onOpenOnboarding }: HomeProps) {
   const completionClearTimerRef = useRef<number | null>(null)
   const lastSteamRefreshRef = useRef(0)
   const lastSummaryRefreshRef = useRef(0)
+  const liveStatusInFlightRef = useRef(false)
+  const isWindowActiveRef = useRef(!document.hidden)
+  const steamBottlePathRef = useRef<string | null>(null)
   const isMountedRef = useRef(true)
 
   const refreshLiveStatus = async () => {
-    if (isMockMode || !window.gmac) {
+    if (isMockMode || !window.gmac || liveStatusInFlightRef.current) {
       return
     }
+    liveStatusInFlightRef.current = true
     try {
       const next = await window.gmac.getLiveStatus()
       if (isMountedRef.current) {
-        setLiveStatus(next)
+        setLiveStatus((prev) => (liveStatusEquals(prev, next) ? prev : next))
       }
     } catch {
       // Ignore transient live status errors.
+    } finally {
+      liveStatusInFlightRef.current = false
     }
   }
 
@@ -1019,36 +1030,56 @@ export function Home({ onOpenOnboarding }: HomeProps) {
   const steamBottlePath =
     displayedSummary?.launchers.find((launcher) => launcher.id === 'steam' && launcher.installed)
       ?.bottlePath ?? null
+  steamBottlePathRef.current = steamBottlePath
 
   useEffect(() => {
     if (isMockMode || !window.gmac) {
       return
     }
     void refreshSteamStatus(steamBottlePath, true)
+  }, [isMockMode, steamBottlePath])
+
+  useEffect(() => {
+    if (isMockMode || !window.gmac) {
+      return
+    }
     void refreshLiveStatus()
     const pollTimer = window.setInterval(() => {
-      if (!document.hidden) {
+      if (!document.hidden && isWindowActiveRef.current) {
         void refreshLiveStatus()
       }
     }, 3000)
     const refreshOnReturn = () => {
-      if (document.hidden) {
+      if (document.hidden || !isWindowActiveRef.current) {
         return
       }
-      void refreshSteamStatus(steamBottlePath)
+      void refreshSteamStatus(steamBottlePathRef.current)
       void refreshLiveStatus()
       if (Date.now() - lastSummaryRefreshRef.current >= 5000) {
         void refreshHomeSummary()
       }
     }
-    window.addEventListener('focus', refreshOnReturn)
-    document.addEventListener('visibilitychange', refreshOnReturn)
+    const handleVisibilityOrFocus = () => {
+      if (!document.hidden) {
+        isWindowActiveRef.current = true
+      }
+      refreshOnReturn()
+    }
+    const unsubscribeActivity = window.gmac.onWindowActivity?.((active) => {
+      isWindowActiveRef.current = active
+      if (active) {
+        refreshOnReturn()
+      }
+    })
+    window.addEventListener('focus', handleVisibilityOrFocus)
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus)
     return () => {
       window.clearInterval(pollTimer)
-      window.removeEventListener('focus', refreshOnReturn)
-      document.removeEventListener('visibilitychange', refreshOnReturn)
+      unsubscribeActivity?.()
+      window.removeEventListener('focus', handleVisibilityOrFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
     }
-  }, [isMockMode, steamBottlePath])
+  }, [isMockMode])
   const allGames = useMemo(
     () =>
       displayedSummary?.allGames && displayedSummary.allGames.length > 0
@@ -1095,18 +1126,24 @@ export function Home({ onOpenOnboarding }: HomeProps) {
   const resolvedPc = managedPc ?? fallbackPc
   const toggleX = isSidebarCollapsed ? COLLAPSED_TOGGLE_X : sidebarWidth - 39
   const toggleTiming = isSidebarCollapsed ? SIDEBAR_COLLAPSE_EASING : SIDEBAR_EXPAND_EASING
+  const liveStatusIndex = useMemo(
+    () => buildLiveStatusIndex(liveStatus, allGames),
+    [liveStatus, allGames]
+  )
   const totalRunningSpaces = liveStatus?.totalRunningSpaces ?? 0
   const totalActiveProcesses = liveStatus?.totalActiveProcesses ?? 0
   const commandPaletteItems = useMemo(
     () =>
-      buildCommandPaletteItems({
-        games: allGames,
-        pcs,
-        launchers: displayedSummary?.launchers ?? [],
-        liveStatus,
-        isSidebarCollapsed
-      }),
-    [allGames, pcs, displayedSummary?.launchers, liveStatus, isSidebarCollapsed]
+      isCommandPaletteOpen
+        ? buildCommandPaletteItems({
+            games: allGames,
+            pcs,
+            launchers: displayedSummary?.launchers ?? [],
+            liveStatus,
+            isSidebarCollapsed
+          })
+        : [],
+    [isCommandPaletteOpen, allGames, pcs, displayedSummary?.launchers, liveStatus, isSidebarCollapsed]
   )
 
   const handleExecutePaletteItem = (item: CommandPaletteItem) => {
@@ -1184,6 +1221,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         pcs={pcs}
         games={allGames}
         liveStatus={liveStatus}
+        liveStatusIndex={liveStatusIndex}
         width={sidebarWidth}
         isCollapsed={isSidebarCollapsed}
         isResizing={isResizing}
@@ -1372,6 +1410,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
             summary={displayedSummary}
             pcs={pcs}
             liveStatus={liveStatus}
+            liveStatusIndex={liveStatusIndex}
             favoriteGames={favoriteGames}
             isLoading={isHomeLoading}
             launchingId={launchingId}
@@ -1394,6 +1433,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
                 pcs={pcs}
                 favoriteGameIds={favoriteGameIds}
                 liveStatus={liveStatus}
+                liveStatusIndex={liveStatusIndex}
                 launchingId={launchingId}
                 errorMessage={homeError}
                 onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
@@ -1410,7 +1450,10 @@ export function Home({ onOpenOnboarding }: HomeProps) {
                   allGames={allGames}
                   isFavorite={favoriteGameIds.includes(activeGame.id)}
                   isLaunching={launchingId === activeGame.id}
-                  liveSpace={findLiveSpace(liveStatus, activeGame.bottlePath)}
+                  liveSpace={
+                    findLiveSpaceFromIndex(liveStatusIndex, activeGame.bottlePath) ??
+                    findLiveSpace(liveStatus, activeGame.bottlePath)
+                  }
                   errorMessage={homeError}
                   onToggleFavorite={() => handleToggleFavorite(activeGame.id)}
                   onPlay={handlePlayGame}
@@ -1423,6 +1466,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
                   pcs={pcs}
                   favoriteGameIds={favoriteGameIds}
                   liveStatus={liveStatus}
+                  liveStatusIndex={liveStatusIndex}
                   launchingId={launchingId}
                   errorMessage={homeError}
                   onSelectGame={(gameId) => handleSelectDestination({ kind: 'game', gameId })}
@@ -1440,7 +1484,10 @@ export function Home({ onOpenOnboarding }: HomeProps) {
                 launchers={displayedSummary?.launchers ?? []}
                 launchingId={launchingId}
                 steamRunning={steamStatus.steamRunning}
-                liveSpace={findLiveSpace(liveStatus, resolvedPc.path)}
+                liveSpace={
+                  findLiveSpaceFromIndex(liveStatusIndex, resolvedPc.path) ??
+                  findLiveSpace(liveStatus, resolvedPc.path)
+                }
                 errorMessage={homeError}
                 isManagedPc={managedPc !== null}
                 onPlayGame={handlePlayGame}
@@ -1512,12 +1559,14 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         </Suspense>
       )}
 
-      <CommandPalette
-        isOpen={isCommandPaletteOpen}
-        items={commandPaletteItems}
-        onClose={() => setIsCommandPaletteOpen(false)}
-        onSelect={handleExecutePaletteItem}
-      />
+      {isCommandPaletteOpen && (
+        <CommandPalette
+          isOpen={isCommandPaletteOpen}
+          items={commandPaletteItems}
+          onClose={() => setIsCommandPaletteOpen(false)}
+          onSelect={handleExecutePaletteItem}
+        />
+      )}
     </div>
   )
 }

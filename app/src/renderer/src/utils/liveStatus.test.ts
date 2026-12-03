@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { HomeGameItem, LiveStatusSummary, SpaceLiveStatus } from '../../../shared/ipc'
-import { filterAndSortLibraryGames, isGameLikelyRunning } from './liveStatus.ts'
+import {
+  buildLiveStatusIndex,
+  filterAndSortLibraryGames,
+  formatBytesCompact,
+  formatPlaytimeCompact,
+  isGameLikelyRunning,
+  liveStatusEquals
+} from './liveStatus.ts'
 
 function makeGame(overrides: Partial<HomeGameItem> = {}): HomeGameItem {
   return {
@@ -167,5 +174,92 @@ describe('filterAndSortLibraryGames', () => {
       }).map((g) => g.id),
       ['g2']
     )
+  })
+})
+
+describe('buildLiveStatusIndex and liveStatusEquals', () => {
+  it('matches isGameLikelyRunning across 200 games and compares status equality', () => {
+    const games: HomeGameItem[] = Array.from({ length: 200 }, (_, i) =>
+      makeGame({
+        id: `steam:${10000 + i}`,
+        name: i === 42 ? 'Elden Ring' : `Game Title ${i}`,
+        bottlePath: i % 2 === 0 ? '/Bottles/Gaming' : '/Bottles/Indie',
+        launchKind: i % 3 === 0 ? 'program' : 'steam',
+        programPath: i % 3 === 0 ? `C:\\Games\\Game${i}.exe` : null
+      })
+    )
+    const liveStatus: LiveStatusSummary = {
+      spaces: [
+        {
+          name: 'Gaming',
+          bottlePath: '/Bottles/Gaming',
+          isRunning: true,
+          activeProcessCount: 2,
+          activeProcesses: ['steam.exe', 'eldenring.exe', 'Game0.exe'],
+          isLaunching: false,
+          isPrewarming: false
+        },
+        {
+          name: 'Indie',
+          bottlePath: '/Bottles/Indie',
+          isRunning: false,
+          activeProcessCount: 0,
+          activeProcesses: [],
+          isLaunching: false,
+          isPrewarming: false
+        }
+      ],
+      steamRunning: true,
+      steamUiReady: true,
+      totalRunningSpaces: 1,
+      totalActiveProcesses: 2,
+      downloads: []
+    }
+
+    const index = buildLiveStatusIndex(liveStatus, games)
+    for (const game of games) {
+      const space = index.spacesByPath.get(game.bottlePath) ?? null
+      assert.equal(index.runningGameIds.has(game.id), isGameLikelyRunning(game, space, games))
+    }
+
+    const clone: LiveStatusSummary = JSON.parse(JSON.stringify(liveStatus)) as LiveStatusSummary
+    assert.equal(liveStatusEquals(liveStatus, clone), true)
+    clone.totalActiveProcesses = 3
+    assert.equal(liveStatusEquals(liveStatus, clone), false)
+  })
+
+  it('detects download name and bottleName changes and keeps compact units monotonic', () => {
+    const base: LiveStatusSummary = {
+      spaces: [],
+      steamRunning: true,
+      steamUiReady: true,
+      totalRunningSpaces: 0,
+      totalActiveProcesses: 0,
+      downloads: [
+        {
+          bottleName: 'Gaming',
+          bottlePath: '/Bottles/Gaming',
+          appId: 570,
+          name: 'Dota 2',
+          bytesDownloaded: 100,
+          bytesToDownload: 200,
+          progress: 0.5,
+          isPaused: true
+        }
+      ]
+    }
+    const nameChanged: LiveStatusSummary = JSON.parse(JSON.stringify(base)) as LiveStatusSummary
+    nameChanged.downloads[0].name = 'Dota 2 Test'
+    assert.equal(liveStatusEquals(base, nameChanged), false)
+
+    const bottleNameChanged: LiveStatusSummary = JSON.parse(JSON.stringify(base)) as LiveStatusSummary
+    bottleNameChanged.downloads[0].bottleName = 'Gaming Renamed'
+    assert.equal(liveStatusEquals(base, bottleNameChanged), false)
+
+    assert.equal(formatPlaytimeCompact(3_570), '1.0h')
+    assert.equal(formatPlaytimeCompact(99.96 * 3_600), '100h')
+    assert.equal(formatBytesCompact(1_048_575), '1.0 MB')
+    assert.equal(formatBytesCompact(1_073_741_823), '1.0 GB')
+    assert.equal(formatBytesCompact(99.96 * 1_048_576), '100 MB')
   })
 })

@@ -34,29 +34,15 @@ extension PEFile {
         public let characteristics: UInt16
 
         init(handle: FileHandle, offset: UInt64) {
-            var offset = offset + 4 // Skip signature
-
-            self.machine = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-
-            self.numberOfSections = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-
-            let timeDateStamp = handle.extract(UInt32.self, offset: offset) ?? 0
+            let data = handle.readBytes(at: offset + 4, count: 20) ?? Data()
+            self.machine = data.readLittleEndian(UInt16.self, at: 0) ?? 0
+            self.numberOfSections = data.readLittleEndian(UInt16.self, at: 2) ?? 0
+            let timeDateStamp = data.readLittleEndian(UInt32.self, at: 4) ?? 0
             self.timeDateStamp = Date(timeIntervalSince1970: TimeInterval(timeDateStamp))
-            offset += 4
-
-            self.pointerToSymbolTable = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-
-            self.numberOfSymbols = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-
-            self.sizeOfOptionalHeader = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-
-            self.characteristics = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
+            self.pointerToSymbolTable = data.readLittleEndian(UInt32.self, at: 8) ?? 0
+            self.numberOfSymbols = data.readLittleEndian(UInt32.self, at: 12) ?? 0
+            self.sizeOfOptionalHeader = data.readLittleEndian(UInt16.self, at: 16) ?? 0
+            self.characteristics = data.readLittleEndian(UInt16.self, at: 18) ?? 0
         }
     }
 }

@@ -36,7 +36,9 @@ struct GmacBridgeMain {
                         writer.sendResponse(response)
                     } catch {
                         let jsonObject = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
-                        let extractedID = jsonObject?["id"] as? Int
+                        let rawId = jsonObject?["id"]
+                        let isBool = (rawId as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false
+                        let extractedID = isBool ? nil : (rawId as? Int)
                         writer.sendResponse(
                             BridgeResponse(
                                 id: extractedID ?? 0,
@@ -71,13 +73,17 @@ struct GmacBridgeMain {
                     }
 
                     buffer.append(chunk)
-                    while let newlineIndex = buffer.firstIndex(of: 0x0A) {
-                        let rawLine = buffer.subdata(in: buffer.startIndex ..< newlineIndex)
-                        buffer.removeSubrange(buffer.startIndex ... newlineIndex)
+                    var readStart = buffer.startIndex
+                    while let newlineIndex = buffer[readStart...].firstIndex(of: 0x0A) {
+                        let rawLine = buffer[readStart ..< newlineIndex]
+                        readStart = buffer.index(after: newlineIndex)
                         let trimmed = trimLine(rawLine)
                         if !trimmed.isEmpty {
                             continuation.yield(trimmed)
                         }
+                    }
+                    if readStart > buffer.startIndex {
+                        buffer.removeSubrange(buffer.startIndex ..< readStart)
                     }
                 }
             }
@@ -85,10 +91,15 @@ struct GmacBridgeMain {
     }
 
     private static func trimLine(_ data: Data) -> Data {
-        guard let text = String(data: data, encoding: .utf8) else {
+        guard let firstNonWS = data.firstIndex(where: { !isASCIIWhitespace($0) }),
+              let lastNonWS = data.lastIndex(where: { !isASCIIWhitespace($0) })
+        else {
             return Data()
         }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.data(using: .utf8) ?? Data()
+        return Data(data[firstNonWS ... lastNonWS])
+    }
+
+    private static func isASCIIWhitespace(_ byte: UInt8) -> Bool {
+        byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D
     }
 }

@@ -93,7 +93,10 @@ public enum PatternLoader {
         }
 
         do {
-            let patterns = try loadPatterns(from: patternsURL)
+            var patterns = try loadPatterns(from: patternsURL)
+            for index in patterns.indices {
+                patterns[index].compileRegex()
+            }
             let remediations = try loadRemediations(from: remediationsURL)
             return (patterns, remediations)
         } catch {

@@ -39,21 +39,40 @@ public enum Redactor {
     ///
     /// Keys whose uppercased form contains any of these substrings
     /// are removed during environment redaction.
-    public static let sensitiveKeyPatterns = ["TOKEN", "KEY", "SECRET", "PASSWORD", "AUTH"]
+    public static let sensitiveKeyPatterns = [
+        "TOKEN", "KEY", "SECRET", "PASSWORD", "AUTH", "PASS", "CREDENTIAL", "COOKIE"
+    ]
+
+    private static let normalizedHome: String = {
+        let homePath = FileManager.default.homeDirectoryForCurrentUser.path(percentEncoded: false)
+        return homePath.hasSuffix("/") ? String(homePath.dropLast()) : homePath
+    }()
+
+    private static let homeUsername: String = URL(filePath: normalizedHome).lastPathComponent
 
     /// Replaces the current user's home directory path with a redacted placeholder.
     ///
     /// Detects the actual home directory at runtime and replaces all occurrences
-    /// of `/Users/<username>` with `/Users/<redacted>`.
+    /// of `/Users/<username>` (case-insensitive) and Wine `Z:\Users\<username>`
+    /// paths with redacted placeholders.
     ///
     /// - Parameter text: The text to redact.
     /// - Returns: The text with home paths replaced.
     public static func redactHomePaths(_ text: String) -> String {
-        let homePath = FileManager.default.homeDirectoryForCurrentUser.path(percentEncoded: false)
-        // Remove trailing slash if present for consistent matching
-        let normalizedHome = homePath.hasSuffix("/") ? String(homePath.dropLast()) : homePath
         guard !normalizedHome.isEmpty else { return text }
-        return text.replacingOccurrences(of: normalizedHome, with: "/Users/<redacted>")
+        var result = text.replacingOccurrences(
+            of: normalizedHome,
+            with: "/Users/<redacted>",
+            options: [.caseInsensitive]
+        )
+        if !homeUsername.isEmpty {
+            result = result.replacingOccurrences(
+                of: "\\Users\\\(homeUsername)",
+                with: "\\Users\\<redacted>",
+                options: [.caseInsensitive]
+            )
+        }
+        return result
     }
 
     /// Redacts an environment variable dictionary for safe export.
@@ -79,7 +98,8 @@ public enum Redactor {
             if !includeSensitive, isSensitiveKey(key) {
                 continue
             }
-            result[key] = redactHomePaths(value)
+            let homeRedacted = redactHomePaths(value)
+            result[key] = includeSensitive ? homeRedacted : redactSecrets(homeRedacted)
         }
         return result
     }
@@ -111,10 +131,9 @@ public enum Redactor {
     /// ("keyboard") is not a match either; the word has to end the name.
     public static func redactSecrets(_ text: String) -> String {
         var result = text
-        for (pattern, template) in secretPatterns {
-            result = result.replacingOccurrences(
-                of: pattern, with: template, options: [.regularExpression, .caseInsensitive]
-            )
+        for entry in compiledSecretPatterns {
+            let range = NSRange(result.startIndex..., in: result)
+            result = entry.regex.stringByReplacingMatches(in: result, range: range, withTemplate: entry.template)
         }
         return result
     }
@@ -122,12 +141,26 @@ public enum Redactor {
     private static let sensitiveWord =
         "(?:token|secret|password|passwd|pwd|pass|auth|credential|api[_-]?key|access[_-]?key|private[_-]?key|key)"
 
+    private static let compiledSecretPatterns: [(regex: NSRegularExpression, template: String)] = secretPatterns
+        .compactMap { pattern, template in
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                return nil
+            }
+            return (regex, template)
+        }
+
     /// Regex and replacement template pairs, applied in order.
     private static let secretPatterns: [(String, String)] = [
-        // 1. name=value, name: value, name := value; the value runs to whitespace or a quote.
-        ("\\b([\\w.-]*" + sensitiveWord + ")(\\s*(?::=|[:=])\\s*)(\"[^\"]*\"|'[^']*'|[^\\s\"'&]+)", "$1$2<redacted>"),
-        // 2. --name value / -name value
-        ("(?<![\\w-])(--?[\\w-]*" + sensitiveWord + ")(\\s+)([^\\s\"'-][^\\s\"']*)", "$1$2<redacted>"),
+        // 1. name=value, name: value, name := value, and JSON "name": "value"
+        (
+            "\\b([\\w.-]*" + sensitiveWord + "[\"']?)(\\s*(?::=|[:=])\\s*)(\"[^\"]*\"|'[^']*'|[^\\s\"'&,}\\]]+)",
+            "$1$2<redacted>"
+        ),
+        // 2. --name value / -name value (quoted or unquoted)
+        (
+            "(?<![\\w-])(--?[\\w-]*" + sensitiveWord + ")(\\s+)(\"[^\"]*\"|'[^']*'|[^\\s\"'-][^\\s\"']*)",
+            "$1$2<redacted>"
+        ),
         // 3. HTTP authorization credentials
         ("\\b(Bearer|Basic)(\\s+)[A-Za-z0-9._~+/=-]{8,}", "$1$2<redacted>"),
         // 4. URL user info

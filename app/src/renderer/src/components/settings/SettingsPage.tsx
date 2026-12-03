@@ -134,25 +134,17 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      window.gmac?.getSystemStatus().catch(() => null) ?? Promise.resolve(null),
       window.gmac?.getAppInfo().catch(() => null) ?? Promise.resolve(null),
-      window.gmac?.getAppSettings().catch(() => null) ?? Promise.resolve(null),
-      window.gmac?.getAudioStatus().catch(() => null) ?? Promise.resolve(null)
-    ]).then(([status, info, loadedSettings, audio]) => {
+      window.gmac?.getAppSettings().catch(() => null) ?? Promise.resolve(null)
+    ]).then(([info, loadedSettings]) => {
       if (cancelled) {
         return
-      }
-      if (status) {
-        setSystemStatus(status)
       }
       if (info) {
         setAppInfo(info)
       }
       if (loadedSettings) {
         setSettings(loadedSettings)
-      }
-      if (audio) {
-        setAudioStatus(audio)
       }
     })
 
@@ -179,6 +171,46 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
       }
     }
   }, [])
+
+  useEffect(() => {
+    if (
+      (activeTab === 'graphics' || activeTab === 'storage' || showWhiskyModal) &&
+      systemStatus === null &&
+      window.gmac?.getSystemStatus
+    ) {
+      let cancelled = false
+      void window.gmac
+        .getSystemStatus()
+        .then((status) => {
+          if (!cancelled) {
+            setSystemStatus(status)
+          }
+        })
+        .catch(() => {})
+      return () => {
+        cancelled = true
+      }
+    }
+    return undefined
+  }, [activeTab, showWhiskyModal, systemStatus])
+
+  useEffect(() => {
+    if (activeTab === 'gaming' && audioStatus === null && window.gmac?.getAudioStatus) {
+      let cancelled = false
+      void window.gmac
+        .getAudioStatus()
+        .then((audio) => {
+          if (!cancelled) {
+            setAudioStatus(audio)
+          }
+        })
+        .catch(() => {})
+      return () => {
+        cancelled = true
+      }
+    }
+    return undefined
+  }, [activeTab, audioStatus])
 
   const showSavedBadge = () => {
     setSavedNoticeVisible(true)
