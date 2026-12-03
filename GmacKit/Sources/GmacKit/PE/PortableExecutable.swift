@@ -163,11 +163,27 @@ public struct PEFile: Hashable, Equatable, Sendable {
         }
 
         var sections: [Section] = []
-        for _ in 0 ..< coffFileHeader.numberOfSections {
-            if let section = Section(handle: fileHandle, offset: offset) {
-                sections.append(section)
+        let sectionCount = Int(coffFileHeader.numberOfSections)
+        if sectionCount > 0, sectionCount <= 256,
+           let sectionTableData = fileHandle.readBytes(at: offset, count: sectionCount * 40),
+           sectionTableData.count >= 40 {
+            let readableSections = min(sectionCount, sectionTableData.count / 40)
+            sections.reserveCapacity(sectionCount)
+            for idx in 0 ..< readableSections {
+                sections.append(Section(data: sectionTableData, baseOffset: idx * 40))
             }
-            offset += 40 // Size of Section
+            for idx in readableSections ..< sectionCount {
+                if let section = Section(handle: fileHandle, offset: offset + UInt64(idx) * 40) {
+                    sections.append(section)
+                }
+            }
+        } else {
+            for _ in 0 ..< sectionCount {
+                if let section = Section(handle: fileHandle, offset: offset) {
+                    sections.append(section)
+                }
+                offset += 40 // Size of Section
+            }
         }
         self.sections = sections
     }
@@ -230,53 +246,125 @@ public struct PEFile: Hashable, Equatable, Sendable {
         // logs for triage. Numeric offsets and the error description are marked
         // `.public` (none are PII) so they aren't redacted in os_log output.
         let fileName = url.lastPathComponent
-        let icons = rsrc.allEntries
-            .compactMap { entry -> NSImage? in
-                guard let offset = entry.resolveRVA(sections: sections) else {
-                    logger.notice("Skipping icon entry with unresolvable RVA in \(fileName, privacy: .public)")
-                    return nil
-                }
-                let bitmapInfo = BitmapInfoHeader(handle: handle, offset: UInt64(offset))
-                if bitmapInfo.size != 40 {
-                    do {
-                        try handle.seek(toOffset: UInt64(offset))
-                        if let iconData = try handle.read(upToCount: Int(entry.size)) {
-                            if let rep = NSBitmapImageRep(data: iconData) {
-                                let image = NSImage(size: rep.size)
-                                image.addRepresentation(rep)
-                                return image
-                            }
-                            logger.notice("Skipping undecodable icon data in \(fileName, privacy: .public)")
-                        }
-                    } catch {
-                        let reason = error.localizedDescription
-                        logger.error(
-                            "Failed to read icon data in \(fileName, privacy: .public): \(reason, privacy: .public)"
-                        )
-                    }
-                } else if bitmapInfo.colorFormat != .unknown {
-                    // Widen before adding: `offset` is derived from file-controlled
-                    // fields and can be near UInt32.max, so a 32-bit sum can trap.
-                    let image = bitmapInfo.renderBitmap(
-                        handle: handle,
-                        offset: UInt64(offset) + UInt64(bitmapInfo.size)
-                    )
-                    if image == nil {
-                        logger.notice("Rejecting icon bitmap with malformed header in \(fileName, privacy: .public)")
-                    }
-                    return image
-                }
+        let candidates = Self.sortedIconCandidates(
+            entries: rsrc.allEntries,
+            sections: sections,
+            handle: handle,
+            fileName: fileName
+        )
 
-                return nil
+        for candidate in candidates {
+            if let image = Self.decodeIconCandidate(candidate, handle: handle, fileName: fileName),
+               image.isValid {
+                return image
             }
-            .filter(\.isValid)
+        }
 
-        if !icons.isEmpty {
-            return icons.max(by: { $0.size.height < $1.size.height })
-        } else {
-            // No renderable icon. Return nil (not a blank NSImage) so callers can
-            // fall back to a system icon instead of rendering an empty tile.
+        // No renderable icon. Return nil (not a blank NSImage) so callers can
+        // fall back to a system icon instead of rendering an empty tile.
+        return nil
+    }
+
+    private enum IconCandidatePayload {
+        case dib(BitmapInfoHeader)
+        case rawData
+    }
+
+    private struct IconCandidate {
+        let entry: ResourceDataEntry
+        let offset: UInt64
+        let estimatedHeight: Int
+        let payload: IconCandidatePayload
+    }
+
+    private static let pngSignature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+
+    private static func sortedIconCandidates(
+        entries: [ResourceDataEntry],
+        sections: [Section],
+        handle: FileHandle,
+        fileName: String
+    ) -> [IconCandidate] {
+        var candidates: [IconCandidate] = []
+        candidates.reserveCapacity(entries.count)
+
+        for entry in entries {
+            guard let resolvedOffset = entry.resolveRVA(sections: sections) else {
+                logger.notice("Skipping icon entry with unresolvable RVA in \(fileName, privacy: .public)")
+                continue
+            }
+            let offset = UInt64(resolvedOffset)
+            let headerData = handle.readBytes(at: offset, count: 40) ?? Data()
+
+            if headerData.count >= 24, headerData.prefix(8).elementsEqual(pngSignature),
+               let pngHeight = headerData.readBigEndian(UInt32.self, at: 20) {
+                candidates.append(IconCandidate(
+                    entry: entry,
+                    offset: offset,
+                    estimatedHeight: Int(clamping: pngHeight),
+                    payload: .rawData
+                ))
+                continue
+            }
+
+            let bitmapInfo = BitmapInfoHeader(data: headerData)
+            if bitmapInfo.size != 40 {
+                candidates.append(IconCandidate(
+                    entry: entry,
+                    offset: offset,
+                    estimatedHeight: -1,
+                    payload: .rawData
+                ))
+            } else if bitmapInfo.colorFormat != .unknown {
+                let estimatedHeight = Int(clamping: bitmapInfo.height.magnitude / 2)
+                candidates.append(IconCandidate(
+                    entry: entry,
+                    offset: offset,
+                    estimatedHeight: estimatedHeight,
+                    payload: .dib(bitmapInfo)
+                ))
+            }
+        }
+
+        return candidates.sorted { $0.estimatedHeight > $1.estimatedHeight }
+    }
+
+    private static func decodeIconCandidate(
+        _ candidate: IconCandidate,
+        handle: FileHandle,
+        fileName: String
+    ) -> NSImage? {
+        switch candidate.payload {
+        case .rawData:
+            do {
+                try handle.seek(toOffset: candidate.offset)
+                if let iconData = try handle.read(upToCount: Int(candidate.entry.size)) {
+                    if let rep = NSBitmapImageRep(data: iconData) {
+                        let image = NSImage(size: rep.size)
+                        image.addRepresentation(rep)
+                        return image
+                    }
+                    logger.notice("Skipping undecodable icon data in \(fileName, privacy: .public)")
+                }
+            } catch {
+                let reason = error.localizedDescription
+                logger.error(
+                    "Failed to read icon data in \(fileName, privacy: .public): \(reason, privacy: .public)"
+                )
+            }
             return nil
+
+        case let .dib(bitmapInfo):
+            // Widen before adding: `offset` is derived from file-controlled
+            // fields and can be near UInt32.max, so a 32-bit sum can trap.
+            let image = bitmapInfo.renderBitmap(
+                handle: handle,
+                offset: candidate.offset + UInt64(bitmapInfo.size)
+            )
+            if image == nil {
+                logger.notice("Rejecting icon bitmap with malformed header in \(fileName, privacy: .public)")
+            }
+            return image
         }
     }
 }

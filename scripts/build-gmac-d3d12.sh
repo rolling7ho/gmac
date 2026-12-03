@@ -17,15 +17,23 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DXMT="$(cd "${1:-${GMAC_DXMT_DIR:-$ROOT/../dxmt}}" && pwd)"
 OUT="$ROOT/build/gmac-d3d12"
 
+SETUP_PIDS=()
 for bits in 64 32; do
     dir="$DXMT/build-gmac$bits"
     if [ ! -f "$dir/build.ninja" ]; then
         (cd "$DXMT" && meson setup "build-gmac$bits" --cross-file "build-win$bits.txt" \
             --buildtype release --strip -Denable_d3d12=true -Dwine_builtin_dll=false \
             -Dwinemetal_name=gmacmetal -Dnative_llvm_path=toolchains/llvm-darwin \
-            -Dwine_install_path=toolchains/wine --prefix "$DXMT/install-gmac$bits")
+            -Dwine_install_path=toolchains/wine --prefix "$DXMT/install-gmac$bits") &
+        SETUP_PIDS+=($!)
     fi
-    ninja -C "$dir" install
+done
+for pid in "${SETUP_PIDS[@]}"; do
+    wait "$pid"
+done
+
+for bits in 64 32; do
+    ninja -C "$DXMT/build-gmac$bits" install
 done
 
 rm -rf "$OUT"

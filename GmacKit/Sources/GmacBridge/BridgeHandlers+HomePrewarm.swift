@@ -81,7 +81,10 @@ extension BridgeRouter {
         for path in candidatePaths {
             guard let bottle = byPath[path],
                   HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true,
-                  HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0,
+                  HostProcessInspector.runningUserWineExeCount(
+                      inBottleAt: bottle.url,
+                      maxAge: HostProcessInspector.defaultTTL
+                  ) == 0,
                   !tracker.isLaunching(bottlePath: path)
             else {
                 continue
@@ -102,7 +105,10 @@ extension BridgeRouter {
         }
         tracker.clearPrewarmed(bottlePath: canonical)
         guard HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true,
-              HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0,
+              HostProcessInspector.runningUserWineExeCount(
+                  inBottleAt: bottle.url,
+                  maxAge: HostProcessInspector.defaultTTL
+              ) == 0,
               !tracker.isLaunching(bottlePath: canonical)
         else {
             return

@@ -9,6 +9,8 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "./out/.tsbuildinfo.node",
     "skipLibCheck": true,
     "isolatedModules": true,
     "esModuleInterop": true,

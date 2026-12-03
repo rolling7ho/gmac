@@ -30,6 +30,167 @@ export type LibrarySortMode = 'alphabetical' | 'recent' | 'hours'
 export type LibraryLayoutMode = 'list' | 'grid'
 export type LibraryFilterMode = 'all' | 'favorites' | 'running'
 
+export interface LiveStatusIndex {
+  spacesByPath: Map<string, SpaceLiveStatus>
+  runningGameIds: Set<string>
+}
+
+export function buildLiveStatusIndex(
+  liveStatus: LiveStatusSummary | null | undefined,
+  games: HomeGameItem[]
+): LiveStatusIndex {
+  const spacesByPath = new Map<string, SpaceLiveStatus>()
+  const runningGameIds = new Set<string>()
+  if (!liveStatus) {
+    return { spacesByPath, runningGameIds }
+  }
+
+  for (const space of liveStatus.spaces) {
+    spacesByPath.set(normalizeBottlePath(space.bottlePath), space)
+  }
+
+  const gamesByBottle = new Map<string, HomeGameItem[]>()
+  for (const game of games) {
+    const key = normalizeBottlePath(game.bottlePath)
+    let bucket = gamesByBottle.get(key)
+    if (!bucket) {
+      bucket = []
+      gamesByBottle.set(key, bucket)
+    }
+    bucket.push(game)
+  }
+
+  for (const [bottlePath, siblingGames] of gamesByBottle) {
+    const spaceStatus = spacesByPath.get(bottlePath)
+    if (!spaceStatus || !spaceStatus.isRunning) {
+      continue
+    }
+
+    const activeLower = new Set<string>()
+    const nonInfraProcesses: string[] = []
+    for (const proc of spaceStatus.activeProcesses) {
+      const lower = proc.toLowerCase()
+      activeLower.add(lower)
+      if (!NON_GAME_WINE_IMAGES.has(lower)) {
+        nonInfraProcesses.push(proc)
+      }
+    }
+
+    let claimedExes: Set<string> | null = null
+    let unclaimedProcesses: string[] | null = null
+    let steamWithoutPathCount = 0
+    if (siblingGames.length > 1) {
+      claimedExes = new Set<string>()
+      for (const entry of siblingGames) {
+        const exe = executableFilenameLower(entry.programPath)
+        if (exe) {
+          claimedExes.add(exe)
+        } else if (entry.launchKind === 'steam') {
+          steamWithoutPathCount += 1
+        }
+      }
+      unclaimedProcesses = nonInfraProcesses.filter((proc) => !claimedExes!.has(proc.toLowerCase()))
+    }
+
+    for (const game of siblingGames) {
+      const exeName = executableFilenameLower(game.programPath)
+      if (exeName) {
+        if (activeLower.has(exeName)) {
+          runningGameIds.add(game.id)
+        }
+        continue
+      }
+
+      if (game.launchKind !== 'steam' || nonInfraProcesses.length === 0) {
+        continue
+      }
+
+      if (siblingGames.length > 1) {
+        if (!unclaimedProcesses || unclaimedProcesses.length === 0) {
+          continue
+        }
+        if (
+          unclaimedProcesses.some((proc) => gameMatchesProcessStem(game.name, proc)) ||
+          steamWithoutPathCount === 1
+        ) {
+          runningGameIds.add(game.id)
+        }
+      } else {
+        runningGameIds.add(game.id)
+      }
+    }
+  }
+
+  return { spacesByPath, runningGameIds }
+}
+
+export function findLiveSpaceFromIndex(
+  index: LiveStatusIndex | null | undefined,
+  bottlePath: string
+): SpaceLiveStatus | null {
+  if (!index) {
+    return null
+  }
+  return index.spacesByPath.get(normalizeBottlePath(bottlePath)) ?? null
+}
+
+export function liveStatusEquals(
+  lhs: LiveStatusSummary | null,
+  rhs: LiveStatusSummary | null
+): boolean {
+  if (lhs === rhs) {
+    return true
+  }
+  if (!lhs || !rhs) {
+    return false
+  }
+  if (
+    lhs.steamRunning !== rhs.steamRunning ||
+    lhs.steamUiReady !== rhs.steamUiReady ||
+    lhs.totalRunningSpaces !== rhs.totalRunningSpaces ||
+    lhs.totalActiveProcesses !== rhs.totalActiveProcesses ||
+    lhs.spaces.length !== rhs.spaces.length ||
+    lhs.downloads.length !== rhs.downloads.length
+  ) {
+    return false
+  }
+  for (let i = 0; i < lhs.spaces.length; i++) {
+    const a = lhs.spaces[i]
+    const b = rhs.spaces[i]
+    if (
+      a.name !== b.name ||
+      a.bottlePath !== b.bottlePath ||
+      a.isRunning !== b.isRunning ||
+      a.activeProcessCount !== b.activeProcessCount ||
+      a.isLaunching !== b.isLaunching ||
+      a.isPrewarming !== b.isPrewarming ||
+      a.activeProcesses.length !== b.activeProcesses.length
+    ) {
+      return false
+    }
+    for (let j = 0; j < a.activeProcesses.length; j++) {
+      if (a.activeProcesses[j] !== b.activeProcesses[j]) {
+        return false
+      }
+    }
+  }
+  for (let i = 0; i < lhs.downloads.length; i++) {
+    const a = lhs.downloads[i]
+    const b = rhs.downloads[i]
+    if (
+      a.bottlePath !== b.bottlePath ||
+      a.appId !== b.appId ||
+      a.bytesDownloaded !== b.bytesDownloaded ||
+      a.bytesToDownload !== b.bytesToDownload ||
+      a.progress !== b.progress ||
+      a.isPaused !== b.isPaused
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 export function findLiveSpace(
   liveStatus: LiveStatusSummary | null | undefined,
   bottlePath: string
@@ -158,6 +319,7 @@ export interface FilterLibraryGamesOptions {
   spaceFilter: string
   favoriteGameIds: string[]
   liveStatus: LiveStatusSummary | null
+  liveStatusIndex?: LiveStatusIndex | null
 }
 
 export function filterAndSortLibraryGames({
@@ -167,11 +329,14 @@ export function filterAndSortLibraryGames({
   filterMode,
   spaceFilter,
   favoriteGameIds,
-  liveStatus
+  liveStatus,
+  liveStatusIndex
 }: FilterLibraryGamesOptions): HomeGameItem[] {
   const query = searchQuery.trim().toLowerCase()
   const favoriteSet = new Set(favoriteGameIds)
   const normalizedSpaceFilter = spaceFilter === 'all' ? 'all' : normalizeBottlePath(spaceFilter)
+  const resolvedIndex =
+    liveStatusIndex ?? (filterMode === 'running' ? buildLiveStatusIndex(liveStatus, games) : null)
 
   const filtered = games.filter((game) => {
     if (
@@ -183,10 +348,7 @@ export function filterAndSortLibraryGames({
     if (filterMode === 'favorites' && !favoriteSet.has(game.id)) {
       return false
     }
-    if (
-      filterMode === 'running' &&
-      !isGameLikelyRunning(game, findLiveSpace(liveStatus, game.bottlePath), games)
-    ) {
+    if (filterMode === 'running' && !resolvedIndex?.runningGameIds.has(game.id)) {
       return false
     }
     if (

@@ -25,7 +25,7 @@ extension BridgeRouter {
         let monitor = AudioDeviceMonitor()
         let defaultDev = monitor.defaultOutputDevice()
         let devices = monitor.allOutputDevices()
-        let coreAudioResult = await CoreAudioDeviceProbe(monitor: monitor).run()
+        let coreAudioResult = await CoreAudioDeviceProbe(monitor: monitor, defaultDevice: defaultDev).run()
 
         var findings = coreAudioResult.findings
         if let bottlePath = params["bottlePath"]?.stringValue, !bottlePath.isEmpty {

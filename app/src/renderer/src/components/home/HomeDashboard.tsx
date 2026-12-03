@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import type {
   BottleSummary,
   HomeGameItem,
@@ -11,16 +12,19 @@ import { PcGlyph } from '../icons/PcIcons'
 import { PlayTriangleIcon, PlusIcon } from '../icons/SidebarIcons'
 import {
   findLiveSpace,
+  findLiveSpaceFromIndex,
   formatBytesCompact,
   formatLastPlayedCompact,
   formatPlaytimeCompact,
-  isGameLikelyRunning
+  isGameLikelyRunning,
+  type LiveStatusIndex
 } from '../../utils/liveStatus'
 
 interface HomeDashboardProps {
   summary: HomeSummary | null
   pcs: BottleSummary[]
   liveStatus: LiveStatusSummary | null
+  liveStatusIndex?: LiveStatusIndex | null
   favoriteGames: HomeGameItem[]
   isLoading: boolean
   launchingId: string | null
@@ -36,10 +40,11 @@ interface HomeDashboardProps {
   onOpenFolder: (path: string) => Promise<void>
 }
 
-export function HomeDashboard({
+export const HomeDashboard = memo(function HomeDashboard({
   summary,
   pcs,
   liveStatus,
+  liveStatusIndex,
   favoriteGames,
   isLoading,
   launchingId,
@@ -67,23 +72,31 @@ export function HomeDashboard({
   const twoWeekHoursText = `${((stats?.lastTwoWeeksSeconds ?? 0) / 3_600).toFixed(1)}h`
 
   const featuredGame = summary?.continuePlaying ?? favoriteGames[0] ?? allGames[0] ?? null
-  const featuredLiveSpace = featuredGame ? findLiveSpace(liveStatus, featuredGame.bottlePath) : null
+  const featuredLiveSpace = featuredGame
+    ? (findLiveSpaceFromIndex(liveStatusIndex, featuredGame.bottlePath) ??
+        findLiveSpace(liveStatus, featuredGame.bottlePath))
+    : null
   const featuredRunning = featuredGame
-    ? isGameLikelyRunning(featuredGame, featuredLiveSpace, allGames)
+    ? liveStatusIndex
+      ? liveStatusIndex.runningGameIds.has(featuredGame.id)
+      : isGameLikelyRunning(featuredGame, featuredLiveSpace, allGames)
     : false
   const featuredLaunching = featuredGame ? launchingId === featuredGame.id : false
   const featuredArtwork =
     featuredGame?.artworkDataUrl ?? featuredGame?.portraitArtworkDataUrl ?? null
 
-  const orderedGames =
-    favoriteGames.length > 0
-      ? [...favoriteGames, ...allGames.filter((g) => !favoriteGames.some((f) => f.id === g.id))]
-      : allGames
-  const visibleGames = (
-    featuredGame && orderedGames.length > 1
-      ? orderedGames.filter((g) => g.id !== featuredGame.id)
-      : orderedGames
-  ).slice(0, 8)
+  const visibleGames = useMemo(() => {
+    const favoriteIdSet = new Set(favoriteGames.map((f) => f.id))
+    const orderedGames =
+      favoriteGames.length > 0
+        ? [...favoriteGames, ...allGames.filter((g) => !favoriteIdSet.has(g.id))]
+        : allGames
+    return (
+      featuredGame && orderedGames.length > 1
+        ? orderedGames.filter((g) => g.id !== featuredGame.id)
+        : orderedGames
+    ).slice(0, 8)
+  }, [favoriteGames, allGames, featuredGame])
 
   return (
     <main className="flex-1 overflow-y-auto bg-[var(--g-page)]">
@@ -395,8 +408,12 @@ export function HomeDashboard({
               {visibleGames.map((game) => {
                 const thumb = game.artworkDataUrl ?? game.portraitArtworkDataUrl
                 const isLaunchingGame = launchingId === game.id
-                const spaceLive = findLiveSpace(liveStatus, game.bottlePath)
-                const gameRunning = isGameLikelyRunning(game, spaceLive, allGames)
+                const spaceLive =
+                  findLiveSpaceFromIndex(liveStatusIndex, game.bottlePath) ??
+                  findLiveSpace(liveStatus, game.bottlePath)
+                const gameRunning = liveStatusIndex
+                  ? liveStatusIndex.runningGameIds.has(game.id)
+                  : isGameLikelyRunning(game, spaceLive, allGames)
 
                 return (
                   <div key={game.id} className="gm-card-link group flex flex-col overflow-hidden">
@@ -409,6 +426,8 @@ export function HomeDashboard({
                         <img
                           src={thumb}
                           alt={game.name}
+                          loading="lazy"
+                          decoding="async"
                           className="gm-media-zoom h-full w-full object-cover"
                         />
                       ) : (
@@ -495,7 +514,9 @@ export function HomeDashboard({
             <div className="gm-card overflow-hidden">
               <div className="divide-y divide-[var(--line)]">
                 {pcs.map((pc) => {
-                  const spaceLive = findLiveSpace(liveStatus, pc.path)
+                  const spaceLive =
+                    findLiveSpaceFromIndex(liveStatusIndex, pc.path) ??
+                    findLiveSpace(liveStatus, pc.path)
                   const isRunning = spaceLive?.isRunning ?? false
                   const isLaunching = spaceLive?.isLaunching ?? false
                   const procCount = spaceLive?.activeProcessCount ?? 0
@@ -607,7 +628,8 @@ export function HomeDashboard({
                 const actionId = `launcher:${launcher.id}`
                 const isBusy = launchingId === actionId
                 const spaceLive = launcher.bottlePath
-                  ? findLiveSpace(liveStatus, launcher.bottlePath)
+                  ? (findLiveSpaceFromIndex(liveStatusIndex, launcher.bottlePath) ??
+                      findLiveSpace(liveStatus, launcher.bottlePath))
                   : null
                 const isSteamRunning =
                   launcher.id === 'steam' && Boolean(liveStatus?.steamRunning)
@@ -707,4 +729,4 @@ export function HomeDashboard({
       </div>
     </main>
   )
-}
+})

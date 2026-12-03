@@ -79,10 +79,10 @@ public enum GameMatcher {
     private static let minimumThreshold: Double = 0.3
 
     /// Minimum gap between top two scores for bestMatch to return a result.
-    private static let ambiguityGap: Double = 0.1
+    static let ambiguityGap: Double = 0.1
 
     /// Minimum confidence for bestMatch to return a result.
-    private static let bestMatchMinimum: Double = 0.7
+    static let bestMatchMinimum: Double = 0.7
 
     /// Penalty applied to generic executable names.
     private static let genericPenalty: Double = -0.3
@@ -110,10 +110,11 @@ public enum GameMatcher {
         metadata: ProgramMetadata,
         against entries: [GameDBEntry]
     ) -> [MatchResult] {
+        let prepared = PreparedMetadata(metadata: metadata)
         var results: [MatchResult] = []
 
         for entry in entries {
-            if let result = scoreEntry(metadata: metadata, entry: entry) {
+            if let result = scoreEntry(prepared: prepared, entry: entry) {
                 results.append(result)
             }
         }
@@ -136,46 +137,11 @@ public enum GameMatcher {
         metadata: ProgramMetadata,
         against entries: [GameDBEntry]
     ) -> MatchResult? {
-        // A single pass keeps only the two highest scores. Calling `match`
-        // would score every entry, materialise every result, and sort the lot
-        // to read two of them, which the library does once per program.
-        var best: MatchResult?
-        var second: MatchResult?
-
-        for entry in entries {
-            guard let result = scoreEntry(metadata: metadata, entry: entry) else { continue }
-
-            if let currentBest = best {
-                if result.confidence > currentBest.confidence {
-                    second = currentBest
-                    best = result
-                } else if let currentSecond = second {
-                    if result.confidence > currentSecond.confidence {
-                        second = result
-                    }
-                } else {
-                    second = result
-                }
-            } else {
-                best = result
-            }
+        let prepared = PreparedMetadata(metadata: metadata)
+        if GameDBIndex.sharedDefault.matches(entries) {
+            return bestMatchIndexed(prepared: prepared, index: GameDBIndex.sharedDefault)
         }
-
-        guard let top = best, top.confidence >= bestMatchMinimum else {
-            return nil
-        }
-
-        // Hard identifiers always win -- no ambiguity check needed
-        if top.tier == .hardIdentifier {
-            return top
-        }
-
-        // Check for ambiguous close scores
-        if let second, top.confidence - second.confidence < ambiguityGap {
-            return nil
-        }
-
-        return top
+        return bestMatchLinear(prepared: prepared, entries: entries)
     }
 
     /// Filters entries by tokenized name match against title and aliases.
@@ -191,6 +157,15 @@ public enum GameMatcher {
         let queryTokens = tokenize(query)
         guard !queryTokens.isEmpty else { return [] }
 
+        if GameDBIndex.sharedDefault.matches(entries) {
+            let tokenLists = GameDBIndex.sharedDefault.searchableTokens
+            var matched: [GameDBEntry] = []
+            for idx in entries.indices where matchesQuery(queryTokens: queryTokens, tokens: tokenLists[idx]) {
+                matched.append(entries[idx])
+            }
+            return matched
+        }
+
         return entries.filter { entry in
             var searchableTokens = tokenize(entry.title)
             if let aliases = entry.aliases {
@@ -198,26 +173,19 @@ public enum GameMatcher {
                     searchableTokens.append(contentsOf: tokenize(alias))
                 }
             }
-
-            // Return entry if any query token matches any searchable token
-            for queryToken in queryTokens {
-                for searchToken in searchableTokens where searchToken.hasPrefix(queryToken) {
-                    return true
-                }
-            }
-            return false
+            return matchesQuery(queryTokens: queryTokens, tokens: searchableTokens)
         }
     }
 
     // MARK: - Scoring Pipeline
 
     /// Scores a single entry against the metadata, returning the best tier match.
-    private static func scoreEntry(
-        metadata: ProgramMetadata,
+    static func scoreEntry(
+        prepared: PreparedMetadata,
         entry: GameDBEntry
     ) -> MatchResult? {
         // Try tiers in order of confidence: hard > strong > fuzzy
-        if let (score, explanation) = scoreHardIdentifiers(metadata: metadata, entry: entry) {
+        if let (score, explanation) = scoreHardIdentifiers(metadata: prepared.metadata, entry: entry) {
             let variant = selectVariant(from: entry)
             return MatchResult(
                 entry: entry,
@@ -228,7 +196,7 @@ public enum GameMatcher {
             )
         }
 
-        if let (score, explanation) = scoreStrongHeuristics(metadata: metadata, entry: entry) {
+        if let (score, explanation) = scoreStrongHeuristics(prepared: prepared, entry: entry) {
             guard score >= minimumThreshold else { return nil }
             let variant = selectVariant(from: entry)
             return MatchResult(
@@ -240,7 +208,7 @@ public enum GameMatcher {
             )
         }
 
-        if let (score, explanation) = scoreFuzzy(metadata: metadata, entry: entry) {
+        if let (score, explanation) = scoreFuzzy(prepared: prepared, entry: entry) {
             guard score >= minimumThreshold else { return nil }
             let variant = selectVariant(from: entry)
             return MatchResult(
@@ -290,12 +258,12 @@ public enum GameMatcher {
 
     /// Checks executable name match and path pattern match.
     private static func scoreStrongHeuristics(
-        metadata: ProgramMetadata,
+        prepared: PreparedMetadata,
         entry: GameDBEntry
     ) -> (Double, String)? {
         guard let entryExeNames = entry.exeNames else { return nil }
 
-        let metaExeLower = metadata.exeName.lowercased()
+        let metaExeLower = prepared.exeLower
 
         // Check exact exe name match (case-insensitive)
         let exeMatch = entryExeNames.contains { $0.lowercased() == metaExeLower }
@@ -303,11 +271,10 @@ public enum GameMatcher {
 
         // Base score for exe name match
         var score = 0.85
-        var explanation = "Executable name '\(metadata.exeName)' matches database entry"
+        var explanation = "Executable name '\(prepared.metadata.exeName)' matches database entry"
 
         // Bonus for path pattern match
-        if let installPath = metadata.installPath, let pathPatterns = entry.pathPatterns {
-            let pathLower = installPath.lowercased()
+        if let pathLower = prepared.installPathLower, let pathPatterns = entry.pathPatterns {
             let pathMatch = pathPatterns.contains { pathLower.contains($0.lowercased()) }
             if pathMatch {
                 score = 0.90
@@ -328,11 +295,10 @@ public enum GameMatcher {
 
     /// Tokenizes exe name and compares against entry title and aliases.
     private static func scoreFuzzy(
-        metadata: ProgramMetadata,
+        prepared: PreparedMetadata,
         entry: GameDBEntry
     ) -> (Double, String)? {
-        // Tokenize the exe name (remove .exe, split on separators)
-        let exeTokens = tokenizeExeName(metadata.exeName)
+        let exeTokens = prepared.exeTokens
         guard !exeTokens.isEmpty else { return nil }
 
         // Build target tokens from title + aliases
@@ -359,8 +325,7 @@ public enum GameMatcher {
         var explanation = "Name tokens match: \(matchCount)/\(exeTokens.count) tokens"
 
         // Install path bonus
-        if let installPath = metadata.installPath, let pathPatterns = entry.pathPatterns {
-            let pathLower = installPath.lowercased()
+        if let pathLower = prepared.installPathLower, let pathPatterns = entry.pathPatterns {
             let pathMatch = pathPatterns.contains { pathLower.contains($0.lowercased()) }
             if pathMatch {
                 score += 0.1
@@ -404,7 +369,7 @@ public enum GameMatcher {
     // MARK: - Tokenization
 
     /// Tokenizes a string by splitting on whitespace and common separators.
-    private static func tokenize(_ text: String) -> [String] {
+    static func tokenize(_ text: String) -> [String] {
         let separators = CharacterSet.alphanumerics.inverted
         return text
             .lowercased()
@@ -413,7 +378,7 @@ public enum GameMatcher {
     }
 
     /// Tokenizes an executable name, removing the .exe extension and splitting.
-    private static func tokenizeExeName(_ name: String) -> [String] {
+    static func tokenizeExeName(_ name: String) -> [String] {
         var cleaned = name.lowercased()
         if cleaned.hasSuffix(".exe") {
             cleaned = String(cleaned.dropLast(4))

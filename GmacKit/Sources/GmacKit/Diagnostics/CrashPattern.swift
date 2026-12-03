@@ -117,6 +117,11 @@ public struct CrashPattern: Codable, Sendable, Identifiable {
         self.remediationActionIds = remediationActionIds
     }
 
+    /// Returns `true` when the regex has already been compiled.
+    var hasCompiledRegex: Bool {
+        _compiledRegex != nil
+    }
+
     /// Attempts to match this pattern against a single log line.
     ///
     /// If `substringPrefilter` is set and the line does not contain it,
@@ -125,14 +130,16 @@ public struct CrashPattern: Codable, Sendable, Identifiable {
     /// - Parameter line: A single line of Wine log output.
     /// - Returns: A `PatternMatch` with captures if the pattern matched, or `nil`.
     public mutating func match(line: String) -> PatternMatch? {
-        // Fast path: substring prefilter
-        if let prefilter = substringPrefilter, !line.contains(prefilter) {
-            return nil
-        }
-
-        // Compile regex lazily
         if _compiledRegex == nil {
             _compiledRegex = try? Regex(regex)
+        }
+        return matchCompiled(line: line[...])
+    }
+
+    /// Non-mutating match against a line slice using the precompiled regex.
+    func matchCompiled(line: Substring) -> PatternMatch? {
+        if let prefilter = substringPrefilter, !line.contains(prefilter) {
+            return nil
         }
 
         guard let compiled = _compiledRegex,
@@ -141,7 +148,6 @@ public struct CrashPattern: Codable, Sendable, Identifiable {
             return nil
         }
 
-        // Extract captures (skip the full match at index 0)
         var captures: [String] = []
         for index in 1 ..< result.count {
             if let substring = result[index].substring {
@@ -155,6 +161,8 @@ public struct CrashPattern: Codable, Sendable, Identifiable {
     /// Compiles the regex pattern eagerly. Call at init time for
     /// classifier performance.
     public mutating func compileRegex() {
-        _compiledRegex = try? Regex(regex)
+        if _compiledRegex == nil {
+            _compiledRegex = try? Regex(regex)
+        }
     }
 }

@@ -37,39 +37,25 @@ extension PEFile {
         public let characteristics: UInt32
 
         init?(handle: FileHandle, offset: UInt64) {
-            var offset = offset
-
-            do {
-                try handle.seek(toOffset: UInt64(offset))
-                if let data = try handle.read(upToCount: 8) {
-                    let string = String(data: data, encoding: .utf8) ?? String()
-                    self.name = string.replacingOccurrences(of: "\0", with: "")
-                } else {
-                    self.name = ""
-                }
-            } catch {
+            guard let data = handle.readBytes(at: offset, count: 40) else {
                 return nil
             }
+            self.init(data: data, baseOffset: 0)
+        }
 
-            offset += 8
-            self.virtualSize = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.virtualAddress = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfRawData = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.pointerToRawData = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.pointerToRelocations = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.pointerToLinenumbers = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.numberOfRelocations = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.numberOfLineNumbers = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.characteristics = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
+        init(data: Data, baseOffset: Int) {
+            let nameSlice = data.subdata(in: baseOffset ..< min(data.count, baseOffset + 8))
+            let rawName = String(data: nameSlice, encoding: .utf8) ?? String()
+            self.name = rawName.replacingOccurrences(of: "\0", with: "")
+            self.virtualSize = data.readLittleEndian(UInt32.self, at: baseOffset + 8) ?? 0
+            self.virtualAddress = data.readLittleEndian(UInt32.self, at: baseOffset + 12) ?? 0
+            self.sizeOfRawData = data.readLittleEndian(UInt32.self, at: baseOffset + 16) ?? 0
+            self.pointerToRawData = data.readLittleEndian(UInt32.self, at: baseOffset + 20) ?? 0
+            self.pointerToRelocations = data.readLittleEndian(UInt32.self, at: baseOffset + 24) ?? 0
+            self.pointerToLinenumbers = data.readLittleEndian(UInt32.self, at: baseOffset + 28) ?? 0
+            self.numberOfRelocations = data.readLittleEndian(UInt16.self, at: baseOffset + 32) ?? 0
+            self.numberOfLineNumbers = data.readLittleEndian(UInt16.self, at: baseOffset + 34) ?? 0
+            self.characteristics = data.readLittleEndian(UInt32.self, at: baseOffset + 36) ?? 0
         }
     }
 }

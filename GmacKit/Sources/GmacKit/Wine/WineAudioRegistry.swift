@@ -71,18 +71,25 @@ public extension Wine {
         case mmDevices = #"HKLM\Software\Microsoft\Windows\CurrentVersion\MMDevices"#
     }
 
+    /// Reads the current Wine audio driver setting from the bottle registry file.
+    ///
+    /// - Parameter bottleURL: The root URL of the bottle whose registry to query.
+    /// - Returns: The current audio driver value (e.g., `"coreaudio"`), or `nil` if not set.
+    static func readAudioDriver(bottleURL: URL) -> String? {
+        WineRegistryFile.readValue(
+            bottleURL: bottleURL,
+            key: AudioRegistryKey.drivers.rawValue,
+            valueName: "Audio"
+        )
+    }
+
     /// Reads the current Wine audio driver setting from the registry.
     ///
     /// - Parameter bottle: The bottle whose registry to query.
     /// - Returns: The current audio driver value (e.g., `"coreaudio"`), or `nil` if not set.
     @MainActor
     static func readAudioDriver(bottle: Bottle) async throws -> String? {
-        try await queryRegistryKey(
-            bottle: bottle,
-            key: AudioRegistryKey.drivers.rawValue,
-            name: "Audio",
-            type: .string
-        )
+        readAudioDriver(bottleURL: bottle.url)
     }
 
     /// Sets the Wine audio driver in the registry.
@@ -118,22 +125,38 @@ public extension Wine {
         }
     }
 
+    /// Parses a DirectSound `HelBuflen` registry value from decimal or Wine `dword:` hex format.
+    static func parseDirectSoundBuffer(_ raw: String?) -> Int? {
+        guard let raw else {
+            return nil
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased().hasPrefix("dword:") {
+            return Int(trimmed.dropFirst("dword:".count), radix: 16)
+        }
+        return Int(trimmed)
+    }
+
+    /// Reads the current DirectSound buffer length from the bottle registry file.
+    ///
+    /// - Parameter bottleURL: The root URL of the bottle whose registry to query.
+    /// - Returns: The `HelBuflen` value as an integer, or `nil` if not set.
+    static func readDirectSoundBuffer(bottleURL: URL) -> Int? {
+        let raw = WineRegistryFile.readValue(
+            bottleURL: bottleURL,
+            key: AudioRegistryKey.directSound.rawValue,
+            valueName: "HelBuflen"
+        )
+        return parseDirectSoundBuffer(raw)
+    }
+
     /// Reads the current DirectSound buffer length from the registry.
     ///
     /// - Parameter bottle: The bottle whose registry to query.
     /// - Returns: The `HelBuflen` value as an integer, or `nil` if not set.
     @MainActor
     static func readDirectSoundBuffer(bottle: Bottle) async throws -> Int? {
-        guard let value = try await queryRegistryKey(
-            bottle: bottle,
-            key: AudioRegistryKey.directSound.rawValue,
-            name: "HelBuflen",
-            type: .string
-        )
-        else {
-            return nil
-        }
-        return Int(value)
+        readDirectSoundBuffer(bottleURL: bottle.url)
     }
 
     /// Sets the DirectSound buffer length in the registry.

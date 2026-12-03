@@ -46,35 +46,29 @@ public struct BitmapInfoHeader: Hashable {
     private static let maxColorTableEntries: UInt32 = 256
 
     init(handle: FileHandle, offset: UInt64) {
-        var offset = offset
-        self.size = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-        self.width = handle.extract(Int32.self, offset: offset) ?? 0
-        offset += 4
-        self.height = handle.extract(Int32.self, offset: offset) ?? 0
-        offset += 4
-        self.planes = handle.extract(UInt16.self, offset: offset) ?? 0
-        offset += 2
-        self.bitCount = handle.extract(UInt16.self, offset: offset) ?? 0
-        offset += 2
-        self.compression = BitmapCompression(rawValue: handle.extract(UInt32.self, offset: offset) ?? 0) ?? .rgb
-        offset += 4
-        self.sizeImage = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-        self.xPelsPerMeter = handle.extract(Int32.self, offset: offset) ?? 0
-        offset += 4
-        self.yPelsPerMeter = handle.extract(Int32.self, offset: offset) ?? 0
-        offset += 4
-        self.clrUsed = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-        self.clrImportant = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-
-        self.originDirection = self.height < 0 ? .upperLeft : .bottomLeft
-        self.colorFormat = ColorFormat(rawValue: bitCount) ?? .unknown
+        let headerData = handle.readBytes(at: offset, count: 40) ?? Data()
+        self.init(data: headerData)
     }
 
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    init(data: Data) {
+        self.size = data.readLittleEndian(UInt32.self, at: 0) ?? 0
+        self.width = data.readLittleEndian(Int32.self, at: 4) ?? 0
+        let parsedHeight = data.readLittleEndian(Int32.self, at: 8) ?? 0
+        self.height = parsedHeight
+        self.planes = data.readLittleEndian(UInt16.self, at: 12) ?? 0
+        let parsedBitCount = data.readLittleEndian(UInt16.self, at: 14) ?? 0
+        self.bitCount = parsedBitCount
+        self.compression = BitmapCompression(rawValue: data.readLittleEndian(UInt32.self, at: 16) ?? 0) ?? .rgb
+        self.sizeImage = data.readLittleEndian(UInt32.self, at: 20) ?? 0
+        self.xPelsPerMeter = data.readLittleEndian(Int32.self, at: 24) ?? 0
+        self.yPelsPerMeter = data.readLittleEndian(Int32.self, at: 28) ?? 0
+        self.clrUsed = data.readLittleEndian(UInt32.self, at: 32) ?? 0
+        self.clrImportant = data.readLittleEndian(UInt32.self, at: 36) ?? 0
+
+        self.originDirection = parsedHeight < 0 ? .upperLeft : .bottomLeft
+        self.colorFormat = ColorFormat(rawValue: parsedBitCount) ?? .unknown
+    }
+
     func renderBitmap(handle: FileHandle, offset: UInt64) -> NSImage? {
         // Reject crafted dimensions before allocating or looping. width/height
         // come straight from the file and can be non-positive or near Int32.max.
@@ -93,113 +87,150 @@ public struct BitmapInfoHeader: Hashable {
             return nil
         }
 
-        var offset = offset
-        let colorTable = buildColorTable(offset: &offset, handle: handle)
+        var cursor = offset
+        let colorTable = buildColorTable(offset: &cursor, handle: handle)
 
-        var pixels: [ColorQuad] = []
+        let rows = Int(actualHeight / 2)
+        let cols = Int(width)
+        let bytesPerPixel = Self.bytesPerPixel(for: colorFormat)
 
-        // Handle bitfields later if necessary
+        guard rows > 0, cols > 0, bytesPerPixel > 0 else {
+            return nil
+        }
 
-        for _ in 0 ..< Int(actualHeight / 2) {
-            var pixelRow: [ColorQuad] = []
+        let totalPixels = rows * cols
+        let expectedBytes = totalPixels * bytesPerPixel
+        let raw = handle.readBytes(at: cursor, count: expectedBytes) ?? Data()
+        let zeroPixel = ColorQuad(red: 0, green: 0, blue: 0, alpha: 0)
+        var pixels = [ColorQuad](repeating: zeroPixel, count: totalPixels)
+        let upperLeft = originDirection == .upperLeft
 
-            for _ in 0 ..< width {
-                switch colorFormat {
-                case .indexed1:
-                    // Swift has no data type equivelent to a single bit
-                    // This will take some bitwise magic
-                    break
-                case .indexed2:
-                    // Swift's smallest data type is 1 byte
-                    // Ditto .indexed1
-                    break
-                case .indexed4:
-                    // Swift's smallest data type is 1 byte
-                    // Ditto .indexed1
-                    break
-                case .indexed8:
-                    let index = Int(handle.extract(UInt8.self, offset: offset) ?? 0)
-                    if index >= colorTable.count {
-                        pixelRow.append(ColorQuad(red: 0, green: 0, blue: 0, alpha: 0))
-                    } else {
-                        pixelRow.append(colorTable[Int(index)])
-                    }
-                    offset += 1
-                case .sampled16:
-                    let sample = handle.extract(UInt16.self, offset: offset) ?? 0
-                    let red = sample & 0x001F
-                    let green = (sample & 0x03E0) >> 5
-                    let blue = (sample & 0x7C00) >> 10
-                    pixelRow.append(ColorQuad(
-                        red: UInt8(red),
-                        green: UInt8(green),
-                        blue: UInt8(blue),
-                        alpha: 255
-                    ))
-                    offset += 2
-                case .sampled24:
-                    let blue = handle.extract(UInt8.self, offset: offset) ?? 0
-                    offset += 1
-                    let green = handle.extract(UInt8.self, offset: offset) ?? 0
-                    offset += 1
-                    let red = handle.extract(UInt8.self, offset: offset) ?? 0
-                    offset += 1
-                    pixelRow.append(ColorQuad(
-                        red: red,
-                        green: green,
-                        blue: blue,
-                        alpha: 255
-                    ))
-                case .sampled32:
-                    let blue = handle.extract(UInt8.self, offset: offset) ?? 0
-                    offset += 1
-                    let green = handle.extract(UInt8.self, offset: offset) ?? 0
-                    offset += 1
-                    let red = handle.extract(UInt8.self, offset: offset) ?? 0
-                    offset += 1
-                    let alpha = handle.extract(UInt8.self, offset: offset) ?? 0
-                    offset += 1
-                    pixelRow.append(ColorQuad(
-                        red: red,
-                        green: green,
-                        blue: blue,
-                        alpha: alpha
-                    ))
-                case .unknown:
-                    break
-                }
-            }
-
-            if originDirection == .upperLeft {
-                pixels.append(contentsOf: pixelRow)
-            } else {
-                pixels.insert(contentsOf: pixelRow, at: 0)
+        raw.withUnsafeBytes { rawBuffer in
+            let src = rawBuffer.bindMemory(to: UInt8.self)
+            let srcCount = src.count
+            pixels.withUnsafeMutableBufferPointer { dst in
+                Self.decodePixels(
+                    colorFormat: colorFormat,
+                    src: src,
+                    srcCount: srcCount,
+                    dst: dst,
+                    rows: rows,
+                    cols: cols,
+                    bytesPerPixel: bytesPerPixel,
+                    upperLeft: upperLeft,
+                    colorTable: colorTable
+                )
             }
         }
 
         return constructImage(pixels: pixels)
     }
 
-    func buildColorTable(offset: inout UInt64, handle: FileHandle) -> [ColorQuad] {
-        var colorTable: [ColorQuad] = []
+    private static func bytesPerPixel(for colorFormat: ColorFormat) -> Int {
+        switch colorFormat {
+        case .indexed8:
+            1
+        case .sampled16:
+            2
+        case .sampled24:
+            3
+        case .sampled32:
+            4
+        case .indexed1, .indexed2, .indexed4, .unknown:
+            0
+        }
+    }
 
+    // swiftlint:disable:next function_parameter_count cyclomatic_complexity
+    private static func decodePixels(
+        colorFormat: ColorFormat,
+        src: UnsafeBufferPointer<UInt8>,
+        srcCount: Int,
+        dst: UnsafeMutableBufferPointer<ColorQuad>,
+        rows: Int,
+        cols: Int,
+        bytesPerPixel: Int,
+        upperLeft: Bool,
+        colorTable: [ColorQuad]
+    ) {
+        let rowBytes = cols * bytesPerPixel
+        for row in 0 ..< rows {
+            let destRowStart = (upperLeft ? row : (rows - 1 - row)) * cols
+            let srcRowStart = row * rowBytes
+            switch colorFormat {
+            case .sampled32:
+                for col in 0 ..< cols {
+                    let srcOffset = srcRowStart + col * 4
+                    let blue = srcOffset < srcCount ? src[srcOffset] : 0
+                    let green = srcOffset + 1 < srcCount ? src[srcOffset + 1] : 0
+                    let red = srcOffset + 2 < srcCount ? src[srcOffset + 2] : 0
+                    let alpha = srcOffset + 3 < srcCount ? src[srcOffset + 3] : 0
+                    dst[destRowStart + col] = ColorQuad(red: red, green: green, blue: blue, alpha: alpha)
+                }
+            case .sampled24:
+                for col in 0 ..< cols {
+                    let srcOffset = srcRowStart + col * 3
+                    let blue = srcOffset < srcCount ? src[srcOffset] : 0
+                    let green = srcOffset + 1 < srcCount ? src[srcOffset + 1] : 0
+                    let red = srcOffset + 2 < srcCount ? src[srcOffset + 2] : 0
+                    dst[destRowStart + col] = ColorQuad(red: red, green: green, blue: blue, alpha: 255)
+                }
+            case .sampled16:
+                for col in 0 ..< cols {
+                    let srcOffset = srcRowStart + col * 2
+                    let sample: UInt16 = if srcOffset + 1 < srcCount {
+                        UInt16(src[srcOffset]) | (UInt16(src[srcOffset + 1]) << 8)
+                    } else {
+                        0
+                    }
+                    let red = UInt8(sample & 0x001F)
+                    let green = UInt8((sample & 0x03E0) >> 5)
+                    let blue = UInt8((sample & 0x7C00) >> 10)
+                    dst[destRowStart + col] = ColorQuad(red: red, green: green, blue: blue, alpha: 255)
+                }
+            case .indexed8:
+                let tableCount = colorTable.count
+                for col in 0 ..< cols {
+                    let srcOffset = srcRowStart + col
+                    let index = srcOffset < srcCount ? Int(src[srcOffset]) : 0
+                    if index < tableCount {
+                        dst[destRowStart + col] = colorTable[index]
+                    }
+                }
+            case .indexed1, .indexed2, .indexed4, .unknown:
+                break
+            }
+        }
+    }
+
+    func buildColorTable(offset: inout UInt64, handle: FileHandle) -> [ColorQuad] {
         // renderBitmap rejects clrUsed above the cap before calling this; the
         // clamp is a backstop so a future caller can't loop unbounded either.
-        let entryCount = min(clrUsed, Self.maxColorTableEntries)
-        for _ in 0 ..< entryCount {
-            let blue = handle.extract(UInt8.self, offset: offset) ?? 0
-            offset += 1
-            let green = handle.extract(UInt8.self, offset: offset) ?? 0
-            offset += 1
-            let red = handle.extract(UInt8.self, offset: offset) ?? 0
-            offset += 2
+        let entryCount = Int(min(clrUsed, Self.maxColorTableEntries))
+        guard entryCount > 0 else {
+            return []
+        }
 
-            colorTable.append(ColorQuad(
-                red: red,
-                green: green,
-                blue: blue,
-                alpha: Int(red) + Int(green) + Int(blue) == 0 ? 0 : 255
-            ))
+        let raw = handle.readBytes(at: offset, count: entryCount * 4) ?? Data()
+        offset += UInt64(entryCount) * 4
+
+        var colorTable: [ColorQuad] = []
+        colorTable.reserveCapacity(entryCount)
+        raw.withUnsafeBytes { rawBuffer in
+            let bytes = rawBuffer.bindMemory(to: UInt8.self)
+            let count = bytes.count
+            for idx in 0 ..< entryCount {
+                let base = idx * 4
+                let blue = base < count ? bytes[base] : 0
+                let green = base + 1 < count ? bytes[base + 1] : 0
+                let red = base + 2 < count ? bytes[base + 2] : 0
+                colorTable.append(ColorQuad(
+                    red: red,
+                    green: green,
+                    blue: blue,
+                    alpha: Int(red) + Int(green) + Int(blue) == 0 ? 0 : 255
+                ))
+            }
         }
 
         return colorTable

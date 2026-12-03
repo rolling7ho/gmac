@@ -139,14 +139,17 @@ function configureContentSecurityPolicy(): void {
   const rendererUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
   const cspHeader = buildContentSecurityPolicy(rendererUrl)
 
-  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-    callback({
-      responseHeaders: {
-        ...details.responseHeaders,
-        'Content-Security-Policy': [cspHeader]
-      }
-    })
-  })
+  session.defaultSession.webRequest.onHeadersReceived(
+    { urls: ['*://*/*', 'file://*/*'], types: ['mainFrame'] },
+    (details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          'Content-Security-Policy': [cspHeader]
+        }
+      })
+    }
+  )
 }
 
 function createMainWindow(iconPath: string | undefined, initialScreen: AppScreen): BrowserWindow {
@@ -270,7 +273,13 @@ void app.whenReady().then(() => {
       ...(iconPath ? { iconPath } : {})
     })
     configureApplicationMenu()
-    initializeAppRuntime(bridgeClient, showOrCreateWindow, iconPath, initialStartupPrefetch.settings)
+    initializeAppRuntime(
+      bridgeClient,
+      showOrCreateWindow,
+      iconPath,
+      initialStartupPrefetch.settings,
+      initialStartupPrefetch.homeSummary
+    )
   })
 
   app.on('activate', () => {

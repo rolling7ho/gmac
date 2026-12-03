@@ -20,6 +20,44 @@ import Darwin
 import Foundation
 import GmacKit
 
+private final class ConcurrentSlotBuffer<Element: Sendable>: @unchecked Sendable {
+    private let pointer: UnsafeMutablePointer<Element?>
+    let count: Int
+
+    init(count: Int) {
+        self.count = count
+        self.pointer = .allocate(capacity: count)
+        self.pointer.initialize(repeating: nil, count: count)
+    }
+
+    deinit {
+        pointer.deinitialize(count: count)
+        pointer.deallocate()
+    }
+
+    func set(_ value: Element, at index: Int) {
+        pointer[index] = value
+    }
+
+    func results() -> [Element] {
+        (0 ..< count).compactMap { pointer[$0] }
+    }
+}
+
+func concurrentMapPreservingOrder<Input: Sendable, Output: Sendable>(
+    _ items: [Input],
+    transform: @Sendable (Input) -> Output
+) -> [Output] {
+    guard items.count > 1 else {
+        return items.map(transform)
+    }
+    let buffer = ConcurrentSlotBuffer<Output>(count: items.count)
+    DispatchQueue.concurrentPerform(iterations: items.count) { index in
+        buffer.set(transform(items[index]), at: index)
+    }
+    return buffer.results()
+}
+
 /// Memoizes `home.summary` across repeated navigation/focus refreshes using POSIX `stat()`
 /// timestamps and sizes so idle reloads skip VDF parsing and image decoding.
 @MainActor

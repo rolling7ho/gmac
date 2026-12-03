@@ -18,6 +18,7 @@
 
 import CoreAudio
 @testable import GmacKit
+import Testing
 import XCTest
 
 final class AudioTests: XCTestCase {
@@ -312,5 +313,50 @@ final class AudioTests: XCTestCase {
             deviceName: deviceName,
             transportType: .builtIn
         )
+    }
+}
+
+@Suite("WineRegistryAudioProbe reads user.reg directly")
+struct WineRegistryAudioProbeTests {
+    @Test("Parses audio driver and DirectSound buffer without Wine binary")
+    @MainActor
+    func readsRegistryValuesWithoutSpawningWine() async throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "gmac_audio_probe_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let userReg = [
+            "WINE REGISTRY Version 2",
+            "",
+            #"[Software\\Wine\\Drivers] 1700000000"#,
+            #""Audio"="""#,
+            "",
+            #"[Software\\Wine\\DirectSound] 1700000000"#,
+            #""HelBuflen"="128""#,
+            ""
+        ].joined(separator: "\n")
+        try userReg.write(to: tempRoot.appending(path: "user.reg"), atomically: true, encoding: .utf8)
+
+        let bottle = Bottle(bottleUrl: tempRoot, inFlight: false, isAvailable: true)
+        let clock = ContinuousClock()
+        var result: AudioProbeResult?
+        let elapsed = await clock.measure {
+            result = await WineRegistryAudioProbe(bottle: bottle).run()
+        }
+
+        let probeResult = try #require(result)
+        #expect(probeResult.status == .warning)
+        #expect(probeResult.findings.map(\.id) == ["audio-disabled", "low-buffer-size"])
+        #expect(probeResult.evidence.contains(#"Audio driver: """#))
+        #expect(probeResult.evidence.contains("DirectSound HelBuflen: 128"))
+        #expect(elapsed < .seconds(1))
+    }
+
+    @Test("Parses dword DirectSound buffer values cleanly")
+    func parsesDecimalAndDwordBufferValues() {
+        #expect(Wine.parseDirectSoundBuffer("512") == 512)
+        #expect(Wine.parseDirectSoundBuffer("dword:00000200") == 512)
+        #expect(Wine.parseDirectSoundBuffer(nil) == nil)
     }
 }

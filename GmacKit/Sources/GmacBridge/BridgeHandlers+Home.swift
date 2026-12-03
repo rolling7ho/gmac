@@ -86,9 +86,13 @@ extension BridgeRouter {
 
     @MainActor
     func homeSummary() async -> JSONValue {
-        var bottlesList = BottleData()
-        let availableBottles = bottlesList.loadBottles().filter(\.isAvailable)
-        let bottleURLs = availableBottles.map(\.url)
+        let bottleURLs = BottleData().paths.filter { path in
+            let metadataPath = path
+                .appending(path: "Metadata")
+                .appendingPathExtension("plist")
+                .path(percentEncoded: false)
+            return FileManager.default.fileExists(atPath: metadataPath)
+        }
         let fingerprint = await Task.detached(priority: .userInitiated) {
             HomeSummaryCache.computeFingerprint(for: bottleURLs)
         }.value
@@ -96,8 +100,9 @@ extension BridgeRouter {
             return cached
         }
 
-        let inputs = availableBottles.map { bottle in
-            BottleHomeInput(
+        let inputs = bottleURLs.map { url in
+            let bottle = Bottle(bottleUrl: url, isAvailable: true)
+            return BottleHomeInput(
                 url: bottle.url,
                 name: bottle.settings.name,
                 pinned: PinnedLibrarySource.items(inBottleAt: bottle.url, settings: bottle.settings)
@@ -161,8 +166,9 @@ extension BridgeRouter {
         var allGames: [HomeGameRecord] = []
         var detectedLaunchers: [String: DetectedLauncherInfo] = [:]
 
-        for input in inputs {
-            let bottleScan = scanBottleForHome(input)
+        let bottleScans = concurrentMapPreservingOrder(inputs) { scanBottleForHome($0) }
+
+        for bottleScan in bottleScans {
             allGames.append(contentsOf: bottleScan.games)
             for (launcherID, info) in bottleScan.launchers where detectedLaunchers[launcherID] == nil {
                 detectedLaunchers[launcherID] = info
@@ -207,7 +213,10 @@ extension BridgeRouter {
             uniquingKeysWith: { first, _ in first }
         )
         let steamPlaytime = (!installed.isEmpty ? steamRoot.map(SteamPlaytimeReader.read(steamRoot:)) : nil) ?? [:]
-        let artworkIndex = !installed.isEmpty ? steamRoot.map { SteamArtworkIndex.cached(steamRoot: $0) } : nil
+        let appIDs = Set(steamGames.keys)
+        let artworkIndex = !installed.isEmpty
+            ? steamRoot.map { SteamArtworkIndex.cached(steamRoot: $0, appIDs: appIDs) }
+            : nil
         let appIDByName = Dictionary(
             steamGames.values.map { ($0.name.lowercased(), $0.appId) },
             uniquingKeysWith: { first, _ in first }
@@ -229,7 +238,8 @@ extension BridgeRouter {
                 games: installed, bottleURL: input.url, steamRoot: steamRoot, index: artworkIndex
             )
         ])
-        let games = entries.filter { !$0.isLauncher }.map { entry in
+        let filteredEntries = entries.filter { !$0.isLauncher }
+        let games = concurrentMapPreservingOrder(filteredEntries) { entry in
             buildGameRecord(entry: entry, context: context)
         }
         let launchers = scanLaunchers(input: input, bottlePath: bottlePath, steamRoot: steamRoot)
@@ -286,8 +296,10 @@ extension BridgeRouter {
             launchKind = "program"
             programPath = programURL.path(percentEncoded: false)
             let file = programURL.lastPathComponent
-            program = PlaytimeStore.load(for: file, in: context.bottleURL)
-            programRecent = RunLogStore.load(for: file, in: context.bottleURL).entries.reduce(0) { sum, run in
+            let loaded = PlaytimeStore.loadWithHistory(for: file, in: context.bottleURL)
+            program = loaded.playtime
+            let history = loaded.history ?? RunLogStore.load(for: file, in: context.bottleURL)
+            programRecent = history.entries.reduce(0) { sum, run in
                 guard let end = run.endTime, end > twoWeeksAgo else { return sum }
                 return sum + end.timeIntervalSince(max(run.startTime, twoWeeksAgo))
             }

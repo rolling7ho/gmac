@@ -54,15 +54,36 @@ extension BridgeRouter {
     }
 
     @MainActor
-    func readLogFile(params: [String: JSONValue]) throws -> JSONValue {
+    func readLogFile(params: [String: JSONValue]) async throws -> JSONValue {
         guard let rawPath = params["path"]?.stringValue, !rawPath.isEmpty else {
             throw BridgeError.invalidParams("Missing log file path.")
         }
         let targetURL = try validatedReadableLogURL(rawPath)
-        let content = try String(contentsOf: targetURL, encoding: .utf8)
-        let lines = content.components(separatedBy: .newlines)
-        let truncated = lines.count > 500
-        let tailText = lines.suffix(500).joined(separator: "\n")
+        return try await Task.detached(priority: .userInitiated) {
+            try Self.readTailLines(from: targetURL, maxLines: 500)
+        }.value
+    }
+
+    private nonisolated static func readTailLines(from targetURL: URL, maxLines: Int) throws -> JSONValue {
+        let maxTailBytes: UInt64 = 512 * 1_024
+        let handle = try FileHandle(forReadingFrom: targetURL)
+        defer { try? handle.close() }
+
+        let end = try handle.seekToEnd()
+        let start = end > maxTailBytes ? end - maxTailBytes : 0
+        try handle.seek(toOffset: start)
+        let rawData = try handle.readToEnd() ?? Data()
+
+        let slice: Data = if start > 0, let firstNewline = rawData.firstIndex(of: 0x0A) {
+            rawData[rawData.index(after: firstNewline)...]
+        } else {
+            rawData
+        }
+        // swiftlint:disable:next optional_data_string_conversion
+        let content = String(bytes: slice, encoding: .utf8) ?? String(decoding: slice, as: UTF8.self)
+        let lines = content.split(separator: "\n", omittingEmptySubsequences: false)
+        let truncated = start > 0 || lines.count > maxLines
+        let tailText = lines.suffix(maxLines).joined(separator: "\n")
         return .object([
             "path": .string(targetURL.path(percentEncoded: false)),
             "content": .string(tailText),
@@ -72,29 +93,38 @@ extension BridgeRouter {
     }
 
     @MainActor
-    func analyzeDiagnostics(params: [String: JSONValue]) throws -> JSONValue {
-        let logText: String
-        if let providedText = params["logText"]?.stringValue, !providedText.isEmpty {
-            logText = providedText
+    func analyzeDiagnostics(params: [String: JSONValue]) async throws -> JSONValue {
+        let providedText = params["logText"]?.stringValue
+        let targetURL: URL?
+        if let providedText, !providedText.isEmpty {
+            targetURL = nil
         } else if let logPath = params["logPath"]?.stringValue, !logPath.isEmpty {
-            let url = try validatedReadableLogURL(logPath)
-            logText = try String(contentsOf: url, encoding: .utf8)
+            targetURL = try validatedReadableLogURL(logPath)
         } else {
             throw BridgeError.invalidParams("Provide logText or logPath.")
         }
 
         let exitCode = params["exitCode"]?.intValue.map { Int32($0) }
-        let diagnosis = CrashClassifier().classify(log: logText, exitCode: exitCode)
-        let (_, actionMap) = PatternLoader.loadDefaults()
-        let remediations = diagnosis.remediations(from: actionMap)
+        return try await Task.detached(priority: .userInitiated) {
+            let logText: String = if let providedText, !providedText.isEmpty {
+                providedText
+            } else if let targetURL {
+                try Wine.classificationWindow(of: targetURL) ?? ""
+            } else {
+                ""
+            }
+            let diagnosis = CrashClassifier.shared.classify(log: logText, exitCode: exitCode)
+            let (_, actionMap) = PatternLoader.loadDefaults()
+            let remediations = diagnosis.remediations(from: actionMap)
 
-        return .object([
-            "primaryCategory": diagnosis.primaryCategory.map { .string($0.displayName) } ?? .null,
-            "primaryConfidence": diagnosis.primaryConfidence.map { .string($0.rawValue) } ?? .null,
-            "headline": diagnosis.headline.map { .string($0) } ?? .null,
-            "matches": .array(diagnosis.matches.prefix(25).map(Self.encodeDiagnosisMatch)),
-            "remediations": .array(remediations.map(Self.encodeRemediationAction))
-        ])
+            return .object([
+                "primaryCategory": diagnosis.primaryCategory.map { .string($0.displayName) } ?? .null,
+                "primaryConfidence": diagnosis.primaryConfidence.map { .string($0.rawValue) } ?? .null,
+                "headline": diagnosis.headline.map { .string($0) } ?? .null,
+                "matches": .array(diagnosis.matches.prefix(25).map(Self.encodeDiagnosisMatch)),
+                "remediations": .array(remediations.map(Self.encodeRemediationAction))
+            ])
+        }.value
     }
 
     @MainActor

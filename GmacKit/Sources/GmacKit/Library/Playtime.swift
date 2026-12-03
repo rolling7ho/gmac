@@ -185,12 +185,21 @@ public enum PlaytimeStore {
     /// The program's totals, or totals rebuilt from its run history when it
     /// has never been recorded.
     public static func load(for programName: String, in bottleURL: URL) -> ProgramPlaytime {
+        loadWithHistory(for: programName, in: bottleURL).playtime
+    }
+
+    /// Loads totals and returns the decoded run history if it had to be read as a fallback.
+    package static func loadWithHistory(
+        for programName: String,
+        in bottleURL: URL
+    ) -> (playtime: ProgramPlaytime, history: RunLogHistory?) {
         let file = url(for: programName, in: bottleURL)
         if let data = try? Data(contentsOf: file),
            let stored = try? PropertyListDecoder().decode(ProgramPlaytime.self, from: data) {
-            return stored
+            return (stored, nil)
         }
-        return ProgramPlaytime(history: RunLogStore.load(for: programName, in: bottleURL))
+        let history = RunLogStore.load(for: programName, in: bottleURL)
+        return (ProgramPlaytime(history: history), history)
     }
 
     /// Adds one finished run to the program's totals.

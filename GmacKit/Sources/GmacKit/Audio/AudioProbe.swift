@@ -48,13 +48,24 @@ public struct CoreAudioDeviceProbe: AudioProbe {
     public let displayName = "CoreAudio Device Check"
 
     private let monitor: AudioDeviceMonitor
+    private let preloadedDefaultDevice: AudioDeviceInfo?
+    private let hasPreloadedDefaultDevice: Bool
 
     public init(monitor: AudioDeviceMonitor) {
         self.monitor = monitor
+        self.preloadedDefaultDevice = nil
+        self.hasPreloadedDefaultDevice = false
+    }
+
+    package init(monitor: AudioDeviceMonitor, defaultDevice: AudioDeviceInfo?) {
+        self.monitor = monitor
+        self.preloadedDefaultDevice = defaultDevice
+        self.hasPreloadedDefaultDevice = true
     }
 
     public func run() async -> AudioProbeResult {
-        guard let device = monitor.defaultOutputDevice() else {
+        let resolvedDevice = hasPreloadedDefaultDevice ? preloadedDefaultDevice : monitor.defaultOutputDevice()
+        guard let device = resolvedDevice else {
             return AudioProbeResult(
                 probeId: id,
                 status: .error,
@@ -147,60 +158,17 @@ public final class WineRegistryAudioProbe: AudioProbe, @unchecked Sendable {
     public let id = "wine-registry"
     public let displayName = "Wine Audio Registry Check"
 
-    private let bottle: Bottle
+    private let bottleURL: URL
 
     public init(bottle: Bottle) {
-        self.bottle = bottle
+        self.bottleURL = bottle.id
     }
 
     public func run() async -> AudioProbeResult {
-        await runOnMainActor()
-    }
-
-    @MainActor
-    private func runOnMainActor() async -> AudioProbeResult {
         var evidence: [String] = []
         var findings: [AudioFinding] = []
 
-        let driverResult = await readAudioDriverSettings(evidence: &evidence, findings: &findings)
-        if case let .error(result) = driverResult {
-            return result
-        }
-
-        await readBufferSettings(evidence: &evidence, findings: &findings)
-
-        let status: ProbeStatus = findings.isEmpty ? .passed : .warning
-        let summary = findings.isEmpty
-            ? "Wine audio registry: configured correctly"
-            : "Wine audio registry: \(findings.count) issue\(findings.count == 1 ? "" : "s") detected"
-
-        return AudioProbeResult(
-            probeId: id,
-            status: status,
-            summary: summary,
-            evidence: evidence,
-            findings: findings
-        )
-    }
-
-    @MainActor
-    private func readAudioDriverSettings(
-        evidence: inout [String],
-        findings: inout [AudioFinding]
-    ) async -> DriverReadResult {
-        let driverValue: String?
-        do {
-            driverValue = try await Wine.readAudioDriver(bottle: bottle)
-        } catch {
-            return .error(AudioProbeResult(
-                probeId: id,
-                status: .error,
-                summary: "Failed to read Wine audio registry",
-                evidence: ["Error reading audio driver key: \(error.localizedDescription)"],
-                findings: []
-            ))
-        }
-
+        let driverValue = Wine.readAudioDriver(bottleURL: bottleURL)
         if let driver = driverValue {
             evidence.append("Audio driver: \"\(driver)\"")
             if driver.isEmpty {
@@ -216,19 +184,7 @@ public final class WineRegistryAudioProbe: AudioProbe, @unchecked Sendable {
             evidence.append("Audio driver: not set (Wine auto-detect)")
         }
 
-        return .success
-    }
-
-    @MainActor
-    private func readBufferSettings(evidence: inout [String], findings: inout [AudioFinding]) async {
-        let bufferSize: Int?
-        do {
-            bufferSize = try await Wine.readDirectSoundBuffer(bottle: bottle)
-        } catch {
-            evidence.append("DirectSound HelBuflen: error reading (\(error.localizedDescription))")
-            bufferSize = nil
-        }
-
+        let bufferSize = Wine.readDirectSoundBuffer(bottleURL: bottleURL)
         if let bufSize = bufferSize {
             evidence.append("DirectSound HelBuflen: \(bufSize)")
             if bufSize < 256 {
@@ -240,13 +196,21 @@ public final class WineRegistryAudioProbe: AudioProbe, @unchecked Sendable {
                     suggestedAction: "Increase audio buffer size or switch to Default latency preset"
                 ))
             }
-        } else if bufferSize == nil {
+        } else {
             evidence.append("DirectSound HelBuflen: not set (Wine default)")
         }
-    }
 
-    private enum DriverReadResult {
-        case success
-        case error(AudioProbeResult)
+        let status: ProbeStatus = findings.isEmpty ? .passed : .warning
+        let summary = findings.isEmpty
+            ? "Wine audio registry: configured correctly"
+            : "Wine audio registry: \(findings.count) issue\(findings.count == 1 ? "" : "s") detected"
+
+        return AudioProbeResult(
+            probeId: id,
+            status: status,
+            summary: summary,
+            evidence: evidence,
+            findings: findings
+        )
     }
 }

@@ -136,11 +136,12 @@ public enum SteamLibrarySource: LibrarySource {
     public static func entries(inBottleAt url: URL) -> [LibraryEntry] {
         let steamRoot = SteamLibrary.detectInstall(bottleURL: url)
         let games = SteamLibrary.enumerate(bottleURL: url)
+        let appIDs = Set(games.map(\.appId))
         return entries(
             games: games,
             bottleURL: url,
             steamRoot: steamRoot,
-            index: steamRoot.map { SteamArtworkIndex(steamRoot: $0) }
+            index: steamRoot.map { SteamArtworkIndex.cached(steamRoot: $0, appIDs: appIDs) }
         )
     }
 

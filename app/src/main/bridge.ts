@@ -50,7 +50,9 @@ interface BridgeMessage {
 
 export class GmacBridgeClient {
   private child: ChildProcessWithoutNullStreams | null = null
-  private stdoutBuffer = ''
+  private stdoutChunks: string[] = []
+  private cachedBinaryPath: string | null | undefined = undefined
+  private cachedEnvOverride: string | undefined = undefined
   private nextId = 1
   private pending = new Map<number, PendingRequest>()
   private progressListeners = new Set<(event: BridgeProgressEvent) => void>()
@@ -110,7 +112,7 @@ export class GmacBridgeClient {
   }
 
   dispose(): void {
-    this.stdoutBuffer = ''
+    this.stdoutChunks = []
     if (this.child) {
       this.child.kill()
       this.child = null
@@ -119,9 +121,14 @@ export class GmacBridgeClient {
   }
 
   private resolveBinaryPath(): string | null {
+    const envOverride = process.env.GMAC_BRIDGE_PATH
+    if (this.cachedBinaryPath !== undefined && this.cachedEnvOverride === envOverride) {
+      return this.cachedBinaryPath
+    }
+
     const candidates: string[] = []
-    if (process.env.GMAC_BRIDGE_PATH) {
-      candidates.push(process.env.GMAC_BRIDGE_PATH)
+    if (envOverride) {
+      candidates.push(envOverride)
     }
     if (app.isPackaged) {
       candidates.push(join(process.resourcesPath, 'gmac-bridge'))
@@ -131,12 +138,16 @@ export class GmacBridgeClient {
       resolve(__dirname, '../../../GmacKit/.build/debug/gmac-bridge')
     )
 
+    let resolved: string | null = null
     for (const candidate of candidates) {
       if (existsSync(candidate)) {
-        return candidate
+        resolved = candidate
+        break
       }
     }
-    return null
+    this.cachedEnvOverride = envOverride
+    this.cachedBinaryPath = resolved
+    return resolved
   }
 
   private ensureProcess(): ChildProcessWithoutNullStreams {
@@ -170,13 +181,16 @@ export class GmacBridgeClient {
 
     spawned.on('error', (error) => {
       this.child = null
-      this.stdoutBuffer = ''
+      this.stdoutChunks = []
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.cachedBinaryPath = undefined
+      }
       this.rejectAll(error)
     })
 
     spawned.on('exit', (code, signal) => {
       this.child = null
-      this.stdoutBuffer = ''
+      this.stdoutChunks = []
       this.rejectAll(
         new BridgeExitError(
           `GmacBridge exited unexpectedly (code=${String(code)}, signal=${String(signal)})`
@@ -189,15 +203,34 @@ export class GmacBridgeClient {
   }
 
   private handleStdoutChunk(chunk: string): void {
-    this.stdoutBuffer += chunk
-    let newlineIndex = this.stdoutBuffer.indexOf('\n')
+    let searchStart = 0
+    let newlineIndex = chunk.indexOf('\n', searchStart)
+    if (newlineIndex === -1) {
+      if (chunk.length > 0) {
+        this.stdoutChunks.push(chunk)
+      }
+      return
+    }
+
     while (newlineIndex !== -1) {
-      const line = this.stdoutBuffer.slice(0, newlineIndex).trim()
-      this.stdoutBuffer = this.stdoutBuffer.slice(newlineIndex + 1)
+      const segment = chunk.slice(searchStart, newlineIndex)
+      let line: string
+      if (this.stdoutChunks.length > 0) {
+        this.stdoutChunks.push(segment)
+        line = this.stdoutChunks.join('').trim()
+        this.stdoutChunks = []
+      } else {
+        line = segment.trim()
+      }
       if (line) {
         this.handleLine(line)
       }
-      newlineIndex = this.stdoutBuffer.indexOf('\n')
+      searchStart = newlineIndex + 1
+      newlineIndex = chunk.indexOf('\n', searchStart)
+    }
+
+    if (searchStart < chunk.length) {
+      this.stdoutChunks.push(chunk.slice(searchStart))
     }
   }
 
