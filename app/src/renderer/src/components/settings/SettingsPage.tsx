@@ -7,7 +7,7 @@ import type {
   ThemePreference,
   UpdateCheckResult
 } from '../../../../shared/ipc'
-import { getThemePreference, setThemePreference } from '../../theme'
+import { THEME_CHANGED_EVENT, getThemePreference, setThemePreference } from '../../theme'
 import { SpinnerIcon } from '../icons/OnboardingIcons'
 import { ExternalLinkIcon, FolderOpenIcon, SettingsGearIcon } from '../icons/SidebarIcons'
 import { WhiskyMigrationModal } from './WhiskyMigrationModal'
@@ -61,16 +61,16 @@ function ToggleRow({ label, description, checked, onToggle }: ToggleRowProps) {
   return (
     <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0">
-        <div className="text-[13.5px] font-medium text-[#161212]">{label}</div>
-        <div className="mt-0.5 text-[12px] text-[#5e5454]">{description}</div>
+        <div className="text-[13.5px] font-medium text-[var(--ink)]">{label}</div>
+        <div className="mt-0.5 text-[12px] text-[var(--muted)]">{description}</div>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
         onClick={onToggle}
-        className={`app-no-drag relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#713131]/60 ${
-          checked ? 'bg-[#713131]' : 'bg-[#161212]/16'
+        className={`app-no-drag relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+          checked ? 'bg-[var(--accent)]' : 'bg-[var(--line-strong)]'
         }`}
       >
         <span
@@ -88,8 +88,8 @@ function StatusBadge({ installed }: { installed: boolean }) {
     <span
       className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${
         installed
-          ? 'bg-emerald-500/10 text-emerald-700'
-          : 'bg-[#161212]/[0.06] text-[#5e5454]'
+          ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
+          : 'bg-[var(--g-surface-alt)] text-[var(--muted)]'
       }`}
     >
       {installed ? 'Installed' : 'Not installed'}
@@ -159,10 +159,18 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
     const unsubscribeUpdates = window.gmac?.onUpdateStatus((status) => {
       setUpdateStatus(status)
     })
+    const handleThemeEvent = (event: Event) => {
+      const next = (event as CustomEvent<ThemePreference>).detail
+      if (next) {
+        setThemePref(next)
+      }
+    }
+    window.addEventListener(THEME_CHANGED_EVENT, handleThemeEvent)
 
     return () => {
       cancelled = true
       unsubscribeUpdates?.()
+      window.removeEventListener(THEME_CHANGED_EVENT, handleThemeEvent)
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current)
       }
@@ -194,7 +202,8 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
     }, 2600)
   }
 
-  const updateSettings = (patch: Partial<AppSettingsData>) => {
+  const updateSettings = async (patch: Partial<AppSettingsData>) => {
+    setStatusError(null)
     setSettings((previous) => {
       const next = { ...previous, ...patch }
       try {
@@ -204,9 +213,15 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
       }
       return next
     })
-    void window.gmac?.updateAppSettings(patch).catch(() => {
-      // Keep optimistic local settings.
-    })
+    if (window.gmac) {
+      try {
+        await window.gmac.updateAppSettings(patch)
+        showSavedBadge()
+      } catch (err) {
+        setStatusError(err instanceof Error ? err.message : 'Unable to save settings.')
+      }
+      return
+    }
     showSavedBadge()
   }
 
@@ -343,15 +358,15 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white">
+    <div className="flex-1 overflow-y-auto bg-[var(--g-page)]">
       <div className="mx-auto w-full max-w-[960px] px-6 pt-5 pb-12">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#161212]">Settings</h1>
+            <h1 className="gm-display text-[26px] leading-tight text-[var(--ink)]">Settings</h1>
           </div>
 
           {savedNoticeVisible && (
-            <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-[12px] font-medium text-emerald-700">
+            <span className="rounded-full bg-[var(--ok-soft)] px-3 py-1 text-[12px] font-medium text-[var(--ok)]">
               Saved
             </span>
           )}
@@ -360,7 +375,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
         {statusError && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-500/20 bg-red-50/90 px-4 py-2.5 text-[13px] text-red-700"
+            className="mt-4 rounded-[var(--r-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2.5 text-[13px] text-[var(--danger)]"
           >
             {statusError}
           </div>
@@ -369,7 +384,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
         {statusNotice && !statusError && (
           <div
             role="status"
-            className="mt-4 rounded-xl bg-[#FAF9F8] px-4 py-2.5 text-[13px] text-[#4a4242] ring-1 ring-[#161212]/[0.06]"
+            className="gm-card-alt mt-4 px-4 py-2.5 text-[13px] text-[var(--ink-2)]"
           >
             {statusNotice}
           </div>
@@ -377,7 +392,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
         <nav
           aria-label="Settings sections"
-          className="mt-6 flex flex-wrap items-center gap-6 border-b border-[#161212]/[0.07]"
+          className="mt-6 flex flex-wrap items-center gap-6 border-b border-[var(--line)]"
         >
           {(
             [
@@ -396,13 +411,13 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 onClick={() => setActiveTab(tab.id)}
                 className={`app-no-drag relative cursor-pointer pb-3 text-[13px] transition-colors ${
                   selected
-                    ? 'font-semibold text-[#713131]'
-                    : 'font-medium text-[#5e5454] hover:text-[#161212]'
+                    ? 'font-semibold text-[var(--accent-ink)]'
+                    : 'font-medium text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 {tab.label}
                 {selected && (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#713131]" />
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--accent)]" />
                 )}
               </button>
             )
@@ -412,18 +427,16 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
         <div className="mt-6 max-w-[760px] space-y-5">
           {activeTab === 'general' && (
             <>
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Appearance
-                </h2>
+              <div className="gm-card p-5">
+                <h2 className="gm-label">Appearance</h2>
                 <div className="mt-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
-                    <div className="text-[13.5px] font-medium text-[#161212]">Theme</div>
-                    <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                    <div className="text-[13.5px] font-medium text-[var(--ink)]">Theme</div>
+                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                       Follow macOS appearance or choose light or dark mode.
                     </div>
                   </div>
-                  <div className="inline-flex shrink-0 rounded-xl bg-white p-1 ring-1 ring-[#161212]/[0.08]">
+                  <div className="gm-segmented shrink-0">
                     {(
                       [
                         { id: 'system', label: 'System' },
@@ -436,11 +449,8 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         type="button"
                         aria-pressed={themePref === option.id}
                         onClick={() => handleThemeChange(option.id)}
-                        className={`app-no-drag cursor-pointer rounded-lg px-3 py-1 text-[12px] font-medium transition-colors ${
-                          themePref === option.id
-                            ? 'bg-[#713131] text-white'
-                            : 'text-[#5e5454] hover:text-[#161212]'
-                        }`}
+                        data-active={themePref === option.id}
+                        className="app-no-drag gm-segmented-btn"
                       >
                         {option.label}
                       </button>
@@ -449,11 +459,9 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
-                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Startup &amp; Shell
-                </h2>
-                <div className="mt-2.5 divide-y divide-[#161212]/[0.06]">
+              <div className="gm-card p-5">
+                <h2 className="gm-label">Startup &amp; Shell</h2>
+                <div className="mt-2.5 divide-y divide-[var(--line)]">
                   <ToggleRow
                     label="Open Gmac at login"
                     description="Launch Gmac automatically when you sign in to macOS."
@@ -481,11 +489,11 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                     <div>
                       <label
                         htmlFor="settings-preferred-terminal"
-                        className="text-[13.5px] font-medium text-[#161212]"
+                        className="text-[13.5px] font-medium text-[var(--ink)]"
                       >
                         Preferred Terminal
                       </label>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         Application opened when launching a Wine shell for a Space.
                       </div>
                     </div>
@@ -498,7 +506,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                             .value as AppSettingsData['preferredTerminal']
                         })
                       }
-                      className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
+                      className="app-no-drag gm-select"
                     >
                       <option value="terminal">Terminal</option>
                       <option value="iterm">iTerm2</option>
@@ -509,20 +517,18 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
-                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  New Spaces
-                </h2>
+              <div className="gm-card p-5">
+                <h2 className="gm-label">New Spaces</h2>
                 <div className="mt-3 space-y-3.5">
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
                       <label
                         htmlFor="settings-default-win"
-                        className="text-[13.5px] font-medium text-[#161212]"
+                        className="text-[13.5px] font-medium text-[var(--ink)]"
                       >
                         Default Windows Version
                       </label>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         Initial compatibility target assigned when creating a new Space.
                       </div>
                     </div>
@@ -535,7 +541,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                             .value as AppSettingsData['defaultWinVersion']
                         })
                       }
-                      className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
+                      className="app-no-drag gm-select"
                     >
                       <option value="Windows 11">Windows 11</option>
                       <option value="Windows 10">Windows 10</option>
@@ -544,26 +550,26 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                     </select>
                   </div>
 
-                  <div className="border-t border-[#161212]/[0.06] pt-3">
-                    <div className="text-[13.5px] font-medium text-[#161212]">
+                  <div className="border-t border-[var(--line)] pt-3">
+                    <div className="text-[13.5px] font-medium text-[var(--ink)]">
                       Default Spaces Location
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-[#161212]/[0.06]">
-                      <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[#4a4242]">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
+                      <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--ink-2)]">
                         {settings.defaultPcsLocation}
                       </span>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void handleChoosePcsFolder()}
-                          className="app-no-drag cursor-pointer rounded-lg bg-[#FAF9F8] px-2.5 py-1 text-[12px] font-medium text-[#161212] transition-colors hover:bg-[#EFEBEB]"
+                          className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
                         >
                           Choose...
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleShowInFinder(settings.defaultPcsLocation)}
-                          className="app-no-drag inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#FAF9F8] px-2.5 py-1 text-[12px] font-medium text-[#161212] transition-colors hover:bg-[#EFEBEB]"
+                          className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
                         >
                           <FolderOpenIcon className="h-3.5 w-3.5" />
                           <span>Finder</span>
@@ -578,11 +584,9 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
           {activeTab === 'gaming' && (
             <>
-              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
-                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  macOS Gaming
-                </h2>
-                <div className="mt-2.5 divide-y divide-[#161212]/[0.06]">
+              <div className="gm-card p-5">
+                <h2 className="gm-label">macOS Gaming</h2>
+                <div className="mt-2.5 divide-y divide-[var(--line)]">
                   <ToggleRow
                     label="Open Steam when Gmac opens"
                     description="Start Steam in its assigned Space automatically on launch if installed."
@@ -608,19 +612,17 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
-                <h2 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Default Graphics
-                </h2>
+              <div className="gm-card p-5">
+                <h2 className="gm-label">Default Graphics</h2>
                 <div className="mt-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
                     <label
                       htmlFor="settings-default-graphics"
-                      className="text-[13.5px] font-medium text-[#161212]"
+                      className="text-[13.5px] font-medium text-[var(--ink)]"
                     >
                       Default Graphics Backend
                     </label>
-                    <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                       Global DirectX translation layer used for newly created Spaces.
                     </div>
                   </div>
@@ -632,7 +634,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         event.target.value as AppSettingsData['defaultGraphicsBackend']
                       )
                     }
-                    className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+                    className="app-no-drag gm-select"
                   >
                     <option value="recommended">Automatic (Recommended)</option>
                     <option value="d3dMetal">D3DMetal</option>
@@ -643,30 +645,28 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  macOS Audio Status
-                </h2>
+              <div className="gm-card p-5">
+                <h2 className="gm-label">macOS Audio Status</h2>
                 {audioStatus?.defaultDevice ? (
                   <div className="mt-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                      <span className="font-medium text-[#161212]">
+                      <span className="font-medium text-[var(--ink)]">
                         Default Output: {audioStatus.defaultDevice.name}
                       </span>
-                      <span className="text-[12px] text-[#5e5454] tabular-nums">
+                      <span className="text-[12px] text-[var(--muted)] tabular-nums">
                         {audioStatus.defaultDevice.transportType} &middot;{' '}
                         {Math.round(audioStatus.defaultDevice.sampleRate / 1000)} kHz &middot;{' '}
                         {audioStatus.defaultDevice.outputChannelCount} ch
                       </span>
                     </div>
                     {audioStatus.devices.length > 1 && (
-                      <div className="text-[12px] text-[#5e5454]">
+                      <div className="text-[12px] text-[var(--muted)]">
                         {audioStatus.devices.length} output devices detected on this Mac. Configure per-Space device pinning under Space Configuration &gt; Audio.
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="mt-2 text-[12.5px] text-[#5e5454]">
+                  <div className="mt-2 text-[12.5px] text-[var(--muted)]">
                     Unable to query CoreAudio output devices.
                   </div>
                 )}
@@ -676,15 +676,13 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
           {activeTab === 'graphics' && (
             <>
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Runtime Components
-                </h2>
-                <div className="mt-3 divide-y divide-[#161212]/[0.06]">
+              <div className="gm-card p-5">
+                <h2 className="gm-label">Runtime Components</h2>
+                <div className="mt-3 divide-y divide-[var(--line)]">
                   <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13.5px] font-medium text-[#161212]">Rosetta 2</div>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="text-[13.5px] font-medium text-[var(--ink)]">Rosetta 2</div>
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         macOS x86_64 instruction translation required by Windows titles.
                       </div>
                     </div>
@@ -693,10 +691,10 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
                   <div className="flex items-center justify-between gap-4 py-3">
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13.5px] font-medium text-[#161212]">
+                      <div className="text-[13.5px] font-medium text-[var(--ink)]">
                         Gmac Windows Engine
                       </div>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         Core compatibility runtime powering every Windows Space.
                       </div>
                     </div>
@@ -707,7 +705,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                           type="button"
                           disabled={isInstallingEngine}
                           onClick={() => void handleInstallEngine()}
-                          className="app-no-drag inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#713131] px-3.5 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-55"
+                          className="app-no-drag gm-btn-primary shrink-0 whitespace-nowrap px-3 py-1.5 text-[12.5px]"
                         >
                           {isInstallingEngine && <SpinnerIcon className="h-3.5 w-3.5" />}
                           <span>{isInstallingEngine ? 'Installing...' : 'Install Engine'}</span>
@@ -718,10 +716,10 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
                   <div className="flex items-center justify-between gap-4 pt-3">
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13.5px] font-medium text-[#161212]">
+                      <div className="text-[13.5px] font-medium text-[var(--ink)]">
                         Apple Game Porting Toolkit (DirectX 12)
                       </div>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         {systemStatus?.detectedToolkitFile
                           ? `Detected disk image: ${systemStatus.detectedToolkitFile}`
                           : 'Required for DirectX 12 titles via Apple D3DMetal.'}
@@ -733,7 +731,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         type="button"
                         disabled={isInstallingToolkit}
                         onClick={() => void handleImportToolkit()}
-                        className="app-no-drag inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF] disabled:cursor-not-allowed disabled:opacity-55"
+                        className="app-no-drag gm-btn-secondary shrink-0 whitespace-nowrap px-3 py-1.5 text-[12.5px]"
                       >
                         {isInstallingToolkit && <SpinnerIcon className="h-3.5 w-3.5" />}
                         <span>
@@ -750,17 +748,17 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
               </div>
 
               {onOpenOnboarding && (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
+                <div className="gm-card flex flex-wrap items-center justify-between gap-4 p-5">
                   <div>
-                    <div className="text-[13.5px] font-semibold text-[#161212]">Setup Wizard</div>
-                    <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                    <div className="text-[13.5px] font-semibold text-[var(--ink)]">Setup Wizard</div>
+                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                       Re-run first-time setup to inspect engine downloads, GPTK import, or Space migration.
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={onOpenOnboarding}
-                    className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-xl bg-white px-4 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:text-[#713131]"
+                    className="app-no-drag gm-btn-secondary px-3.5 py-1.5 text-[12.5px]"
                   >
                     <SettingsGearIcon className="h-4 w-4" />
                     <span>Open Setup Wizard</span>
@@ -772,20 +770,18 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
           {activeTab === 'storage' && (
             <>
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Logs &amp; Folders
-                </h2>
-                <div className="mt-4 space-y-4">
+              <div className="gm-card p-5">
+                <h2 className="gm-label">Logs &amp; Folders</h2>
+                <div className="mt-3.5 space-y-3.5">
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
                       <label
                         htmlFor="settings-log-retention"
-                        className="text-[13.5px] font-medium text-[#161212]"
+                        className="text-[13.5px] font-medium text-[var(--ink)]"
                       >
                         Keep Wine Logs For
                       </label>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         Older launch diagnostic logs are cleaned up automatically.
                       </div>
                     </div>
@@ -793,13 +789,13 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                       id="settings-log-retention"
                       value={settings.logRetentionDays}
                       onChange={(event) =>
-                        updateSettings({
+                        void updateSettings({
                           logRetentionDays: Number(
                             event.target.value
                           ) as AppSettingsData['logRetentionDays']
                         })
                       }
-                      className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+                      className="app-no-drag gm-select"
                     >
                       <option value={1}>1 day</option>
                       <option value={7}>1 week</option>
@@ -808,18 +804,20 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                     </select>
                   </div>
 
-                  <div className="divide-y divide-[#161212]/[0.06] border-t border-[#161212]/[0.06] pt-3">
+                  <div className="divide-y divide-[var(--line)] border-t border-[var(--line)] pt-3">
                     <div className="flex items-center justify-between gap-4 py-2.5">
                       <div className="min-w-0">
-                        <div className="text-[13.5px] font-medium text-[#161212]">Spaces Folder</div>
-                        <div className="mt-0.5 truncate font-mono text-[12px] text-[#5e5454]">
+                        <div className="text-[13.5px] font-medium text-[var(--ink)]">
+                          Spaces Folder
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-[12px] text-[var(--muted)]">
                           {settings.defaultPcsLocation}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleShowInFinder(settings.defaultPcsLocation)}
-                        className="app-no-drag inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+                        className="app-no-drag gm-btn-secondary shrink-0 px-3 py-1.5 text-[12.5px]"
                       >
                         <FolderOpenIcon className="h-3.5 w-3.5" />
                         <span>Show in Finder</span>
@@ -828,15 +826,17 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
                     <div className="flex items-center justify-between gap-4 pt-2.5">
                       <div className="min-w-0">
-                        <div className="text-[13.5px] font-medium text-[#161212]">Logs Folder</div>
-                        <div className="mt-0.5 truncate font-mono text-[12px] text-[#5e5454]">
+                        <div className="text-[13.5px] font-medium text-[var(--ink)]">
+                          Logs Folder
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-[12px] text-[var(--muted)]">
                           {settings.logsFolder}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleShowInFinder(settings.logsFolder)}
-                        className="app-no-drag inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+                        className="app-no-drag gm-btn-secondary shrink-0 px-3 py-1.5 text-[12.5px]"
                       >
                         <FolderOpenIcon className="h-3.5 w-3.5" />
                         <span>Show in Finder</span>
@@ -846,22 +846,20 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Maintenance
-                </h2>
-                <div className="mt-3 divide-y divide-[#161212]/[0.06]">
+              <div className="gm-card p-5">
+                <h2 className="gm-label">Maintenance</h2>
+                <div className="mt-3 divide-y divide-[var(--line)]">
                   <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
                     <div>
-                      <div className="text-[13.5px] font-medium text-[#161212]">Shader Caches</div>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="text-[13.5px] font-medium text-[var(--ink)]">Shader Caches</div>
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         Games rebuild shaders as they run, so the first minutes after clearing may stutter.
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setConfirmClearShaders(true)}
-                      className="app-no-drag shrink-0 cursor-pointer rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+                      className="app-no-drag gm-btn-secondary shrink-0 px-3 py-1.5 text-[12.5px]"
                     >
                       Clear...
                     </button>
@@ -869,10 +867,10 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
                   <div className="flex items-center justify-between gap-4 py-3">
                     <div>
-                      <div className="text-[13.5px] font-medium text-[#161212]">
+                      <div className="text-[13.5px] font-medium text-[var(--ink)]">
                         Migrate from Original Whisky
                       </div>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         {systemStatus && systemStatus.legacyWhiskyBottles.length > 0
                           ? `${systemStatus.legacyWhiskyBottles.length} unimported Whisky bottle(s) detected.`
                           : 'Import existing Whisky containers into Gmac in place.'}
@@ -881,7 +879,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                     <button
                       type="button"
                       onClick={() => setShowWhiskyModal(true)}
-                      className="app-no-drag shrink-0 cursor-pointer rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+                      className="app-no-drag gm-btn-secondary shrink-0 px-3 py-1.5 text-[12.5px]"
                     >
                       Migrate...
                     </button>
@@ -889,17 +887,17 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
                   <div className="flex items-center justify-between gap-4 pt-3">
                     <div>
-                      <div className="text-[13.5px] font-medium text-[#161212]">
+                      <div className="text-[13.5px] font-medium text-[var(--ink)]">
                         Reset Local UI Preferences
                       </div>
-                      <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                         Restore Gmac settings, per-game overrides, Space configurations, and favorites.
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setConfirmResetPrefs(true)}
-                      className="app-no-drag shrink-0 cursor-pointer rounded-xl bg-red-500/[0.08] px-3.5 py-1.5 text-[12.5px] font-medium text-red-600 transition-colors hover:bg-red-500/[0.14]"
+                      className="app-no-drag gm-btn-danger shrink-0 px-3 py-1.5 text-[12.5px]"
                     >
                       Reset...
                     </button>
@@ -911,17 +909,15 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
           {activeTab === 'updates' && (
             <>
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Automatic Updates
-                </h2>
-                <div className="mt-3 divide-y divide-[#161212]/[0.06]">
+              <div className="gm-card p-5">
+                <h2 className="gm-label">Automatic Updates</h2>
+                <div className="mt-3 divide-y divide-[var(--line)]">
                   <ToggleRow
                     label="Check for Gmac updates automatically"
                     description="Download and prompt when new desktop releases are published."
                     checked={settings.autoCheckAppUpdates}
                     onToggle={() =>
-                      updateSettings({ autoCheckAppUpdates: !settings.autoCheckAppUpdates })
+                      void updateSettings({ autoCheckAppUpdates: !settings.autoCheckAppUpdates })
                     }
                   />
                   <ToggleRow
@@ -929,19 +925,19 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                     description="Keep Wine compatibility and graphics translation payloads up to date."
                     checked={settings.autoCheckEngineUpdates}
                     onToggle={() =>
-                      updateSettings({ autoCheckEngineUpdates: !settings.autoCheckEngineUpdates })
+                      void updateSettings({ autoCheckEngineUpdates: !settings.autoCheckEngineUpdates })
                     }
                   />
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#FAF9F8] p-5">
+              <div className="gm-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-[15px] font-semibold text-[#161212]">
+                    <h2 className="text-[15px] font-semibold text-[var(--ink)]">
                       {appInfo?.name ?? 'Gmac'}
                     </h2>
-                    <div className="mt-0.5 text-[12.5px] text-[#5e5454] tabular-nums">
+                    <div className="mt-0.5 text-[12.5px] text-[var(--muted)] tabular-nums">
                       Version {appInfo?.version ?? '0.1.0'} &middot; macOS ({appInfo?.arch ?? 'arm64'})
                     </div>
                   </div>
@@ -961,7 +957,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                           })
                           .finally(() => setIsCheckingUpdates(false))
                       }}
-                      className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#713131] px-3.5 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#5E2828] disabled:opacity-55"
+                      className="app-no-drag gm-btn-primary px-3 py-1.5 text-[12.5px]"
                     >
                       {isCheckingUpdates && <SpinnerIcon className="h-3.5 w-3.5" />}
                       <span>{isCheckingUpdates ? 'Checking...' : 'Check for Updates'}</span>
@@ -969,7 +965,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                     <button
                       type="button"
                       onClick={() => void handleOpenGitHub()}
-                      className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:text-[#713131]"
+                      className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
                     >
                       <span>View on GitHub</span>
                       <ExternalLinkIcon className="h-3.5 w-3.5" />
@@ -978,9 +974,9 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 </div>
 
                 {updateStatus && (
-                  <div className="mt-4 space-y-2 rounded-xl bg-white p-3.5 text-[12.5px] ring-1 ring-[#161212]/[0.06]">
+                  <div className="gm-card-alt mt-4 space-y-2 p-3.5 text-[12.5px]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-[#161212]">
+                      <span className="font-medium text-[var(--ink)]">
                         {updateStatus.appUpdateAvailable
                           ? `App update available: ${updateStatus.appReleaseTitle ?? updateStatus.latestAppVersion}`
                           : `App is up to date (${updateStatus.currentAppVersion})`}
@@ -991,13 +987,13 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                           onClick={() =>
                             void window.gmac?.openExternalUrl(updateStatus.appReleaseUrl!)
                           }
-                          className="app-no-drag cursor-pointer font-semibold text-[#713131] underline"
+                          className="app-no-drag cursor-pointer font-semibold text-[var(--accent-ink)] underline"
                         >
                           Download Release
                         </button>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[#5e5454]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--muted)]">
                       <span>
                         Engine:{' '}
                         {updateStatus.engineUpdateAvailable
@@ -1008,7 +1004,7 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                         <button
                           type="button"
                           onClick={() => void handleInstallEngine()}
-                          className="app-no-drag cursor-pointer font-semibold text-[#713131] underline"
+                          className="app-no-drag cursor-pointer font-semibold text-[var(--accent-ink)] underline"
                         >
                           Update Engine
                         </button>
@@ -1018,29 +1014,29 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
                 )}
 
                 {appInfo && (
-                  <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-[#161212]/[0.06] pt-4 text-[12.5px]">
+                  <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--line)] pt-4 text-[12.5px]">
                     <div>
-                      <dt className="text-[#5e5454]">Electron</dt>
-                      <dd className="mt-0.5 font-medium text-[#161212] tabular-nums">
+                      <dt className="text-[var(--muted)]">Electron</dt>
+                      <dd className="mt-0.5 font-medium text-[var(--ink)] tabular-nums">
                         {appInfo.versions.electron}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#5e5454]">Chromium</dt>
-                      <dd className="mt-0.5 font-medium text-[#161212] tabular-nums">
+                      <dt className="text-[var(--muted)]">Chromium</dt>
+                      <dd className="mt-0.5 font-medium text-[var(--ink)] tabular-nums">
                         {appInfo.versions.chrome}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#5e5454]">Node.js</dt>
-                      <dd className="mt-0.5 font-medium text-[#161212] tabular-nums">
+                      <dt className="text-[var(--muted)]">Node.js</dt>
+                      <dd className="mt-0.5 font-medium text-[var(--ink)] tabular-nums">
                         {appInfo.versions.node}
                       </dd>
                     </div>
                   </dl>
                 )}
 
-                <p className="mt-4 border-t border-[#161212]/[0.06] pt-3 text-[12px] text-[#5e5454]">
+                <p className="mt-4 border-t border-[var(--line)] pt-3 text-[12px] text-[var(--muted)]">
                   Released under the GNU General Public License v3.0. Fork of Whisky.
                 </p>
               </div>
@@ -1051,34 +1047,34 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
       {confirmClearShaders && (
         <div
-          className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-[#161212]/28 px-4 backdrop-blur-[4px]"
+          className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
           onClick={() => setConfirmClearShaders(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="clear-shaders-title"
-            className="animate-context-in w-full max-w-sm rounded-[22px] bg-white p-6 shadow-[0_24px_64px_rgba(22,18,18,0.22)] ring-1 ring-[#161212]/[0.06]"
+            className="animate-context-in w-full max-w-sm rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 id="clear-shaders-title" className="text-[18px] font-bold text-[#161212]">
+            <h2 id="clear-shaders-title" className="text-[17px] font-semibold text-[var(--ink)]">
               Clear shader caches?
             </h2>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-[#5e5454]">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
               Running Spaces will be stopped before clearing compiled graphics caches.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmClearShaders(false)}
-                className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212]"
+                className="gm-btn-secondary px-3.5 py-1.5 text-[13px]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmClearShaders()}
-                className="cursor-pointer rounded-md bg-red-600 px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
+                className="gm-btn-danger px-3.5 py-1.5 text-[13px]"
               >
                 Stop Spaces and Clear
               </button>
@@ -1089,34 +1085,34 @@ export function SettingsPage({ onOpenOnboarding, onResetFavorites }: SettingsPag
 
       {confirmResetPrefs && (
         <div
-          className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-[#161212]/28 px-4 backdrop-blur-[4px]"
+          className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
           onClick={() => setConfirmResetPrefs(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-prefs-title"
-            className="w-full max-w-sm rounded-xl border border-[#161212]/[0.1] bg-white p-5 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
+            className="w-full max-w-sm rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 id="reset-prefs-title" className="text-[17px] font-semibold text-[#161212]">
+            <h2 id="reset-prefs-title" className="text-[17px] font-semibold text-[var(--ink)]">
               Reset local UI preferences?
             </h2>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-[#5e5454]">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--muted)]">
               This restores default app settings, per-game overrides, Space configurations, and clears Home favorites.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmResetPrefs(false)}
-                className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212]"
+                className="gm-btn-secondary px-3.5 py-1.5 text-[13px]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmResetPrefs}
-                className="cursor-pointer rounded-md bg-red-600 px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
+                className="gm-btn-danger px-3.5 py-1.5 text-[13px]"
               >
                 Reset Preferences
               </button>

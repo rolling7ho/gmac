@@ -240,6 +240,7 @@ function createMainWindow(iconPath: string | undefined, initialScreen: AppScreen
 }
 
 void app.whenReady().then(() => {
+  app.setAccessibilitySupportEnabled(true)
   const iconPath = resolveAppIconPath()
   configureContentSecurityPolicy()
   registerIpcHandlers(bridgeClient, initialStartupPrefetch)

@@ -78,18 +78,16 @@ export function AudioConfigCard({
   }
 
   return (
-    <div className="rounded-2xl bg-[#FAF9F8] p-5">
+    <div className="gm-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-          Audio
-        </h3>
+        <h3 className="gm-label">Audio</h3>
         {isManagedPc && (
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={isTesting}
               onClick={() => void handleRunTest()}
-              className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3 py-1 text-[12px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+              className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
             >
               {isTesting && <SpinnerIcon className="h-3 w-3" />}
               <span>{isTesting ? 'Testing...' : 'Test Audio'}</span>
@@ -97,7 +95,7 @@ export function AudioConfigCard({
             <button
               type="button"
               onClick={() => void handleRunTroubleshoot(symptom)}
-              className="app-no-drag cursor-pointer rounded-lg bg-white px-3 py-1 text-[12px] font-medium text-[#713131] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+              className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px] text-[var(--accent-ink)]"
             >
               Audio Troubleshooter
             </button>
@@ -108,10 +106,13 @@ export function AudioConfigCard({
       <div className="mt-4 space-y-4">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
-            <label htmlFor="pc-audio-driver" className="text-[13.5px] font-medium text-[#161212]">
+            <label
+              htmlFor="pc-audio-driver"
+              className="text-[13.5px] font-medium text-[var(--ink)]"
+            >
               Wine Audio Driver
             </label>
-            <div className="mt-0.5 text-[12px] text-[#5e5454]">
+            <div className="mt-0.5 text-[12px] text-[var(--muted)]">
               Choose CoreAudio directly or defer to Wine driver auto-detection.
             </div>
           </div>
@@ -123,7 +124,7 @@ export function AudioConfigCard({
                 audioDriver: event.target.value as BottleConfig['audioDriver']
               })
             }
-            className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:outline-none"
+            className="app-no-drag gm-select"
           >
             <option value="auto">Automatic</option>
             <option value="coreaudio">CoreAudio</option>
@@ -131,12 +132,15 @@ export function AudioConfigCard({
           </select>
         </div>
 
-        <div className="flex flex-col justify-between gap-2 border-t border-[#161212]/[0.06] pt-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-2 border-t border-[var(--line)] pt-3 sm:flex-row sm:items-center">
           <div>
-            <label htmlFor="pc-audio-latency" className="text-[13.5px] font-medium text-[#161212]">
+            <label
+              htmlFor="pc-audio-latency"
+              className="text-[13.5px] font-medium text-[var(--ink)]"
+            >
               Audio Buffer Latency
             </label>
-            <div className="mt-0.5 text-[12px] text-[#5e5454]">
+            <div className="mt-0.5 text-[12px] text-[var(--muted)]">
               Use Stable buffer if Bluetooth headphones or USB DACs crackle.
             </div>
           </div>
@@ -148,7 +152,7 @@ export function AudioConfigCard({
                 audioLatencyPreset: event.target.value as BottleConfig['audioLatencyPreset']
               })
             }
-            className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:outline-none"
+            className="app-no-drag gm-select"
           >
             <option value="defaultPreset">Default</option>
             <option value="lowLatency">Low Latency</option>
@@ -156,12 +160,15 @@ export function AudioConfigCard({
           </select>
         </div>
 
-        <div className="flex flex-col justify-between gap-3 border-t border-[#161212]/[0.06] pt-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-3 border-t border-[var(--line)] pt-3 sm:flex-row sm:items-center">
           <div className="min-w-0">
-            <label htmlFor="pc-output-mode" className="text-[13.5px] font-medium text-[#161212]">
+            <label
+              htmlFor="pc-output-mode"
+              className="text-[13.5px] font-medium text-[var(--ink)]"
+            >
               Output Device Routing
             </label>
-            <div className="mt-0.5 text-[12px] text-[#5e5454]">
+            <div className="mt-0.5 text-[12px] text-[var(--muted)]">
               Follow macOS default output or lock this Space to a specific device.
             </div>
           </div>
@@ -174,7 +181,7 @@ export function AudioConfigCard({
                   outputDeviceMode: event.target.value as BottleConfig['outputDeviceMode']
                 })
               }
-              className="app-no-drag shrink-0 cursor-pointer whitespace-nowrap rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:outline-none"
+              className="app-no-drag gm-select shrink-0 whitespace-nowrap"
             >
               <option value="followSystem">Follow System</option>
               <option value="pinned">Pin Device</option>
@@ -189,7 +196,7 @@ export function AudioConfigCard({
                     pinnedDeviceName: event.target.value || null
                   })
                 }
-                className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:outline-none"
+                className="app-no-drag gm-select"
               >
                 <option value="">Select output device...</option>
                 {devices.map((dev) => (
@@ -204,12 +211,12 @@ export function AudioConfigCard({
       </div>
 
       {testResult && (
-        <div className="mt-4 rounded-xl bg-white p-3.5 ring-1 ring-[#161212]/[0.06]">
-          <div className="text-[12.5px] font-semibold text-[#161212]">
+        <div className="gm-card-alt mt-4 p-3.5">
+          <div className="text-[12.5px] font-semibold text-[var(--ink)]">
             Audio Test: {testResult.summary}
           </div>
           {testResult.evidence.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5 font-mono text-[11px] text-[#5e5454]">
+            <ul className="mt-1.5 space-y-0.5 font-mono text-[11px] text-[var(--muted)]">
               {testResult.evidence.map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -219,9 +226,9 @@ export function AudioConfigCard({
       )}
 
       {troubleshootOpen && troubleshootData && (
-        <div className="mt-4 space-y-3 rounded-xl bg-white p-4 ring-1 ring-[#161212]/[0.08]">
+        <div className="gm-card-alt mt-4 space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[13px] font-semibold text-[#161212]">
+            <div className="text-[13px] font-semibold text-[var(--ink)]">
               Audio Troubleshooter
             </div>
             <div className="flex items-center gap-2">
@@ -233,7 +240,7 @@ export function AudioConfigCard({
                   setSymptom(next)
                   void handleRunTroubleshoot(next)
                 }}
-                className="app-no-drag cursor-pointer rounded-lg bg-[#FAF9F8] px-2.5 py-1 text-[12px] font-medium text-[#161212]"
+                className="app-no-drag gm-select py-1 text-[12px]"
               >
                 <option value="noSound">No sound at all</option>
                 <option value="crackling">Crackling or popping</option>
@@ -244,7 +251,7 @@ export function AudioConfigCard({
               <button
                 type="button"
                 onClick={() => setTroubleshootOpen(false)}
-                className="app-no-drag cursor-pointer text-[12px] font-medium text-[#5e5454] hover:text-[#161212]"
+                className="app-no-drag cursor-pointer text-[12px] font-medium text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 Close
               </button>
@@ -254,9 +261,12 @@ export function AudioConfigCard({
           {troubleshootData.findings.length > 0 && (
             <div className="space-y-1.5">
               {troubleshootData.findings.map((finding) => (
-                <div key={finding.id} className="rounded-lg bg-[#FAF9F8] px-3 py-2 text-[12px]">
-                  <span className="font-semibold text-[#161212]">{finding.description}</span>
-                  <div className="mt-0.5 text-[#5e5454]">{finding.evidence}</div>
+                <div
+                  key={finding.id}
+                  className="rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface)] px-3 py-2 text-[12px]"
+                >
+                  <span className="font-semibold text-[var(--ink)]">{finding.description}</span>
+                  <div className="mt-0.5 text-[var(--muted)]">{finding.evidence}</div>
                 </div>
               ))}
             </div>
@@ -266,17 +276,17 @@ export function AudioConfigCard({
             {troubleshootData.suggestedFixes.map((fix) => (
               <div
                 key={fix.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FAF9F8] px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface)] px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-[12.5px] font-medium text-[#161212]">{fix.title}</div>
-                  <div className="text-[11.5px] text-[#5e5454]">{fix.description}</div>
+                  <div className="text-[12.5px] font-medium text-[var(--ink)]">{fix.title}</div>
+                  <div className="text-[11.5px] text-[var(--muted)]">{fix.description}</div>
                 </div>
                 <button
                   type="button"
                   disabled={applyingFixId !== null}
                   onClick={() => void handleApplyFix(fix.id)}
-                  className="app-no-drag cursor-pointer rounded-lg bg-[#713131] px-3 py-1 text-[12px] font-medium text-white transition-colors hover:bg-[#5E2828] disabled:opacity-55"
+                  className="app-no-drag gm-btn-primary px-3 py-1 text-[12px]"
                 >
                   {applyingFixId === fix.id ? 'Applying...' : 'Apply Fix'}
                 </button>

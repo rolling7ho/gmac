@@ -82,7 +82,7 @@ export function ReadyStep({ isActive, onPrimaryAction }: ReadyStepProps) {
   return (
     <main className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-8 pb-16">
       <span
-        className={`inline-flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${checkPositionClass}`}
+        className={`inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--ok-soft)] text-[var(--ok)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${checkPositionClass}`}
       >
         {phase !== 'idle' ? (
           <svg
@@ -104,24 +104,24 @@ export function ReadyStep({ isActive, onPrimaryAction }: ReadyStepProps) {
       <div
         className={`flex w-full flex-col items-center transition-all duration-600 delay-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${revealContentClass}`}
       >
-        <h2 className="mt-4 text-center text-[34px] leading-tight font-semibold tracking-[-0.03em] text-[#161212]">
+        <h2 className="gm-display mt-4 text-center text-[36px] leading-tight text-[var(--ink)]">
           You are ready to play
         </h2>
 
-        <div className="mt-6 w-full max-w-lg rounded-2xl border border-[#161212]/10 bg-white/75 p-5 shadow-xs backdrop-blur-md">
-          <p className="text-[12px] font-semibold tracking-wide text-[#5e5454] uppercase">
-            Good to know
-          </p>
+        <div className="gm-card mt-6 w-full max-w-lg p-5">
+          <p className="gm-label">Good to know</p>
 
-          <div className="mt-3 divide-y divide-[#161212]/8">
+          <div className="mt-3 divide-y divide-[var(--line)]">
             {TIPS.map((tip) => (
               <div key={tip.title} className="flex items-start gap-3 py-2.5 first:pt-1 last:pb-0">
-                <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#713131]/[0.08] text-[#713131]">
+                <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   {tip.icon('h-3.5 w-3.5')}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#161212]">{tip.title}</p>
-                  <p className="mt-0.5 text-[12.5px] leading-snug text-[#5e5454]">{tip.detail}</p>
+                  <p className="text-[13.5px] font-medium text-[var(--ink)]">{tip.title}</p>
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-[var(--muted)]">
+                    {tip.detail}
+                  </p>
                 </div>
               </div>
             ))}
@@ -132,7 +132,7 @@ export function ReadyStep({ isActive, onPrimaryAction }: ReadyStepProps) {
           <button
             type="button"
             onClick={onPrimaryAction}
-            className="app-no-drag group inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#007AFF] px-7 py-3 text-[15px] font-medium text-white transition-all duration-150 hover:bg-[#0066D6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] active:scale-[0.98]"
+            className="app-no-drag gm-btn-primary group rounded-full px-7 py-3 text-[15px]"
           >
             <span>Go to Home</span>
             <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />

@@ -7,6 +7,7 @@ import { GameDbPresetCard } from './GameDbPresetCard'
 
 interface LibraryGamePageProps {
   game: HomeGameItem
+  allGames?: HomeGameItem[]
   isFavorite: boolean
   isLaunching: boolean
   liveSpace?: SpaceLiveStatus | null
@@ -124,16 +125,16 @@ function SettingToggleRow({ label, description, checked, onToggle }: SettingTogg
   return (
     <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0">
-        <div className="text-[13.5px] font-medium text-[#161212]">{label}</div>
-        <div className="mt-0.5 text-[12px] text-[#5e5454]">{description}</div>
+        <div className="text-[13.5px] font-medium text-[var(--ink)]">{label}</div>
+        <div className="mt-0.5 text-[12px] text-[var(--muted)]">{description}</div>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
         onClick={onToggle}
-        className={`app-no-drag relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#713131]/60 ${
-          checked ? 'bg-[#713131]' : 'bg-[#161212]/16'
+        className={`app-no-drag relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+          checked ? 'bg-[var(--accent)]' : 'bg-[var(--line-strong)]'
         }`}
       >
         <span
@@ -148,6 +149,7 @@ function SettingToggleRow({ label, description, checked, onToggle }: SettingTogg
 
 export function LibraryGamePage({
   game,
+  allGames,
   isFavorite,
   isLaunching,
   liveSpace = null,
@@ -160,11 +162,13 @@ export function LibraryGamePage({
   const [activeTab, setActiveTab] = useState<DetailTab>('overview')
   const [settings, setSettings] = useState<GameSettingsState>(() => loadGameSettings(game.id))
   const [savedNoticeVisible, setSavedNoticeVisible] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const savedTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     setSettings(loadGameSettings(game.id))
     setSavedNoticeVisible(false)
+    setSaveError(null)
 
     if (!window.gmac || game.id.startsWith('mock:')) {
       return
@@ -199,7 +203,19 @@ export function LibraryGamePage({
     }
   }, [])
 
-  const updateSettings = (patch: Partial<GameSettingsState>) => {
+  const showSavedNotice = () => {
+    setSavedNoticeVisible(true)
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current)
+    }
+    savedTimerRef.current = window.setTimeout(() => {
+      savedTimerRef.current = null
+      setSavedNoticeVisible(false)
+    }, 1500)
+  }
+
+  const updateSettings = async (patch: Partial<GameSettingsState>) => {
+    setSaveError(null)
     setSettings((previous) => {
       const next = { ...previous, ...patch }
       try {
@@ -210,8 +226,8 @@ export function LibraryGamePage({
       return next
     })
     if (window.gmac && !game.id.startsWith('mock:')) {
-      void window.gmac
-        .updateGameSettings(
+      try {
+        await window.gmac.updateGameSettings(
           {
             bottlePath: game.bottlePath,
             launchKind: game.launchKind,
@@ -220,22 +236,18 @@ export function LibraryGamePage({
           },
           patch
         )
-        .catch(() => {
-          // Keep optimistic local state.
-        })
+        showSavedNotice()
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : 'Unable to save game settings.')
+      }
+      return
     }
-    setSavedNoticeVisible(true)
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current)
-    }
-    savedTimerRef.current = window.setTimeout(() => {
-      savedTimerRef.current = null
-      setSavedNoticeVisible(false)
-    }, 1500)
+    showSavedNotice()
   }
 
-  const resetSettings = () => {
+  const resetSettings = async () => {
     const fresh = { ...DEFAULT_GAME_SETTINGS }
+    setSaveError(null)
     setSettings(fresh)
     try {
       window.localStorage.removeItem(`gmac.gameSettings.${game.id}`)
@@ -243,8 +255,8 @@ export function LibraryGamePage({
       // Ignore storage errors.
     }
     if (window.gmac && !game.id.startsWith('mock:')) {
-      void window.gmac
-        .updateGameSettings(
+      try {
+        await window.gmac.updateGameSettings(
           {
             bottlePath: game.bottlePath,
             launchKind: game.launchKind,
@@ -253,52 +265,54 @@ export function LibraryGamePage({
           },
           { reset: true }
         )
-        .catch(() => {
-          // Ignore bridge error.
-        })
+        showSavedNotice()
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : 'Unable to reset game settings.')
+      }
+      return
     }
-    setSavedNoticeVisible(true)
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current)
-    }
-    savedTimerRef.current = window.setTimeout(() => {
-      savedTimerRef.current = null
-      setSavedNoticeVisible(false)
-    }, 1500)
+    showSavedNotice()
   }
 
-  const gameRunning = isGameLikelyRunning(game, liveSpace)
+  const gameRunning = isGameLikelyRunning(game, liveSpace, allGames)
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white">
-      <div className="relative flex min-h-[156px] w-full flex-col justify-end overflow-hidden border-b border-[#161212]/[0.08] bg-[#1D1414]">
+    <div className="flex-1 overflow-y-auto bg-[var(--g-page)]">
+      <div className="relative flex min-h-[192px] w-full flex-col justify-end overflow-hidden border-b border-[var(--line)] bg-[#141212]">
         {game.artworkDataUrl ? (
           <>
             <img
               src={game.artworkDataUrl}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-75"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-80"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#161212]/90 via-[#161212]/45 to-[#161212]/30" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#121010]/95 via-[#121010]/45 to-[#121010]/25" />
           </>
         ) : (
-          <div className="pointer-events-none absolute inset-0 bg-[#2B1B1B]" />
+          <div className="pointer-events-none absolute inset-0 bg-[#1f1919]" />
         )}
 
-        <div className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-wrap items-end justify-between gap-4 px-6 py-5">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-wrap items-end justify-between gap-4 px-6 py-6">
           <div className="min-w-0">
-            <h1 className="truncate text-[24px] leading-tight font-semibold tracking-[-0.025em] text-white">
+            <h1 className="gm-display truncate text-[26px] leading-tight font-semibold text-white">
               {game.name}
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-white/80">
-              <span>{game.launchKind === 'steam' ? 'Steam App' : 'Windows Executable'}</span>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[12.5px] text-white/80">
+              <span>{game.launchKind === 'steam' ? 'Steam app' : 'Windows executable'}</span>
               <span>&middot;</span>
               <span>Space: {game.bottleName}</span>
             </div>
           </div>
           {gameRunning && (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-950/75 px-2.5 py-1 text-[12px] font-semibold text-emerald-300">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-[var(--r-xs)] border px-2.5 py-1 text-[12px] font-medium"
+              style={{
+                backgroundColor: 'rgba(10, 26, 20, 0.85)',
+                borderColor: 'rgba(110, 231, 183, 0.35)',
+                color: '#6ee7b7'
+              }}
+            >
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
               Running
             </span>
@@ -306,15 +320,15 @@ export function LibraryGamePage({
         </div>
       </div>
 
-      <div className="border-b border-[#161212]/[0.08] bg-[#FAF9F8] px-6 py-3">
+      <div className="border-b border-[var(--line)] bg-[var(--g-surface)] px-6 py-3.5">
         <div className="mx-auto flex w-full max-w-[1040px] flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-wrap items-center gap-6">
             <div className="flex items-center gap-2">
               {gameRunning && onStopSpace ? (
                 <button
                   type="button"
                   onClick={() => void onStopSpace(game.bottlePath)}
-                  className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-md border border-red-500/35 bg-red-600 px-5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-red-700"
+                  className="app-no-drag gm-btn-danger px-5 py-1.5 text-[13px]"
                 >
                   Stop
                 </button>
@@ -323,7 +337,7 @@ export function LibraryGamePage({
                   type="button"
                   disabled={isLaunching}
                   onClick={() => onPlay(game)}
-                  className="app-no-drag inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#713131] px-5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="app-no-drag gm-btn-primary px-5 py-1.5 text-[13px]"
                 >
                   {isLaunching ? (
                     <SpinnerIcon className="h-3.5 w-3.5" />
@@ -341,28 +355,24 @@ export function LibraryGamePage({
                       void window.gmac?.showInFinder(game.programPath)
                     }
                   }}
-                  className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-3 py-1.5 text-[12px] font-medium text-[#161212] hover:bg-[#F3EFEF]"
+                  className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
                 >
                   Reveal in Finder
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-5 text-[12px]">
+            <div className="flex flex-wrap items-center gap-6 text-[12.5px]">
               <div>
-                <div className="text-[10.5px] font-semibold tracking-[0.05em] text-[#5e5454] uppercase">
-                  Last Played
-                </div>
-                <div className="mt-0.5 font-medium text-[#161212]">
+                <div className="gm-label text-[11.5px]">Last played</div>
+                <div className="mt-0.5 font-medium text-[var(--ink)]">
                   {formatLastPlayed(game.lastPlayedIso)}
                 </div>
               </div>
 
               <div>
-                <div className="text-[10.5px] font-semibold tracking-[0.05em] text-[#5e5454] uppercase">
-                  Play Time
-                </div>
-                <div className="mt-0.5 font-medium text-[#161212] tabular-nums">
+                <div className="gm-label text-[11.5px]">Playtime</div>
+                <div className="mt-0.5 font-medium text-[var(--ink)] tabular-nums">
                   {formatDetailPlaytime(game.totalPlaytimeSeconds)}
                 </div>
               </div>
@@ -372,10 +382,8 @@ export function LibraryGamePage({
                 onClick={() => onOpenPc(game.bottlePath)}
                 className="app-no-drag group cursor-pointer text-left"
               >
-                <div className="text-[10.5px] font-semibold tracking-[0.05em] text-[#5e5454] uppercase">
-                  Space
-                </div>
-                <div className="mt-0.5 font-medium text-[#713131] group-hover:underline">
+                <div className="gm-label text-[11.5px]">Space</div>
+                <div className="mt-0.5 font-medium text-[var(--accent-ink)] group-hover:underline">
                   {game.bottleName}
                 </div>
               </button>
@@ -389,11 +397,20 @@ export function LibraryGamePage({
               title="Game settings"
               aria-pressed={activeTab === 'settings'}
               onClick={() => setActiveTab((tab) => (tab === 'settings' ? 'overview' : 'settings'))}
-              className={`app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border transition-colors ${
+              className="app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--r-sm)] border transition-colors"
+              style={
                 activeTab === 'settings'
-                  ? 'border-[#713131]/30 bg-[#713131]/[0.1] text-[#713131]'
-                  : 'border-[#161212]/[0.1] bg-white text-[#4a4242] hover:bg-[#F3EFEF] hover:text-[#161212]'
-              }`}
+                  ? {
+                      borderColor: 'var(--accent-border)',
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-ink)'
+                    }
+                  : {
+                      borderColor: 'var(--line-strong)',
+                      backgroundColor: 'var(--g-surface)',
+                      color: 'var(--ink-2)'
+                    }
+              }
             >
               <SettingsGearIcon className="h-4 w-4" />
             </button>
@@ -403,11 +420,20 @@ export function LibraryGamePage({
               aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               aria-pressed={isFavorite}
               onClick={onToggleFavorite}
-              className={`app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border transition-colors ${
+              className="app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--r-sm)] border transition-colors"
+              style={
                 isFavorite
-                  ? 'border-[#713131]/30 bg-[#713131]/[0.1] text-[#713131]'
-                  : 'border-[#161212]/[0.1] bg-white text-[#4a4242] hover:bg-[#F3EFEF] hover:text-[#713131]'
-              }`}
+                  ? {
+                      borderColor: 'var(--accent-border)',
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-ink)'
+                    }
+                  : {
+                      borderColor: 'var(--line-strong)',
+                      backgroundColor: 'var(--g-surface)',
+                      color: 'var(--ink-2)'
+                    }
+              }
             >
               <HeartIcon className="h-4 w-4" filled={isFavorite} />
             </button>
@@ -416,18 +442,18 @@ export function LibraryGamePage({
       </div>
 
       <div className="mx-auto w-full max-w-[1040px] px-6 pt-4 pb-12">
-        {errorMessage && (
+        {(errorMessage || saveError) && (
           <div
             role="alert"
-            className="mb-4 rounded-md border border-red-500/20 bg-red-50/90 px-4 py-2 text-[12.5px] text-red-700"
+            className="mb-4 rounded-[var(--r-md)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-4 py-2 text-[12.5px] text-[var(--danger)]"
           >
-            {errorMessage}
+            {saveError ?? errorMessage}
           </div>
         )}
 
         <nav
           aria-label="Game sections"
-          className="mt-1 flex items-center gap-6 border-b border-[#161212]/[0.08]"
+          className="mt-1 flex items-center gap-6 border-b border-[var(--line)]"
         >
           {(
             [
@@ -444,13 +470,13 @@ export function LibraryGamePage({
                 onClick={() => setActiveTab(tab.id)}
                 className={`app-no-drag relative cursor-pointer pb-3 text-[13px] transition-colors ${
                   selected
-                    ? 'font-semibold text-[#713131]'
-                    : 'font-medium text-[#5e5454] hover:text-[#161212]'
+                    ? 'font-semibold text-[var(--accent-ink)]'
+                    : 'font-medium text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 {tab.label}
                 {selected && (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#713131]" />
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--accent)]" />
                 )}
               </button>
             )
@@ -461,20 +487,18 @@ export function LibraryGamePage({
           <div className="space-y-6 md:col-span-2">
             {activeTab === 'overview' && (
               <div>
-                <h2 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                  Activity
-                </h2>
+                <h2 className="gm-label">Activity</h2>
                 <div className="mt-2.5 space-y-3">
-                  <div className="rounded-2xl bg-[#FAF9F8] px-5 py-4">
-                    <div className="text-[11.5px] font-semibold text-[#713131] uppercase">
+                  <div className="gm-card px-5 py-4">
+                    <div className="text-[12px] font-medium text-[var(--accent-ink)]">
                       {formatLastPlayed(game.lastPlayedIso)}
                     </div>
-                    <div className="mt-1 text-[13.5px] font-semibold text-[#161212]">
+                    <div className="mt-1 text-[14px] font-semibold text-[var(--ink)]">
                       {game.totalPlaytimeSeconds > 0
                         ? `Played ${formatDetailPlaytime(game.totalPlaytimeSeconds)} total in ${game.bottleName}`
                         : `Installed in ${game.bottleName} with no recorded sessions yet`}
                     </div>
-                    <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
+                    <p className="mt-1 text-[12.5px] text-[var(--muted)]">
                       {game.launchKind === 'steam'
                         ? 'Launched through Steam inside this Space.'
                         : 'Launched directly as a Windows executable.'}
@@ -489,41 +513,39 @@ export function LibraryGamePage({
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-[15px] font-semibold text-[#161212]">Game Settings</h2>
-                    <p className="mt-0.5 text-[12.5px] text-[#5e5454]">
+                    <h2 className="text-[15px] font-semibold text-[var(--ink)]">Game settings</h2>
+                    <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">
                       Override Space defaults when launching {game.name}.
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">
                     {savedNoticeVisible && (
-                      <span className="rounded-md bg-emerald-500/12 px-2.5 py-0.5 text-[11.5px] font-medium text-emerald-700">
+                      <span className="rounded-md bg-[var(--ok-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--ok)]">
                         Saved
                       </span>
                     )}
                     <button
                       type="button"
-                      onClick={resetSettings}
-                      className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] px-2.5 py-1 text-[12px] font-medium text-[#5e5454] transition-colors hover:bg-[#FAF9F8] hover:text-[#161212]"
+                      onClick={() => void resetSettings()}
+                      className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
                     >
                       Reset to Space Defaults
                     </button>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
-                  <h3 className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                    Graphics &amp; Rendering
-                  </h3>
+                <div className="gm-card p-5">
+                  <h3 className="gm-label">Graphics &amp; Rendering</h3>
                   <div className="mt-3 space-y-3.5">
                     <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                       <div>
                         <label
                           htmlFor="game-graphics-backend"
-                          className="text-[13.5px] font-medium text-[#161212]"
+                          className="text-[13.5px] font-medium text-[var(--ink)]"
                         >
                           Graphics Backend
                         </label>
-                        <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                        <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                           Choose which DirectX translation layer this title uses.
                         </div>
                       </div>
@@ -531,11 +553,11 @@ export function LibraryGamePage({
                         id="game-graphics-backend"
                         value={settings.graphicsBackend}
                         onChange={(event) =>
-                          updateSettings({
+                          void updateSettings({
                             graphicsBackend: event.target.value as GameGraphicsBackend
                           })
                         }
-                        className="app-no-drag cursor-pointer rounded-md border border-[#161212]/[0.1] bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-[#161212] focus:border-[#713131] focus:outline-none"
+                        className="app-no-drag gm-select"
                       >
                         <option value="inherit">Inherit from Space</option>
                         <option value="recommended">Automatic</option>
@@ -546,13 +568,13 @@ export function LibraryGamePage({
                       </select>
                     </div>
 
-                    <div className="divide-y divide-[#161212]/[0.06] border-t border-[#161212]/[0.06] pt-3">
+                    <div className="divide-y divide-[var(--line)] border-t border-[var(--line)] pt-3">
                       <SettingToggleRow
                         label="Metal 4 (DirectX 12)"
                         description="Use Metal 4 command encoding for D3D12 titles when supported."
                         checked={settings.metal4Enabled}
                         onToggle={() =>
-                          updateSettings({ metal4Enabled: !settings.metal4Enabled })
+                          void updateSettings({ metal4Enabled: !settings.metal4Enabled })
                         }
                       />
                       <SettingToggleRow
@@ -560,28 +582,26 @@ export function LibraryGamePage({
                         description="Keep compiled shaders on disk to reduce in-game stutter."
                         checked={settings.shaderCacheEnabled}
                         onToggle={() =>
-                          updateSettings({ shaderCacheEnabled: !settings.shaderCacheEnabled })
+                          void updateSettings({ shaderCacheEnabled: !settings.shaderCacheEnabled })
                         }
                       />
                       <SettingToggleRow
                         label="Metal Performance HUD"
                         description="Show live FPS and GPU timing overlay while playing."
                         checked={settings.metalHud}
-                        onToggle={() => updateSettings({ metalHud: !settings.metalHud })}
+                        onToggle={() => void updateSettings({ metalHud: !settings.metalHud })}
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                  <h3 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                    Launch Options &amp; Environment
-                  </h3>
-                  <div className="mt-4 space-y-4">
+                <div className="gm-card p-5">
+                  <h3 className="gm-label">Launch Options &amp; Environment</h3>
+                  <div className="mt-3.5 space-y-3.5">
                     <div>
                       <label
                         htmlFor="game-launch-args"
-                        className="block text-[13.5px] font-medium text-[#161212]"
+                        className="block text-[13.5px] font-medium text-[var(--ink)]"
                       >
                         Launch Arguments
                       </label>
@@ -590,10 +610,10 @@ export function LibraryGamePage({
                         type="text"
                         value={settings.launchArguments}
                         onChange={(event) =>
-                          updateSettings({ launchArguments: event.target.value })
+                          void updateSettings({ launchArguments: event.target.value })
                         }
                         placeholder="e.g. -windowed -skipintro"
-                        className="app-no-drag mt-1.5 w-full rounded-xl bg-white px-3.5 py-2 text-[13px] text-[#161212] placeholder-[#5e5454]/45 ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+                        className="app-no-drag gm-input mt-1.5 w-full"
                       />
                     </div>
 
@@ -601,19 +621,19 @@ export function LibraryGamePage({
                       <div>
                         <label
                           htmlFor="game-locale"
-                          className="text-[13.5px] font-medium text-[#161212]"
+                          className="text-[13.5px] font-medium text-[var(--ink)]"
                         >
                           Windows Locale
                         </label>
-                        <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                        <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                           Locale reported to the game for text and save encoding.
                         </div>
                       </div>
                       <select
                         id="game-locale"
                         value={settings.locale}
-                        onChange={(event) => updateSettings({ locale: event.target.value })}
-                        className="app-no-drag cursor-pointer rounded-xl bg-white px-3 py-2 text-[13px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] focus:ring-2 focus:ring-[#713131]/35 focus:outline-none"
+                        onChange={(event) => void updateSettings({ locale: event.target.value })}
+                        className="app-no-drag gm-select"
                       >
                         {LOCALE_OPTIONS.map((option) => (
                           <option key={option.value} value={option.value}>
@@ -625,12 +645,14 @@ export function LibraryGamePage({
 
                     <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                       <div>
-                        <div className="text-[13.5px] font-medium text-[#161212]">Enhanced Sync</div>
-                        <div className="mt-0.5 text-[12px] text-[#5e5454]">
+                        <div className="text-[13.5px] font-medium text-[var(--ink)]">
+                          Enhanced Sync
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-[var(--muted)]">
                           Thread synchronization method used by the compatibility runtime.
                         </div>
                       </div>
-                      <div className="inline-flex rounded-xl bg-white p-1 ring-1 ring-[#161212]/[0.08]">
+                      <div className="gm-segmented">
                         {(
                           [
                             { id: 'inherit', label: 'Inherit' },
@@ -642,12 +664,10 @@ export function LibraryGamePage({
                           <button
                             key={mode.id}
                             type="button"
-                            onClick={() => updateSettings({ enhancedSync: mode.id })}
-                            className={`app-no-drag cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
-                              settings.enhancedSync === mode.id
-                                ? 'bg-[#713131] text-white'
-                                : 'text-[#5e5454] hover:text-[#161212]'
-                            }`}
+                            aria-pressed={settings.enhancedSync === mode.id}
+                            onClick={() => void updateSettings({ enhancedSync: mode.id })}
+                            data-active={settings.enhancedSync === mode.id}
+                            className="app-no-drag gm-segmented-btn"
                           >
                             {mode.label}
                           </button>
@@ -657,35 +677,33 @@ export function LibraryGamePage({
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#FAF9F8] p-5">
-                  <h3 className="text-[11.5px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                    Display &amp; Controller
-                  </h3>
-                  <div className="mt-3 divide-y divide-[#161212]/[0.06]">
+                <div className="gm-card p-5">
+                  <h3 className="gm-label">Display &amp; Controller</h3>
+                  <div className="mt-3 divide-y divide-[var(--line)]">
                     <div className="pb-3">
                       <SettingToggleRow
                         label="Virtual Desktop"
                         description="Run this game inside a fixed-size Windows desktop window."
                         checked={settings.virtualDesktop}
                         onToggle={() =>
-                          updateSettings({ virtualDesktop: !settings.virtualDesktop })
+                          void updateSettings({ virtualDesktop: !settings.virtualDesktop })
                         }
                       />
                       {settings.virtualDesktop && (
-                        <div className="mt-2.5 flex items-center justify-between gap-4 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-[#161212]/[0.06]">
-                          <span className="text-[12.5px] font-medium text-[#4a4242]">
+                        <div className="mt-2.5 flex items-center justify-between gap-4 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
+                          <span className="text-[12.5px] font-medium text-[var(--ink-2)]">
                             Desktop Resolution
                           </span>
                           <select
                             aria-label="Desktop resolution"
                             value={settings.virtualDesktopResolution}
                             onChange={(event) =>
-                              updateSettings({
+                              void updateSettings({
                                 virtualDesktopResolution: event.target
                                   .value as GameSettingsState['virtualDesktopResolution']
                               })
                             }
-                            className="app-no-drag cursor-pointer rounded-lg bg-[#FAF9F8] px-2.5 py-1 text-[12.5px] font-medium text-[#161212] focus:outline-none"
+                            className="app-no-drag gm-select py-1 text-[12px]"
                           >
                             <option value="1920x1080">1920 x 1080</option>
                             <option value="2560x1440">2560 x 1440</option>
@@ -701,7 +719,7 @@ export function LibraryGamePage({
                         description="Force legacy XInput mapping if native controller buttons behave unexpectedly."
                         checked={settings.controllerCompatMode}
                         onToggle={() =>
-                          updateSettings({
+                          void updateSettings({
                             controllerCompatMode: !settings.controllerCompatMode
                           })
                         }
@@ -713,30 +731,30 @@ export function LibraryGamePage({
             )}
 
             {activeTab === 'pc' && (
-              <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-5">
+              <div className="gm-card p-5">
                 <div className="flex items-center justify-between gap-4">
-                  <h2 className="text-[14px] font-semibold text-[#161212]">Space Environment</h2>
+                  <h2 className="text-[15px] font-semibold text-[var(--ink)]">Space environment</h2>
                   <button
                     type="button"
                     onClick={() => onOpenPc(game.bottlePath)}
-                    className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[#713131] hover:underline"
+                    className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[var(--accent-ink)] hover:underline"
                   >
-                    Open Space
+                    Open Space &rarr;
                   </button>
                 </div>
                 <dl className="mt-4 space-y-3 text-[13px]">
                   <div>
-                    <dt className="text-[#5e5454]">Space Name</dt>
-                    <dd className="mt-0.5 font-medium text-[#161212]">{game.bottleName}</dd>
+                    <dt className="text-[var(--muted)]">Space Name</dt>
+                    <dd className="mt-0.5 font-medium text-[var(--ink)]">{game.bottleName}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#5e5454]">Container Path</dt>
-                    <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[12px] text-[#4a4242]">
+                    <dt className="text-[var(--muted)]">Container Path</dt>
+                    <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[12px] text-[var(--ink-2)]">
                       <span className="break-all">{game.bottlePath}</span>
                       <button
                         type="button"
                         onClick={() => void window.gmac?.showInFinder(game.bottlePath)}
-                        className="app-no-drag cursor-pointer rounded border border-[#161212]/[0.1] bg-white px-2 py-0.5 font-sans text-[11px] font-medium text-[#161212] hover:bg-[#F3EFEF]"
+                        className="app-no-drag gm-btn-secondary px-2 py-0.5 font-sans text-[11px]"
                       >
                         Reveal in Finder
                       </button>
@@ -744,16 +762,16 @@ export function LibraryGamePage({
                   </div>
                   {game.steamAppId != null && (
                     <div>
-                      <dt className="text-[#5e5454]">Steam App ID</dt>
-                      <dd className="mt-0.5 font-medium text-[#161212] tabular-nums">
+                      <dt className="text-[var(--muted)]">Steam App ID</dt>
+                      <dd className="mt-0.5 font-medium text-[var(--ink)] tabular-nums">
                         {game.steamAppId}
                       </dd>
                     </div>
                   )}
                   {game.programPath && (
                     <div>
-                      <dt className="text-[#5e5454]">Executable</dt>
-                      <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[12px] text-[#4a4242]">
+                      <dt className="text-[var(--muted)]">Executable</dt>
+                      <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[12px] text-[var(--ink-2)]">
                         <span className="break-all">{game.programPath}</span>
                         <button
                           type="button"
@@ -762,7 +780,7 @@ export function LibraryGamePage({
                               void window.gmac?.showInFinder(game.programPath)
                             }
                           }}
-                          className="app-no-drag cursor-pointer rounded border border-[#161212]/[0.1] bg-white px-2 py-0.5 font-sans text-[11px] font-medium text-[#161212] hover:bg-[#F3EFEF]"
+                          className="app-no-drag gm-btn-secondary px-2 py-0.5 font-sans text-[11px]"
                         >
                           Reveal in Finder
                         </button>
@@ -775,46 +793,44 @@ export function LibraryGamePage({
           </div>
 
           <div className="space-y-4">
-            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
-              <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                <span>Space</span>
-                <PcIcon className="h-4 w-4 text-[#713131]" />
+            <div className="gm-card p-4">
+              <div className="flex items-center justify-between">
+                <span className="gm-label">Space</span>
+                <PcIcon className="h-4 w-4 text-[var(--accent-ink)]" />
               </div>
-              <div className="mt-2 text-[15px] font-semibold text-[#161212]">
+              <div className="mt-2 text-[15px] font-semibold text-[var(--ink)]">
                 {game.bottleName}
               </div>
-              <div className="mt-0.5 text-[12px] text-[#5e5454]">
+              <div className="mt-0.5 text-[12.5px] text-[var(--muted)]">
                 {game.launchKind === 'steam' ? 'Steam library' : 'Windows executable'}
               </div>
               <button
                 type="button"
                 onClick={() => onOpenPc(game.bottlePath)}
-                className="app-no-drag mt-3 inline-flex cursor-pointer items-center text-[12px] font-medium text-[#713131] hover:underline"
+                className="app-no-drag mt-3 inline-flex cursor-pointer items-center text-[12.5px] font-medium text-[var(--accent-ink)] hover:underline"
               >
                 Open Space settings &rarr;
               </button>
             </div>
 
-            <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-4">
-              <div className="text-[11px] font-semibold tracking-[0.06em] text-[#5e5454] uppercase">
-                Session Summary
-              </div>
-              <dl className="mt-2.5 space-y-2 text-[12.5px]">
+            <div className="gm-card p-4">
+              <div className="gm-label">Session summary</div>
+              <dl className="mt-3 space-y-2.5 text-[13px]">
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#5e5454]">Total Playtime</dt>
-                  <dd className="font-semibold text-[#161212] tabular-nums">
+                  <dt className="text-[var(--muted)]">Total playtime</dt>
+                  <dd className="font-semibold text-[var(--ink)] tabular-nums">
                     {formatDetailPlaytime(game.totalPlaytimeSeconds)}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#5e5454]">Past 2 Weeks</dt>
-                  <dd className="font-medium text-[#161212] tabular-nums">
+                  <dt className="text-[var(--muted)]">Past 2 weeks</dt>
+                  <dd className="font-medium text-[var(--ink)] tabular-nums">
                     {formatDetailPlaytime(game.lastTwoWeeksSeconds)}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-[#5e5454]">Last Played</dt>
-                  <dd className="font-medium text-[#161212]">
+                  <dt className="text-[var(--muted)]">Last played</dt>
+                  <dd className="font-medium text-[var(--ink)]">
                     {formatLastPlayed(game.lastPlayedIso)}
                   </dd>
                 </div>

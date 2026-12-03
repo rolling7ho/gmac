@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import type { HomeGameItem, LiveStatusSummary, SpaceLiveStatus } from '../../../shared/ipc'
+import { filterAndSortLibraryGames, isGameLikelyRunning } from './liveStatus.ts'
+
+function makeGame(overrides: Partial<HomeGameItem> = {}): HomeGameItem {
+  return {
+    id: overrides.id ?? 'game-1',
+    name: overrides.name ?? 'Hades II',
+    bottleName: overrides.bottleName ?? 'Gaming',
+    bottlePath: overrides.bottlePath ?? '/Bottles/Gaming',
+    launchKind: overrides.launchKind ?? 'steam',
+    steamAppId: overrides.steamAppId ?? 1145350,
+    programPath: overrides.programPath ?? null,
+    totalPlaytimeSeconds: overrides.totalPlaytimeSeconds ?? 3600,
+    lastTwoWeeksSeconds: overrides.lastTwoWeeksSeconds ?? 1800,
+    lastPlayedIso: overrides.lastPlayedIso ?? null,
+    artworkDataUrl: null,
+    portraitArtworkDataUrl: null,
+    logoDataUrl: null
+  }
+}
+
+describe('isGameLikelyRunning', () => {
+  it('ignores Wine and Steam infrastructure processes for Steam games', () => {
+    const game = makeGame({ id: 'steam:1', name: 'Hades II', launchKind: 'steam' })
+    const space: SpaceLiveStatus = {
+      name: 'Gaming',
+      bottlePath: '/Bottles/Gaming',
+      isRunning: true,
+      activeProcessCount: 5,
+      activeProcesses: ['steam.exe', 'steamwebhelper.exe', 'services.exe', 'winedevice.exe', 'explorer.exe'],
+      isLaunching: false,
+      isPrewarming: false
+    }
+
+    assert.equal(isGameLikelyRunning(game, space, [game]), false)
+  })
+
+  it('matches only the Steam game whose executable stem or programPath matches active processes', () => {
+    const cyberpunk = makeGame({
+      id: 'steam:1091500',
+      name: 'Cyberpunk 2077',
+      launchKind: 'steam',
+      programPath: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Cyberpunk 2077\\bin\\x64\\Cyberpunk2077.exe'
+    })
+    const hades = makeGame({
+      id: 'steam:1145350',
+      name: 'Hades II',
+      launchKind: 'steam',
+      programPath: null
+    })
+    const eldenRing = makeGame({
+      id: 'steam:1245620',
+      name: 'Elden Ring',
+      launchKind: 'steam',
+      programPath: null
+    })
+    const space: SpaceLiveStatus = {
+      name: 'Gaming',
+      bottlePath: '/Bottles/Gaming',
+      isRunning: true,
+      activeProcessCount: 2,
+      activeProcesses: ['steam.exe', 'Cyberpunk2077.exe'],
+      isLaunching: false,
+      isPrewarming: false
+    }
+    const allGames = [cyberpunk, hades, eldenRing]
+
+    assert.equal(isGameLikelyRunning(cyberpunk, space, allGames), true)
+    assert.equal(isGameLikelyRunning(hades, space, allGames), false)
+    assert.equal(isGameLikelyRunning(eldenRing, space, allGames), false)
+  })
+
+  it('matches token overlap when programPath is missing among multiple Steam games', () => {
+    const hades = makeGame({ id: 'steam:1', name: 'Hades II', launchKind: 'steam' })
+    const balatro = makeGame({ id: 'steam:2', name: 'Balatro', launchKind: 'steam' })
+    const space: SpaceLiveStatus = {
+      name: 'Gaming',
+      bottlePath: '/Bottles/Gaming',
+      isRunning: true,
+      activeProcessCount: 2,
+      activeProcesses: ['steam.exe', 'Hades2.exe'],
+      isLaunching: false,
+      isPrewarming: false
+    }
+
+    assert.equal(isGameLikelyRunning(hades, space, [hades, balatro]), true)
+    assert.equal(isGameLikelyRunning(balatro, space, [hades, balatro]), false)
+  })
+})
+
+describe('filterAndSortLibraryGames', () => {
+  it('filters by favorites, running state, space, and search query', () => {
+    const g1 = makeGame({
+      id: 'g1',
+      name: 'Balatro',
+      bottlePath: '/Bottles/Indie',
+      bottleName: 'Indie',
+      launchKind: 'program',
+      programPath: 'C:\\Balatro.exe',
+      totalPlaytimeSeconds: 7200
+    })
+    const g2 = makeGame({
+      id: 'g2',
+      name: 'Cyberpunk 2077',
+      bottlePath: '/Bottles/AAA',
+      bottleName: 'AAA',
+      launchKind: 'program',
+      programPath: 'C:\\Cyberpunk2077.exe',
+      totalPlaytimeSeconds: 18000
+    })
+    const liveStatus: LiveStatusSummary = {
+      spaces: [
+        {
+          name: 'Indie',
+          bottlePath: '/Bottles/Indie',
+          isRunning: true,
+          activeProcessCount: 1,
+          activeProcesses: ['Balatro.exe'],
+          isLaunching: false,
+          isPrewarming: false
+        }
+      ],
+      steamRunning: false,
+      steamUiReady: false,
+      totalRunningSpaces: 1,
+      totalActiveProcesses: 1,
+      downloads: []
+    }
+
+    assert.deepEqual(
+      filterAndSortLibraryGames({
+        games: [g1, g2],
+        searchQuery: '',
+        sortMode: 'hours',
+        filterMode: 'all',
+        spaceFilter: 'all',
+        favoriteGameIds: ['g1'],
+        liveStatus
+      }).map((g) => g.id),
+      ['g2', 'g1']
+    )
+
+    assert.deepEqual(
+      filterAndSortLibraryGames({
+        games: [g1, g2],
+        searchQuery: '',
+        sortMode: 'alphabetical',
+        filterMode: 'running',
+        spaceFilter: 'all',
+        favoriteGameIds: [],
+        liveStatus
+      }).map((g) => g.id),
+      ['g1']
+    )
+
+    assert.deepEqual(
+      filterAndSortLibraryGames({
+        games: [g1, g2],
+        searchQuery: 'aaa',
+        sortMode: 'alphabetical',
+        filterMode: 'all',
+        spaceFilter: '/Bottles/AAA',
+        favoriteGameIds: ['g1'],
+        liveStatus
+      }).map((g) => g.id),
+      ['g2']
+    )
+  })
+})

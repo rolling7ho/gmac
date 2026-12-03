@@ -200,7 +200,7 @@ export function PcContextMenu({
         role="menu"
         aria-label={`Actions for ${pc.name}`}
         style={{ left, top }}
-        className={`app-no-drag fixed z-50 w-44 rounded-xl border border-[#161212]/[0.08] bg-white p-1 shadow-[0_12px_32px_rgba(22,18,18,0.14)] ${
+        className={`app-no-drag fixed z-50 w-44 rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-1 shadow-[0_12px_32px_rgba(0,0,0,0.22)] ${
           isClosing ? 'animate-context-out pointer-events-none' : 'animate-context-in'
         }`}
       >
@@ -212,7 +212,7 @@ export function PcContextMenu({
             triggerClose()
             onRename(pc)
           }}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-[#161212] transition-colors hover:bg-[#161212]/[0.05] hover:text-[#713131]"
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[13px] font-normal text-[var(--ink)] transition-colors hover:bg-[var(--g-hover)] hover:text-[var(--accent-ink)]"
         >
           <PencilIcon className="h-[14px] w-[14px] shrink-0" />
           <span>Rename</span>
@@ -228,10 +228,10 @@ export function PcContextMenu({
             triggerClose()
             onChangeIcon(pc)
           }}
-          className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors ${
+          className={`flex w-full cursor-pointer items-center justify-between rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[13px] transition-colors ${
             isIconSubmenuOpen
-              ? 'bg-[#713131]/[0.08] font-medium text-[#713131]'
-              : 'font-normal text-[#161212] hover:bg-[#161212]/[0.05] hover:text-[#713131]'
+              ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-ink)]'
+              : 'font-normal text-[var(--ink)] hover:bg-[var(--g-hover)] hover:text-[var(--accent-ink)]'
           }`}
         >
           <span className="flex items-center gap-2.5">
@@ -241,7 +241,7 @@ export function PcContextMenu({
           <span className="text-[11px] opacity-60">&rsaquo;</span>
         </button>
 
-        <div className="my-1 h-px bg-[#161212]/[0.07]" role="separator" />
+        <div className="my-1 h-px bg-[var(--line)]" role="separator" />
 
         <button
           type="button"
@@ -251,7 +251,7 @@ export function PcContextMenu({
             triggerClose()
             onDelete(pc)
           }}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-normal text-red-600 transition-colors hover:bg-red-500/[0.08]"
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[13px] font-normal text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
         >
           <TrashIcon className="h-[14px] w-[14px] shrink-0" />
           <span>Delete</span>
@@ -265,7 +265,7 @@ export function PcContextMenu({
           aria-label={`Choose icon for ${pc.name}`}
           onPointerEnter={openSubmenu}
           style={{ left: submenuLeft, top: submenuTop, width: submenuWidth }}
-          className={`app-no-drag fixed z-50 rounded-xl border border-[#161212]/[0.08] bg-white p-2 shadow-[0_12px_32px_rgba(22,18,18,0.16)] ${
+          className={`app-no-drag fixed z-50 rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-2 shadow-[0_12px_32px_rgba(0,0,0,0.22)] ${
             isSubmenuClosing || isClosing
               ? 'animate-context-out pointer-events-none'
               : 'animate-context-in'
@@ -285,10 +285,10 @@ export function PcContextMenu({
                     onSelectIcon(pc, option.id)
                     triggerClose()
                   }}
-                  className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+                  className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-[var(--r-sm)] transition-colors ${
                     isSelected
-                      ? 'bg-[#713131]/[0.12] text-[#713131] ring-1 ring-[#713131]/30'
-                      : 'text-[#4a4242] hover:bg-[#161212]/[0.05] hover:text-[#713131]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]'
+                      : 'text-[var(--ink-2)] hover:bg-[var(--g-hover)] hover:text-[var(--accent-ink)]'
                   }`}
                 >
                   <PcGlyph icon={option.id} className="h-[16px] w-[16px]" />
@@ -372,7 +372,7 @@ export function CreatePcModal({
 
   return (
     <div
-      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-[#161212]/28 px-4 backdrop-blur-[4px]"
+      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
       onClick={() => {
         if (!isCreating) {
           onClose()
@@ -383,10 +383,13 @@ export function CreatePcModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-pc-title"
-        className="w-full max-w-[440px] rounded-xl border border-[#161212]/[0.1] bg-white p-5 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
+        className="w-full max-w-[440px] rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="create-pc-title" className="text-[17px] font-semibold tracking-[-0.02em] text-[#161212]">
+        <h2
+          id="create-pc-title"
+          className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink)]"
+        >
           Create Space
         </h2>
 
@@ -394,7 +397,7 @@ export function CreatePcModal({
           <div>
             <label
               htmlFor="create-pc-name"
-              className="block text-[12px] font-medium text-[#4a4242]"
+              className="block text-[12px] font-medium text-[var(--ink-2)]"
             >
               Space Name
             </label>
@@ -406,13 +409,13 @@ export function CreatePcModal({
               onChange={(event) => setName(event.target.value)}
               disabled={isCreating}
               placeholder="Gaming Space"
-              className="mt-1.5 w-full rounded-md border border-[#161212]/[0.12] bg-[#FAF9F8] px-3 py-2 text-[13.5px] text-[#161212] placeholder-[#5e5454]/45 transition-colors focus:border-[#713131] focus:bg-white focus:outline-none disabled:opacity-60"
+              className="gm-input mt-1.5 w-full py-2 text-[13.5px] disabled:opacity-60"
             />
           </div>
 
           <div>
-            <div className="text-[12px] font-medium text-[#4a4242]">Icon</div>
-            <div className="mt-1.5 grid grid-cols-6 gap-1 rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] p-1.5">
+            <div className="text-[12px] font-medium text-[var(--ink-2)]">Icon</div>
+            <div className="mt-1.5 grid grid-cols-6 gap-1 rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--g-surface-alt)] p-1.5">
               {PC_ICON_OPTIONS.map((option) => {
                 const isSelected = selectedIcon === option.id
                 return (
@@ -424,10 +427,10 @@ export function CreatePcModal({
                     aria-pressed={isSelected}
                     title={option.label}
                     onClick={() => setSelectedIcon(option.id)}
-                    className={`flex h-9 cursor-pointer items-center justify-center rounded-md transition-colors ${
+                    className={`flex h-9 cursor-pointer items-center justify-center rounded-[var(--r-sm)] transition-colors ${
                       isSelected
-                        ? 'border border-[#713131]/30 bg-white text-[#713131]'
-                        : 'text-[#4a4242] hover:bg-white/70 hover:text-[#713131]'
+                        ? 'border border-[var(--accent-border)] bg-[var(--g-surface)] text-[var(--accent-ink)]'
+                        : 'text-[var(--ink-2)] hover:bg-[var(--g-hover)] hover:text-[var(--accent-ink)]'
                     }`}
                   >
                     <PcGlyph icon={option.id} className="h-[16px] w-[16px]" />
@@ -440,7 +443,7 @@ export function CreatePcModal({
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-md border border-red-500/20 bg-red-50/90 px-3 py-2 text-[12px] text-red-700"
+              className="rounded-[var(--r-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-[12px] text-[var(--danger)]"
             >
               {errorMessage}
             </div>
@@ -451,14 +454,14 @@ export function CreatePcModal({
               type="button"
               disabled={isCreating}
               onClick={onClose}
-              className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212] disabled:opacity-50"
+              className="gm-btn-secondary px-3.5 py-1.5 text-[13px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!trimmedName || isCreating}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#713131] px-4 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#5E2828] disabled:cursor-not-allowed disabled:opacity-45"
+              className="gm-btn-primary px-4 py-1.5 text-[13px]"
             >
               {isCreating && <SpinnerIcon className="h-3.5 w-3.5" />}
               <span>{isCreating ? 'Creating...' : 'Create Space'}</span>
@@ -498,20 +501,20 @@ export function ChangePcIconModal({ pc, onClose, onSelectIcon }: ChangePcIconMod
 
   return (
     <div
-      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/25 px-4 backdrop-blur-[2px]"
+      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-icon-title"
-        className="w-full max-w-sm rounded-2xl border border-[#161212]/[0.08] bg-white p-6 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
+        className="w-full max-w-sm rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="change-icon-title" className="text-[18px] font-semibold text-[#161212]">
+        <h2 id="change-icon-title" className="text-[17px] font-semibold text-[var(--ink)]">
           Change Icon
         </h2>
-        <p className="mt-1 truncate text-[13px] text-[#5e5454]">{pc.name}</p>
+        <p className="mt-1 truncate text-[12.5px] text-[var(--muted)]">{pc.name}</p>
 
         <div className="mt-4 grid grid-cols-6 gap-1.5">
           {PC_ICON_OPTIONS.map((option) => {
@@ -527,10 +530,10 @@ export function ChangePcIconModal({ pc, onClose, onSelectIcon }: ChangePcIconMod
                   void onSelectIcon(pc, option.id)
                   onClose()
                 }}
-                className={`flex h-10 cursor-pointer items-center justify-center rounded-xl transition-colors ${
+                className={`flex h-10 cursor-pointer items-center justify-center rounded-[var(--r-sm)] transition-colors ${
                   isSelected
-                    ? 'bg-[#713131]/[0.1] text-[#713131] ring-1 ring-[#713131]/30'
-                    : 'border border-[#161212]/[0.07] bg-white text-[#4a4242] hover:bg-[#161212]/[0.04] hover:text-[#713131]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]'
+                    : 'border border-[var(--line)] bg-[var(--g-surface)] text-[var(--ink-2)] hover:bg-[var(--g-hover)] hover:text-[var(--accent-ink)]'
                 }`}
               >
                 <PcGlyph icon={option.id} className="h-[18px] w-[18px]" />
@@ -543,7 +546,7 @@ export function ChangePcIconModal({ pc, onClose, onSelectIcon }: ChangePcIconMod
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-full px-4 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.05] hover:text-[#161212]"
+            className="gm-btn-secondary px-3.5 py-1.5 text-[13px]"
           >
             Cancel
           </button>
@@ -613,7 +616,7 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
 
   return (
     <div
-      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/25 px-4 backdrop-blur-[2px]"
+      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
       onClick={() => {
         if (!isDeleting) {
           onClose()
@@ -624,13 +627,13 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-pc-title"
-        className="w-full max-w-sm rounded-xl border border-[#161212]/[0.1] bg-white p-5 shadow-[0_18px_48px_rgba(22,18,18,0.18)]"
+        className="w-full max-w-sm rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="delete-pc-title" className="text-[17px] font-semibold text-[#161212]">
+        <h2 id="delete-pc-title" className="text-[17px] font-semibold text-[var(--ink)]">
           Delete &ldquo;{pc.name}&rdquo;?
         </h2>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5e5454]">
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[var(--muted)]">
           This permanently deletes the Space and all files inside it from disk.
         </p>
 
@@ -638,9 +641,9 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
           <div>
             <label
               htmlFor="delete-pc-confirm"
-              className="block text-[12px] font-medium text-[#4a4242]"
+              className="block text-[12px] font-medium text-[var(--ink-2)]"
             >
-              Type <span className="font-semibold text-[#161212]">{pc.name}</span> to confirm.
+              Type <span className="font-semibold text-[var(--ink)]">{pc.name}</span> to confirm.
             </label>
             <input
               id="delete-pc-confirm"
@@ -650,14 +653,14 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
               onChange={(event) => setConfirmInput(event.target.value)}
               disabled={isDeleting}
               placeholder={pc.name}
-              className="mt-1.5 w-full rounded-md border border-[#161212]/12 bg-white px-3 py-1.5 text-[13.5px] text-[#161212] placeholder-[#5e5454]/45 focus:border-red-500 focus:outline-none disabled:opacity-60"
+              className="gm-input mt-1.5 w-full text-[13.5px] disabled:opacity-60"
             />
           </div>
 
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-md border border-red-500/20 bg-red-50/90 px-3 py-2 text-[12px] text-red-700"
+              className="rounded-[var(--r-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2 text-[12px] text-[var(--danger)]"
             >
               {errorMessage}
             </div>
@@ -668,14 +671,14 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
               type="button"
               disabled={isDeleting}
               onClick={onClose}
-              className="cursor-pointer rounded-md border border-[#161212]/[0.1] px-3.5 py-1.5 text-[13px] font-medium text-[#5e5454] transition-colors hover:bg-[#161212]/[0.04] hover:text-[#161212] disabled:opacity-50"
+              className="gm-btn-secondary px-3.5 py-1.5 text-[13px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!isMatch || isDeleting}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-red-600 px-4 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="gm-btn-danger px-4 py-1.5 text-[13px]"
             >
               {isDeleting && <SpinnerIcon className="h-3.5 w-3.5" />}
               <span>{isDeleting ? 'Deleting...' : 'Delete Space'}</span>

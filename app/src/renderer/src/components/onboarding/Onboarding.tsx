@@ -25,12 +25,12 @@ type RadianceColor = 'accent' | 'orange' | 'blue' | 'red' | 'green'
 const RADIANCE_THEMES: RadianceColor[] = ['accent', 'orange', 'blue', 'red', 'green']
 
 const STEP_RADIANCE: Record<StepKey, { color: RadianceColor; dot: string }> = {
-  welcome: { color: 'accent', dot: '#713131' },
-  engine: { color: 'orange', dot: '#EA7824' },
-  directx12: { color: 'blue', dot: '#007AFF' },
-  import: { color: 'red', dot: '#E13842' },
-  launcher: { color: 'green', dot: '#22A860' },
-  ready: { color: 'accent', dot: '#713131' }
+  welcome: { color: 'accent', dot: 'var(--accent)' },
+  engine: { color: 'orange', dot: 'var(--accent)' },
+  directx12: { color: 'blue', dot: 'var(--accent)' },
+  import: { color: 'red', dot: 'var(--accent)' },
+  launcher: { color: 'green', dot: 'var(--accent)' },
+  ready: { color: 'accent', dot: 'var(--accent)' }
 }
 
 const GPTK_DOWNLOAD_URL = 'https://developer.apple.com/download/all/?q=game%20porting%20toolkit'
@@ -308,7 +308,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
   const afterDirectX12Step: StepKey = discoveredBottles.length > 0 ? 'import' : 'launcher'
 
   return (
-    <div className="onboarding-radiance relative flex h-full flex-col text-[#161212] select-none">
+    <div className="onboarding-radiance relative flex h-full flex-col text-[var(--ink)] select-none">
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
@@ -457,7 +457,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             <span
               key={stepKey}
               className={`h-1.5 rounded-full transition-all duration-300 ${
-                isActive ? 'w-5' : 'w-1.5 bg-[#161212]/20'
+                isActive ? 'w-5' : 'w-1.5 bg-[var(--line-strong)]'
               }`}
               style={isActive ? { backgroundColor: activeRadiance.dot } : undefined}
             />
@@ -465,21 +465,16 @@ export function Onboarding({ onComplete }: OnboardingProps) {
         })}
       </div>
 
-      <button
-        type="button"
-        aria-label="Back"
-        aria-hidden={!canGoBack}
-        tabIndex={canGoBack ? 0 : -1}
-        disabled={!canGoBack}
-        onClick={goBack}
-        className={`app-no-drag group absolute right-6 bottom-6 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#161212]/10 bg-white/80 text-[#161212] shadow-xs backdrop-blur-md transition-all duration-200 hover:border-[#161212]/20 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] active:scale-95 ${
-          canGoBack
-            ? 'cursor-pointer scale-100 opacity-100'
-            : 'pointer-events-none scale-90 opacity-0'
-        }`}
-      >
-        <ArrowLeftIcon className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
-      </button>
+      {canGoBack && (
+        <button
+          type="button"
+          aria-label="Back"
+          onClick={goBack}
+          className="app-no-drag gm-btn-secondary group absolute right-6 bottom-6 z-20 h-10 w-10 rounded-full p-0 transition-all duration-200"
+        >
+          <ArrowLeftIcon className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
+        </button>
+      )}
     </div>
   )
 }

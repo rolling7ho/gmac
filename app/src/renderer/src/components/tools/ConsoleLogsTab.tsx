@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LogFileItem } from '../../../../shared/ipc'
-import { FolderOpenIcon } from '../icons/SidebarIcons'
+import { FolderOpenIcon, SearchIcon } from '../icons/SidebarIcons'
 
 interface ConsoleLogsTabProps {
   onSendToDiagnostics: (logPath: string) => void
@@ -23,6 +23,9 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
   const [content, setContent] = useState('')
   const [truncated, setTruncated] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [lineFilter, setLineFilter] = useState('')
+  const [copiedLog, setCopiedLog] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
 
   const refreshLogs = useCallback(async () => {
     if (!window.gmac) {
@@ -33,16 +36,21 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
       const res = await window.gmac.listLogs()
       setFolder(res.folder)
       setFiles(res.files)
-      if (!selectedPath && res.files.length > 0) {
-        setSelectedPath(res.files[0].path)
+      if (res.files.length > 0) {
+        setSelectedPath((current) => current ?? res.files[0].path)
       }
     } finally {
       setIsLoading(false)
     }
-  }, [selectedPath])
+  }, [])
 
   useEffect(() => {
     void refreshLogs()
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
   }, [refreshLogs])
 
   useEffect(() => {
@@ -60,12 +68,54 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
       })
   }, [selectedPath])
 
+  const { displayedContent, matchingLinesCount, totalLinesCount } = useMemo(() => {
+    if (!content) {
+      return { displayedContent: '', matchingLinesCount: 0, totalLinesCount: 0 }
+    }
+    const allLines = content.split(/\r?\n/)
+    const query = lineFilter.trim().toLowerCase()
+    if (!query) {
+      return {
+        displayedContent: content,
+        matchingLinesCount: allLines.length,
+        totalLinesCount: allLines.length
+      }
+    }
+    const matched = allLines.filter((line) => line.toLowerCase().includes(query))
+    return {
+      displayedContent: matched.join('\n'),
+      matchingLinesCount: matched.length,
+      totalLinesCount: allLines.length
+    }
+  }, [content, lineFilter])
+
+  const handleCopyLog = async () => {
+    if (!displayedContent) {
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(displayedContent)
+      setCopiedLog(true)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null
+        setCopiedLog(false)
+      }, 1500)
+    } catch {
+      // Clipboard unavailable.
+    }
+  }
+
   return (
-    <div className="mt-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FAF9F8] px-5 py-4">
+    <div className="mt-4 space-y-4">
+      <div className="gm-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold text-[#161212]">Console &amp; Wine Logs</div>
-          <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#5e5454]">
+          <div className="text-[14px] font-semibold text-[var(--ink)]">
+            Console &amp; Wine Logs
+          </div>
+          <div className="mt-0.5 truncate font-mono text-[11.5px] text-[var(--muted)]">
             {folder || '~/Library/Logs/com.rolling7ho.Gmac'}
           </div>
         </div>
@@ -73,7 +123,7 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
           <button
             type="button"
             onClick={() => void refreshLogs()}
-            className="app-no-drag cursor-pointer rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+            className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
           >
             Refresh
           </button>
@@ -81,7 +131,7 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
             <button
               type="button"
               onClick={() => void window.gmac?.showInFinder(folder)}
-              className="app-no-drag inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#161212] ring-1 ring-[#161212]/[0.08] transition-colors hover:bg-[#F3EFEF]"
+              className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
             >
               <FolderOpenIcon className="h-3.5 w-3.5" />
               <span>Open Folder</span>
@@ -92,7 +142,7 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
 
       {files.length > 0 ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="max-h-[460px] divide-y divide-[#161212]/[0.06] overflow-y-auto rounded-2xl bg-[#FAF9F8] p-2">
+          <div className="gm-card max-h-[460px] divide-y divide-[var(--line)] overflow-y-auto p-1.5">
             {files.map((file) => {
               const active = file.path === selectedPath
               return (
@@ -100,14 +150,16 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
                   key={file.path}
                   type="button"
                   onClick={() => setSelectedPath(file.path)}
-                  className={`app-no-drag flex w-full cursor-pointer flex-col rounded-xl px-3 py-2.5 text-left transition-colors ${
-                    active ? 'bg-white ring-1 ring-[#713131]/30' : 'hover:bg-white/60'
+                  className={`app-no-drag flex w-full cursor-pointer flex-col rounded-[var(--r-sm)] px-3 py-2 text-left transition-colors ${
+                    active
+                      ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent-border)]'
+                      : 'hover:bg-[var(--g-hover)]'
                   }`}
                 >
-                  <span className="truncate font-mono text-[12px] font-semibold text-[#161212]">
+                  <span className="truncate font-mono text-[12px] font-semibold text-[var(--ink)]">
                     {file.name}
                   </span>
-                  <span className="mt-0.5 text-[11px] text-[#5e5454] tabular-nums">
+                  <span className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
                     {formatBytes(file.sizeBytes)} &middot;{' '}
                     {new Date(file.modifiedAt).toLocaleString()}
                   </span>
@@ -116,28 +168,56 @@ export function ConsoleLogsTab({ onSendToDiagnostics }: ConsoleLogsTabProps) {
             })}
           </div>
 
-          <div className="flex flex-col rounded-2xl bg-[#FAF9F8] p-4 lg:col-span-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-              <span className="text-[12px] font-medium text-[#5e5454]">
-                {truncated ? 'Showing last 500 lines' : 'Full log output'}
-              </span>
-              {selectedPath && (
+          <div className="gm-card flex flex-col p-3.5 lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <label className="relative flex min-w-[160px] flex-1 items-center">
+                  <SearchIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--muted)]" />
+                  <input
+                    type="search"
+                    value={lineFilter}
+                    onChange={(event) => setLineFilter(event.target.value)}
+                    placeholder="Filter log lines (e.g. err:, fixme:)..."
+                    aria-label="Filter log lines"
+                    className="app-no-drag gm-input w-full py-1 pr-2.5 pl-7 text-[12px]"
+                  />
+                </label>
+                <span className="shrink-0 text-[11.5px] text-[var(--muted)] tabular-nums">
+                  {lineFilter.trim()
+                    ? `${matchingLinesCount} / ${totalLinesCount} lines`
+                    : truncated
+                      ? 'Last 500 lines'
+                      : `${totalLinesCount} lines`}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => onSendToDiagnostics(selectedPath)}
-                  className="app-no-drag cursor-pointer rounded-xl bg-[#713131] px-3.5 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-[#5E2828]"
+                  disabled={!displayedContent}
+                  onClick={() => void handleCopyLog()}
+                  className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
                 >
-                  Analyze in Diagnostics
+                  {copiedLog ? 'Copied' : 'Copy Log'}
                 </button>
-              )}
+                {selectedPath && (
+                  <button
+                    type="button"
+                    onClick={() => onSendToDiagnostics(selectedPath)}
+                    className="app-no-drag gm-btn-primary px-3 py-1 text-[12px]"
+                  >
+                    Analyze in Diagnostics
+                  </button>
+                )}
+              </div>
             </div>
-            <pre className="h-[410px] overflow-auto rounded-lg border border-[#161212]/[0.08] bg-white p-3.5 font-mono text-[11.5px] leading-relaxed text-[#161212]">
-              {content || 'Log file is empty.'}
+            <pre className="h-[410px] overflow-auto rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--ink)]">
+              {displayedContent ||
+                (lineFilter.trim() ? 'No log lines match your filter.' : 'Log file is empty.')}
             </pre>
           </div>
         </div>
       ) : (
-        <div className="rounded-lg border border-[#161212]/[0.08] bg-[#FAF9F8] px-5 py-8 text-center text-[12.5px] text-[#5e5454]">
+        <div className="gm-card px-5 py-8 text-center text-[12.5px] text-[var(--muted)]">
           {isLoading
             ? 'Loading Wine logs...'
             : 'No log files found yet. Launch a game or Space to record runtime output.'}

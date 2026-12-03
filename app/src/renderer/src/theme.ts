@@ -1,6 +1,7 @@
 import type { ThemePreference } from '../../shared/ipc'
 
 const THEME_STORAGE_KEY = 'gmac.theme'
+export const THEME_CHANGED_EVENT = 'gmac:theme-changed'
 
 let currentPreference: ThemePreference = 'system'
 let mediaListenerAttached = false
@@ -18,12 +19,21 @@ export function getThemePreference(): ThemePreference {
   return currentPreference
 }
 
-function applyThemeToDom(preference: ThemePreference): void {
-  const prefersDark =
+export function isEffectiveDarkTheme(preference: ThemePreference = getThemePreference()): boolean {
+  if (preference === 'dark') {
+    return true
+  }
+  if (preference === 'light') {
+    return false
+  }
+  return (
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-color-scheme: dark)').matches
-  const isDark = preference === 'dark' || (preference === 'system' && prefersDark)
-  document.documentElement.classList.toggle('dark', isDark)
+  )
+}
+
+function applyThemeToDom(preference: ThemePreference): void {
+  document.documentElement.classList.toggle('dark', isEffectiveDarkTheme(preference))
 }
 
 export function setThemePreference(preference: ThemePreference): void {
@@ -34,6 +44,9 @@ export function setThemePreference(preference: ThemePreference): void {
     // Ignore storage errors.
   }
   applyThemeToDom(preference)
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<ThemePreference>(THEME_CHANGED_EVENT, { detail: preference }))
+  }
   void window.gmac?.setThemePreference(preference)
 }
 
