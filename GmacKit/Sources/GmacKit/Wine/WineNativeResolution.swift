@@ -242,7 +242,8 @@ extension Wine {
         return (gameExecutables + library).filter { name in
             let lower = name.lowercased()
             guard lower.hasSuffix(".exe"), !steamOwn.contains(lower), !lower.contains("\\"),
-                  !lower.contains("]")
+                  !lower.contains("["), !lower.contains("]"), !lower.contains("\n"),
+                  !lower.contains("\r")
             else { return false }
             return seen.insert(lower).inserted
         }

@@ -144,8 +144,9 @@ public struct RunLogHistory: Codable, Equatable {
     /// - Returns: The entries that were removed.
     @discardableResult
     public mutating func deleteOldEntries(keepLast: Int = maxEntriesPerProgram) -> [RunLogEntry] {
-        guard entries.count > keepLast else { return [] }
-        let removeCount = entries.count - keepLast
+        let keep = max(0, keepLast)
+        guard entries.count > keep else { return [] }
+        let removeCount = entries.count - keep
         let removed = Array(entries.prefix(removeCount))
         entries.removeFirst(removeCount)
         return removed

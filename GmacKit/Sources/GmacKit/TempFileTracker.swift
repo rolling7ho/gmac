@@ -130,7 +130,9 @@ public final class TempFileTracker: @unchecked Sendable {
     ///   - file: URL of the file to delete
     ///   - maxRetries: Maximum number of cleanup attempts (default: 3)
     public func cleanupWithRetry(file: URL, maxRetries: Int = 3) async {
+        guard maxRetries > 0 else { return }
         for attempt in 0 ..< maxRetries {
+            if Task.isCancelled { return }
             markForCleanup(file: file)
 
             // Check if file is locked
@@ -138,9 +140,13 @@ public final class TempFileTracker: @unchecked Sendable {
                 logger.warning("File '\(file.lastPathComponent)' is locked, attempt \(attempt + 1)/\(maxRetries)")
 
                 if attempt < maxRetries - 1 {
-                    // Exponential backoff: 1s, 2s, 4s
-                    let delay = TimeInterval(pow(2.0, Double(attempt)))
-                    try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    // Exponential backoff: 1s, 2s, 4s... capped at 60s
+                    let delay = min(60.0, TimeInterval(pow(2.0, Double(min(attempt, 10)))))
+                    do {
+                        try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    } catch {
+                        return
+                    }
                     continue
                 } else {
                     logger
@@ -164,9 +170,13 @@ public final class TempFileTracker: @unchecked Sendable {
                 logger.warning("Cleanup attempt \(attempt + 1) failed for '\(fileName)': \(errorDesc)")
 
                 if attempt < maxRetries - 1 {
-                    // Exponential backoff
-                    let delay = TimeInterval(pow(2.0, Double(attempt)))
-                    try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    // Exponential backoff capped at 60s
+                    let delay = min(60.0, TimeInterval(pow(2.0, Double(min(attempt, 10)))))
+                    do {
+                        try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    } catch {
+                        return
+                    }
                 } else {
                     logger.error("Failed to cleanup '\(fileName)' after \(maxRetries) attempts: \(errorDesc)")
                     removeFromRegistry(file)
@@ -234,8 +244,12 @@ public final class TempFileTracker: @unchecked Sendable {
     /// - Parameter file: URL of the file to check
     /// - Returns: true if the file is locked, false otherwise
     private func isFileLocked(_ url: URL) -> Bool {
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             return false // File doesn't exist, not locked
+        }
+        if isDirectory.boolValue {
+            return false // Directories cannot be opened for writing
         }
 
         // Try to open for exclusive write access

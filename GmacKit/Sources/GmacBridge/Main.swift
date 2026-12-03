@@ -36,7 +36,9 @@ struct GmacBridgeMain {
                         writer.sendResponse(response)
                     } catch {
                         let jsonObject = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
-                        let extractedID = jsonObject?["id"] as? Int
+                        let rawId = jsonObject?["id"]
+                        let isBool = (rawId as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false
+                        let extractedID = isBool ? nil : (rawId as? Int)
                         writer.sendResponse(
                             BridgeResponse(
                                 id: extractedID ?? 0,

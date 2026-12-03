@@ -23,16 +23,16 @@ const ROSETTA_RUNTIME_PATH = '/Library/Apple/usr/libexec/oah/libRosettaRuntime'
 
 const plistJsonCache = new Map<string, Record<string, unknown> | null>()
 
-function decodeXmlEntities(text: string): string {
+export function decodeXmlEntities(text: string): string {
   return text
-    .replaceAll('&amp;', '&')
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&quot;', '"')
     .replaceAll('&apos;', "'")
+    .replaceAll('&amp;', '&')
 }
 
-function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
+export function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
   const tokenRegex = /<(\/?)(dict|array|key|string|integer|real|true|false)\s*\/?>/g
   const stack: Array<{ kind: 'dict' | 'array'; value: Record<string, unknown> | unknown[]; pendingKey?: string }> = []
   let root: Record<string, unknown> | null = null
@@ -60,7 +60,9 @@ function parseXmlPlistObject(xml: string): Record<string, unknown> | null {
     const isSelfClosing = match[0].endsWith('/>')
 
     if (tag === 'true' || tag === 'false') {
-      pushValue(tag === 'true')
+      if (!isClosing) {
+        pushValue(tag === 'true')
+      }
       continue
     }
     if (tag === 'dict') {
@@ -144,7 +146,7 @@ async function readPlistAsJson(filePath: string): Promise<Record<string, unknown
           { encoding: 'utf8' }
         )
         const value: unknown = JSON.parse(stdout)
-        if (typeof value === 'object' && value !== null) {
+        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
           parsed = value as Record<string, unknown>
         }
       }

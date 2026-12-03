@@ -42,14 +42,14 @@ extension BridgeRouter {
     @MainActor
     func killBottleProcess(params: [String: JSONValue]) async throws -> JSONValue {
         let bottle = try resolveBottleForConfig(path: params["path"]?.stringValue)
-        guard let pid = params["pid"]?.intValue else {
-            throw BridgeError.invalidParams("Missing process PID.")
+        guard let rawPid = params["pid"]?.intValue, let pid = Int32(exactly: rawPid) else {
+            throw BridgeError.invalidParams("Missing or invalid process PID.")
         }
         let force = params["force"]?.boolValue ?? false
         if force {
-            await Wine.forceKillProcess(winePID: Int32(pid), bottle: bottle)
+            await Wine.forceKillProcess(winePID: pid, bottle: bottle)
         } else {
-            await Wine.gracefulKillProcess(winePID: Int32(pid), bottle: bottle)
+            await Wine.gracefulKillProcess(winePID: pid, bottle: bottle)
         }
         return .object(["killed": .bool(true)])
     }
@@ -134,7 +134,7 @@ extension BridgeRouter {
         else {
             throw BridgeError.invalidParams("Missing winetricks verb.")
         }
-        guard rawVerb.range(of: #"^[a-zA-Z0-9._-]+$"#, options: .regularExpression) != nil
+        guard rawVerb.range(of: #"^[a-zA-Z0-9_][a-zA-Z0-9._-]*$"#, options: .regularExpression) != nil
         else {
             throw BridgeError.invalidParams("Invalid winetricks verb name.")
         }

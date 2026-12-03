@@ -123,15 +123,15 @@ public enum SteamPlaytimeReader {
 
         return apps.compactMap { key, value in
             guard let appID = Int(key), let app = value.objectValue else { return nil }
-            let minutes = app["playtime"]?.intValue ?? 0
-            let recent = app["playtime2wks"]?.intValue ?? 0
+            let minutes = max(0, app["playtime"]?.intValue ?? 0)
+            let recent = max(0, app["playtime2wks"]?.intValue ?? 0)
             let lastPlayed = app["lastplayed"]?.intValue
                 .flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }
             guard minutes > 0 || lastPlayed != nil else { return nil }
             return SteamPlaytime(
                 appID: appID,
-                total: TimeInterval(minutes * 60),
-                lastTwoWeeks: TimeInterval(recent * 60),
+                total: TimeInterval(minutes) * 60,
+                lastTwoWeeks: TimeInterval(recent) * 60,
                 lastPlayed: lastPlayed
             )
         }
@@ -161,12 +161,14 @@ public struct ProgramPlaytime: Codable, Equatable, Sendable {
     }
 
     public mutating func add(start: Date, end: Date) {
+        let normalizedStart = min(start, end)
+        let normalizedEnd = max(start, end)
         let length = max(0, end.timeIntervalSince(start))
         total += length
         sessions += 1
         longestSession = max(longestSession, length)
-        firstPlayed = min(firstPlayed ?? start, start)
-        lastPlayed = max(lastPlayed ?? end, end)
+        firstPlayed = min(firstPlayed ?? normalizedStart, normalizedStart)
+        lastPlayed = max(lastPlayed ?? normalizedEnd, normalizedEnd)
     }
 }
 

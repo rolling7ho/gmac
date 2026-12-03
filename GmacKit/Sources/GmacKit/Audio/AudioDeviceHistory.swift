@@ -39,7 +39,7 @@ public final class AudioDeviceHistory: Codable, @unchecked Sendable {
     ///
     /// - Parameter maxEvents: The maximum number of events to retain. Defaults to 20.
     public init(maxEvents: Int = 20) {
-        self.maxEvents = maxEvents
+        self.maxEvents = max(0, maxEvents)
         self.events = []
     }
 
@@ -50,10 +50,13 @@ public final class AudioDeviceHistory: Codable, @unchecked Sendable {
     ///
     /// - Parameter event: The change event to record.
     public func append(_ event: AudioDeviceChangeEvent) {
+        guard maxEvents > 0 else { return }
         let dominated = events.contains { existing in
-            existing.deviceName == event.deviceName
+            let delta = event.timestamp.timeIntervalSince(existing.timestamp)
+            return existing.deviceName == event.deviceName
                 && existing.eventType == event.eventType
-                && event.timestamp.timeIntervalSince(existing.timestamp) < Self.deduplicationWindow
+                && delta >= 0
+                && delta < Self.deduplicationWindow
         }
 
         guard !dominated else { return }

@@ -108,6 +108,9 @@ public enum VDFParser {
 
         init(bytes: UnsafeBufferPointer<UInt8>) {
             self.bytes = bytes
+            if bytes.count >= 3, bytes[0] == 0xEF, bytes[1] == 0xBB, bytes[2] == 0xBF {
+                self.index = 3
+            }
         }
 
         private static let lineFeed: UInt8 = 0x0A
@@ -179,7 +182,7 @@ public enum VDFParser {
             while index < count {
                 let byte = bytes[index]
                 if byte == Self.quote {
-                    let result: String = if let buffer = escaped {
+                    let result = if let buffer = escaped {
                         // Lossy decoding keeps a malformed manifest readable rather than
                         // failing the whole library scan.
                         // swiftlint:disable:next optional_data_string_conversion
@@ -233,10 +236,16 @@ public enum VDFParser {
 
     // MARK: - Parser
 
+    private static let maxNestingDepth = 128
+
     private static func parseObjectBody(
         _ scanner: inout Scanner,
-        isTopLevel: Bool
+        isTopLevel: Bool,
+        depth: Int = 0
     ) throws -> [String: VDFValue] {
+        guard depth <= maxNestingDepth else {
+            throw VDFParseError.unexpectedToken(line: scanner.line)
+        }
         var result: [String: VDFValue] = [:]
 
         while true {
@@ -253,7 +262,7 @@ public enum VDFParser {
                 return result
 
             case let .string(key):
-                result[lowercaseKey(key)] = try parseValue(&scanner)
+                result[lowercaseKey(key)] = try parseValue(&scanner, depth: depth)
 
             case .openBrace:
                 throw VDFParseError.unexpectedToken(line: scanner.line)
@@ -261,7 +270,7 @@ public enum VDFParser {
         }
     }
 
-    private static func parseValue(_ scanner: inout Scanner) throws -> VDFValue {
+    private static func parseValue(_ scanner: inout Scanner, depth: Int) throws -> VDFValue {
         guard let token = try scanner.nextToken() else {
             throw VDFParseError.unexpectedEnd
         }
@@ -269,7 +278,7 @@ public enum VDFParser {
         case let .string(value):
             return .string(value)
         case .openBrace:
-            return try .object(parseObjectBody(&scanner, isTopLevel: false))
+            return try .object(parseObjectBody(&scanner, isTopLevel: false, depth: depth + 1))
         case .closeBrace:
             throw VDFParseError.unexpectedToken(line: scanner.line)
         }

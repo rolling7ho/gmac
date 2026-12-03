@@ -91,7 +91,9 @@ public enum TerminalApp: String, CaseIterable, Identifiable {
     /// - Parameter scriptPath: The path to the shell script to execute.
     /// - Returns: The AppleScript source code.
     public func generateAppleScript(for scriptPath: String) -> String {
-        let escapedPath = scriptPath
+        let cleanPath = String(scriptPath.unicodeScalars.filter { $0 != "\r" && $0 != "\n" && $0 != "\0" })
+        let shellCommandArg = ShellQuoting.quoted(cleanPath)
+        let escapedArg = shellCommandArg
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
 
@@ -100,7 +102,7 @@ public enum TerminalApp: String, CaseIterable, Identifiable {
             return """
             tell application "Terminal"
                 activate
-                do script "source \\"\(escapedPath)\\""
+                do script "source \(escapedArg)"
             end tell
             """
 
@@ -110,7 +112,7 @@ public enum TerminalApp: String, CaseIterable, Identifiable {
                 activate
                 create window with default profile
                 tell current session of current window
-                    write text "source \\"\(escapedPath)\\""
+                    write text "source \(escapedArg)"
                 end tell
             end tell
             """
@@ -123,7 +125,7 @@ public enum TerminalApp: String, CaseIterable, Identifiable {
             tell application "Warp"
                 activate
             end tell
-            do shell script "open -a Warp \\"\(escapedPath)\\""
+            do shell script "open -a Warp \(escapedArg)"
             """
         }
     }

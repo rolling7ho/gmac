@@ -211,8 +211,12 @@ public struct BitmapInfoHeader: Hashable {
             return []
         }
 
+        let byteCount = UInt64(entryCount) * 4
+        guard offset <= UInt64.max - byteCount else {
+            return []
+        }
         let raw = handle.readBytes(at: offset, count: entryCount * 4) ?? Data()
-        offset += UInt64(entryCount) * 4
+        offset += byteCount
 
         var colorTable: [ColorQuad] = []
         colorTable.reserveCapacity(entryCount)
@@ -249,7 +253,7 @@ public struct BitmapInfoHeader: Hashable {
             ) as CFData) {
                 if let cgImg = CGImage(
                     width: Int(width),
-                    height: Int(abs(height) / 2),
+                    height: Int(height.magnitude / 2),
                     bitsPerComponent: 8,
                     bitsPerPixel: 32,
                     bytesPerRow: Int(width) * quadStride,

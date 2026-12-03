@@ -138,8 +138,8 @@ public enum DiagnosticExporter {
 
         markdown += generateSystemInfoSection()
         markdown += generateBottleConfigSection(bottle: bottle)
-        markdown += generateDiagnosisSummarySection(diagnosis: diagnosis)
-        markdown += generateMatchedPatternsSection(diagnosis: diagnosis)
+        markdown += generateDiagnosisSummarySection(diagnosis: diagnosis, options: options)
+        markdown += generateMatchedPatternsSection(diagnosis: diagnosis, options: options)
         markdown += generateSuggestedRemediationsSection(diagnosis: diagnosis)
         markdown += generateEnvironmentKeysSection(bottle: bottle)
 
@@ -183,10 +183,14 @@ public enum DiagnosticExporter {
     }
 
     @MainActor
-    private static func generateDiagnosisSummarySection(diagnosis: CrashDiagnosis) -> String {
+    private static func generateDiagnosisSummarySection(
+        diagnosis: CrashDiagnosis,
+        options: ExportOptions
+    ) -> String {
         var section = "### Diagnosis Summary\n\n"
         if let headline = diagnosis.headline {
-            section += "**\(headline)**\n\n"
+            let safeHeadline = options.includeSensitiveDetails ? headline : Redactor.redactLogText(headline)
+            section += "**\(safeHeadline)**\n\n"
         }
         if let category = diagnosis.primaryCategory, let confidence = diagnosis.primaryConfidence {
             section += "- **Primary Category:** \(category.displayName)\n"
@@ -206,7 +210,10 @@ public enum DiagnosticExporter {
     }
 
     @MainActor
-    private static func generateMatchedPatternsSection(diagnosis: CrashDiagnosis) -> String {
+    private static func generateMatchedPatternsSection(
+        diagnosis: CrashDiagnosis,
+        options: ExportOptions
+    ) -> String {
         guard !diagnosis.matches.isEmpty else { return "" }
         var section = "### Matched Patterns\n\n"
         for diagMatch in diagnosis.matches.prefix(5) {
@@ -214,7 +221,10 @@ public enum DiagnosticExporter {
             section += "- **\(diagMatch.pattern.id)** [\(diagMatch.pattern.category.displayName)]"
             section += " (\(conf) confidence)\n"
             if !diagMatch.captures.isEmpty {
-                section += "  - Captures: \(diagMatch.captures.joined(separator: ", "))\n"
+                let captures = options.includeSensitiveDetails
+                    ? diagMatch.captures
+                    : diagMatch.captures.map(Redactor.redactLogText)
+                section += "  - Captures: \(captures.joined(separator: ", "))\n"
             }
         }
         section += "\n"
@@ -366,7 +376,12 @@ extension DiagnosticExporter {
             let crashEncoder = JSONEncoder()
             crashEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             crashEncoder.dateEncodingStrategy = .iso8601
-            let crashData = try crashEncoder.encode(CrashDiagnosisCodableWrapper(context.diagnosis))
+            let crashData = try crashEncoder.encode(
+                CrashDiagnosisCodableWrapper(
+                    context.diagnosis,
+                    redactSensitive: !context.options.includeSensitiveDetails
+                )
+            )
             try crashData.write(to: contentDir.appendingPathComponent("crash.json"))
 
             try content.environmentJSON.write(
@@ -394,15 +409,45 @@ extension DiagnosticExporter {
             )
 
             if context.options.includeRemediationHistory, let timeline = context.timeline {
-                let timelineEncoder = JSONEncoder()
-                timelineEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                timelineEncoder.dateEncodingStrategy = .iso8601
-                let timelineData = try timelineEncoder.encode(timeline)
-                try timelineData.write(to: contentDir.appendingPathComponent("remediation-history.json"))
+                try writeRemediationHistory(
+                    timeline: timeline,
+                    to: contentDir,
+                    includeSensitive: context.options.includeSensitiveDetails
+                )
             }
         } catch {
             // Best effort
         }
+    }
+
+    private static func writeRemediationHistory(
+        timeline: RemediationTimeline,
+        to contentDir: URL,
+        includeSensitive: Bool
+    ) throws {
+        let timelineEncoder = JSONEncoder()
+        timelineEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        timelineEncoder.dateEncodingStrategy = .iso8601
+        let exportTimeline: RemediationTimeline
+        if includeSensitive {
+            exportTimeline = timeline
+        } else {
+            var redacted = RemediationTimeline()
+            for entry in timeline.entries {
+                redacted.record(RemediationTimelineEntry(
+                    timestamp: entry.timestamp,
+                    actionId: entry.actionId,
+                    actionTitle: entry.actionTitle,
+                    beforeValue: entry.beforeValue.map(Redactor.redactLogText),
+                    afterValue: entry.afterValue.map(Redactor.redactLogText),
+                    bottleIdentifier: Redactor.redactLogText(entry.bottleIdentifier),
+                    programPath: Redactor.redactHomePaths(entry.programPath)
+                ))
+            }
+            exportTimeline = redacted
+        }
+        let timelineData = try timelineEncoder.encode(exportTimeline)
+        try timelineData.write(to: contentDir.appendingPathComponent("remediation-history.json"))
     }
 
     fileprivate static func writeLogFiles(contentDir: URL, context: ZIPExportContext) {
@@ -512,10 +557,11 @@ extension DiagnosticExporter {
             let text = String(bytes: slice, encoding: .utf8) ?? String(decoding: slice, as: UTF8.self)
 
             let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-            if lines.count <= lineCount {
+            let lineLimit = max(0, lineCount)
+            if lines.count <= lineLimit {
                 return lines.joined(separator: "\n")
             }
-            return lines.suffix(lineCount).joined(separator: "\n")
+            return lines.suffix(lineLimit).joined(separator: "\n")
         } catch {
             return "(Failed to read log tail: \(error.localizedDescription))"
         }
@@ -560,10 +606,10 @@ struct CrashDiagnosisCodableWrapper: Codable {
         let captures: [String]
     }
 
-    init(_ diagnosis: CrashDiagnosis) {
+    init(_ diagnosis: CrashDiagnosis, redactSensitive: Bool = false) {
         self.primaryCategory = diagnosis.primaryCategory?.rawValue
         self.primaryConfidence = diagnosis.primaryConfidence?.rawValue
-        self.headline = diagnosis.headline
+        self.headline = redactSensitive ? diagnosis.headline.map(Redactor.redactLogText) : diagnosis.headline
         self.exitCode = diagnosis.exitCode
         self.categoryCounts = Dictionary(
             uniqueKeysWithValues: diagnosis.categoryCounts.map { ($0.key.rawValue, $0.value) }
@@ -577,7 +623,7 @@ struct CrashDiagnosisCodableWrapper: Codable {
                 confidence: diagMatch.pattern.confidence,
                 severity: diagMatch.pattern.severity.rawValue,
                 lineIndex: diagMatch.lineIndex,
-                captures: diagMatch.captures
+                captures: redactSensitive ? diagMatch.captures.map(Redactor.redactLogText) : diagMatch.captures
             )
         }
     }

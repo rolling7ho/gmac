@@ -32,6 +32,12 @@ import UniformTypeIdentifiers
 /// three images per installed game, and full-resolution art made the payload
 /// grow with the library rather than with what the screens draw.
 final class ArtworkDataURLCache: @unchecked Sendable {
+    private struct Key: Hashable {
+        let path: String
+        let maxBytes: Int
+        let maxPixelSize: Int
+    }
+
     private struct Entry {
         let size: Int
         let modified: Date?
@@ -39,13 +45,17 @@ final class ArtworkDataURLCache: @unchecked Sendable {
     }
 
     private let lock = NSLock()
-    private var entries: [String: Entry] = [:]
+    private var entries: [Key: Entry] = [:]
 
     func value(for url: URL, maxBytes: Int, maxPixelSize: Int) -> String? {
         let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         let size = values?.fileSize ?? 0
         let modified = values?.contentModificationDate
-        let key = url.path(percentEncoded: false)
+        let key = Key(
+            path: url.path(percentEncoded: false),
+            maxBytes: maxBytes,
+            maxPixelSize: maxPixelSize
+        )
 
         lock.lock()
         let cached = entries[key]
@@ -57,7 +67,7 @@ final class ArtworkDataURLCache: @unchecked Sendable {
 
         let value = Self.encode(url, size: size, maxBytes: maxBytes, maxPixelSize: maxPixelSize)
         lock.lock()
-        if entries.count > 4_096 {
+        if entries[key] == nil, entries.count >= 4_096 {
             entries.removeAll(keepingCapacity: true)
         }
         entries[key] = Entry(size: size, modified: modified, value: value)
