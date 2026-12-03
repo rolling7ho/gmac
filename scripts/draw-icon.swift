@@ -254,31 +254,7 @@ if args.count == 2 {
 
     writePNG(lightSquircle, to: "\(root)/images/gmac-icon.png", pixelSize: 1_024)
     writePNG(darkSquircle, to: "\(root)/images/gmac-icon-dark.png", pixelSize: 1_024)
-
-    let appIconDir = "\(root)/Gmac/Assets.xcassets/AppIcon.appiconset"
-    let appSizes: [(String, Int)] = [
-        ("16R64x1.png", 16),
-        ("16@2x.png", 32),
-        ("32R64x1.png", 32),
-        ("32@2x.png", 64),
-        ("128R128x1.png", 128),
-        ("128@2x.png", 256),
-        ("256R256x1.png", 256),
-        ("256@2x.png", 512),
-        ("512R512x1.png", 512),
-        ("512@2x.png", 1_024)
-    ]
-    for (name, px) in appSizes {
-        writePNG(lightSquircle, to: "\(appIconDir)/\(name)", pixelSize: px)
-    }
-
-    let adaptiveDir = "\(root)/Gmac/Assets.xcassets/AdaptiveAppIcon.imageset"
-    try FileManager.default.createDirectory(atPath: adaptiveDir, withIntermediateDirectories: true)
-    writePNG(lightSquircle, to: "\(adaptiveDir)/512@2x.png", pixelSize: 1_024)
-    writePNG(darkSquircle, to: "\(adaptiveDir)/512@2x-dark.png", pixelSize: 1_024)
-
-    writePNG(lightSquircle, to: "\(root)/GmacThumbnail/Icons.xcassets/Icon.imageset/512R512x1.png", pixelSize: 512)
-    writePNG(darkSquircle, to: "\(root)/GmacThumbnail/Icons.xcassets/Icon.imageset/512R512x1-dark.png", pixelSize: 512)
+    writePNG(lightSquircle, to: "\(root)/app/resources/icon.png", pixelSize: 1_024)
 
     writePNG(favicon, to: "\(root)/dist/pages/favicon-32.png", pixelSize: 32)
     writePNG(favicon, to: "\(root)/dist/pages/favicon-192.png", pixelSize: 192)

@@ -4,7 +4,7 @@ A Swift framework for managing Wine bottles, graphics translation backends, Stea
 
 ## Overview
 
-`GmacKit` provides the core logic for Gmac, `GmacCmd`, and `GmacThumbnail`. It handles:
+`GmacKit` provides the core logic for the Gmac Electron application (`app/`), `GmacBridge`, and `GmacCmd`. It handles:
 
 - **Bottle Management:** create, configure, validate, repair, duplicate, export, migrate, and delete isolated Wine prefixes (presented as PCs in the application).
 - **Wine Process Control:** build layered environments, resolve DLL overrides, execute Windows binaries, and stream process output.

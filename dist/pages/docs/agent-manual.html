@@ -75,7 +75,7 @@
       <li class="toc-item toc-l2"><a href="#environment">Environment</a></li>
       <li class="toc-item toc-l2"><a href="#commands">Commands</a></li>
       <li class="toc-item toc-l3"><a href="#build-test-install">Build, test, install</a></li>
-      <li class="toc-item toc-l3"><a href="#style-strings-docs-secrets">Style, strings, docs, secrets</a></li>
+      <li class="toc-item toc-l3"><a href="#style-docs-secrets">Style, docs, secrets</a></li>
       <li class="toc-item toc-l3"><a href="#direct3d-12-layer">Direct3D 12 layer</a></li>
       <li class="toc-item toc-l2"><a href="#architecture-and-boundaries">Architecture and boundaries</a></li>
       <li class="toc-item toc-l2"><a href="#code-conventions">Code conventions</a></li>
@@ -94,7 +94,7 @@
     <div class="doc-body">
 <p>Operating manual for AI coding agents and new contributors working in this repository (<code>rolling7ho/gmac</code>). <code>README.md</code> provides orientation for human readers; this file defines the rules and procedures. Where an explicit user instruction conflicts with this file, the user instruction takes precedence.</p>
 <h2 id="project">Project</h2>
-<p><strong>Gmac</strong> is a native macOS application that runs Windows games and PC launchers on Apple Silicon (a fork of Whisky via frankea&#39;s community fork). Toolchain: Swift 6, SwiftUI, macOS 15 or later, Xcode 16 or later.</p>
+<p><strong>Gmac</strong> is a macOS desktop application that runs Windows games and PC launchers on Apple Silicon (a fork of Whisky via frankea&#39;s community fork). The user interface is an Electron and React desktop shell (<code>app/</code>) that communicates over JSON-RPC with <code>GmacBridge</code> (<code>GmacKit/Sources/GmacBridge/</code>), backed by <code>GmacKit</code> (<code>GmacKit/Sources/GmacKit/</code>) and <code>GmacCmd</code> (<code>GmacKit/Sources/GmacCmd/</code>). Toolchain: Swift 6, Node.js, Electron, React, macOS 15 or later.</p>
 <p>Related repositories in the ecosystem live in separate Git repositories (typically cloned as siblings under a common parent directory):</p>
 <ul>
 <li><code>rolling7ho/winecx</code>: patched Wine/CrossOver source tree (<code>d3dmetal-errno</code> branch).</li>
@@ -111,38 +111,33 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><code>Gmac/</code></td>
-<td>SwiftUI application target</td>
-<td>New files require entries in <code>Gmac.xcodeproj</code>.</td>
+<td><code>app/</code></td>
+<td>Electron and React desktop application shell</td>
+<td>Main process (<code>app/src/main/</code>), preload (<code>app/src/preload/</code>), renderer (<code>app/src/renderer/</code>), and <code>app/scripts/install-local.sh</code>.</td>
 </tr>
 <tr>
-<td><code>GmacKit/</code></td>
+<td><code>GmacKit/Sources/GmacKit/</code></td>
 <td>Swift package containing core logic: Wine, bottles, Steam, library, diagnostics, playtime</td>
-<td>SwiftPM discovers new files automatically. Tests reside here.</td>
+<td>SwiftPM discovers new files automatically. Tests reside in <code>GmacKit/Tests/GmacKitTests/</code>.</td>
 </tr>
 <tr>
-<td><code>GmacCmd/</code></td>
-<td>Command-line interface embedded in the app and used by Dock shortcuts</td>
-<td></td>
+<td><code>GmacKit/Sources/GmacBridge/</code></td>
+<td>JSON-RPC bridge executable (<code>gmac-bridge</code>) connecting Electron to <code>GmacKit</code></td>
+<td>Built with <code>swift build --package-path GmacKit --product gmac-bridge</code>.</td>
 </tr>
 <tr>
-<td><code>GmacThumbnail/</code></td>
-<td>Quick Look thumbnail extension for <code>.exe</code> files</td>
-<td></td>
-</tr>
-<tr>
-<td><code>GmacUITests/</code></td>
-<td>XCUITest suite for the application</td>
-<td>Fixture-dependent tests skip when no bottle exists.</td>
+<td><code>GmacKit/Sources/GmacCmd/</code></td>
+<td>Command-line interface (<code>GmacCmd</code>) embedded in <code>Gmac.app</code> and used by Dock shortcuts</td>
+<td>Built with <code>swift build --package-path GmacKit --product GmacCmd</code>.</td>
 </tr>
 <tr>
 <td><code>Libraries/</code></td>
 <td>Bundled <code>winetricks</code>, <code>verbs.txt</code>, and <code>cabextract</code> resources</td>
-<td>Copied into <code>Gmac.app/Contents/Resources/</code> and asserted by CI.</td>
+<td>Copied into <code>Gmac.app/Contents/Resources/Libraries/</code> by <code>app/scripts/install-local.sh</code>.</td>
 </tr>
 <tr>
 <td><code>scripts/</code></td>
-<td>Build, release, docs mirroring, localization, and secret-scan helpers</td>
+<td>Runtime assembly, docs mirroring, icon generation, and secret-scan helpers</td>
 <td></td>
 </tr>
 <tr>
@@ -166,35 +161,25 @@
 <td></td>
 </tr>
 <tr>
-<td><code>.build/</code></td>
-<td>DerivedData and SwiftPM output</td>
-<td>Never commit. <code>GmacKit/.build</code> is ignored separately.</td>
+<td><code>GmacKit/.build/</code></td>
+<td>SwiftPM build output</td>
+<td>Never commit.</td>
 </tr>
 </tbody></table></div>
 <h2 id="environment">Environment</h2>
 <ul>
-<li>Apple Silicon Mac, macOS 15 or later, Xcode 16 or later (<code>swift --version</code> must report Swift 6).</li>
-<li><code>swiftlint</code>, which runs automatically as an Xcode build phase; violations fail the build.</li>
+<li>Apple Silicon Mac, macOS 15 or later, Swift 6 toolchain (<code>swift --version</code> must report Swift 6).</li>
+<li>Node.js and npm (<code>app/</code> dependencies in <code>app/package-lock.json</code>).</li>
+<li><code>swiftlint</code> (configuration in <code>.swiftlint.yml</code>).</li>
 <li><code>swiftformat</code> <strong>0.58.7</strong>, the version CI downloads. Homebrew&#39;s <code>swiftformat</code> is usually newer than that pin; verify <code>swiftformat --version</code> and install the 0.58.7 release if <code>--lint</code> reports differences that CI does not.</li>
 <li><code>trufflehog</code> for <code>scripts/scan-secrets.sh</code> (<code>brew install trufflehog</code>).</li>
 <li><code>node</code> and <code>npx</code> (for <code>marked@18.3.0</code>) when running <code>scripts/build-docs-site.py</code>.</li>
 </ul>
 <h2 id="commands">Commands</h2>
-<p>Run commands from the repository root.</p>
+<p>Run commands from the repository root unless noted otherwise.</p>
 <h3 id="build-test-install">Build, test, install</h3>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-1" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-1" class="language-sh"># Build the application (Debug, unsigned, with the codesign flags CI uses)
-xcodebuild -project Gmac.xcodeproj -scheme Gmac -configuration Debug build \
-  -derivedDataPath .build/debug \
-  CODE_SIGN_IDENTITY=&quot;&quot; CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
-
-# Build every scheme, as CI does
-for scheme in Gmac GmacCmd GmacThumbnail; do
-  xcodebuild -project Gmac.xcodeproj -scheme &quot;$scheme&quot; -configuration Debug build \
-    CODE_SIGN_IDENTITY=&quot;&quot; CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
-done
-
-# Release build, ad-hoc signed, installed to /Applications
-scripts/install-local.sh
+<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-1" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-1" class="language-sh"># Build GmacKit, GmacBridge, and GmacCmd
+swift build --package-path GmacKit
 
 # Unit tests (GmacKit); fast, run for any logic change
 swift test --package-path GmacKit
@@ -202,15 +187,15 @@ swift test --package-path GmacKit
 # A single suite or test
 swift test --package-path GmacKit --filter CommandKeyMappingTests
 
-# UI tests (slow; run only when UI behaviour changed)
-xcodebuild -project Gmac.xcodeproj -scheme Gmac -configuration Debug \
-  -destination &#39;platform=macOS&#39; -only-testing:GmacUITests test \
-  CODE_SIGN_IDENTITY=&quot;&quot; CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+# Electron typecheck, unit tests, and production bundle
+cd app &amp;&amp; npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build
+
+# Release build (GmacBridge, GmacCmd, Electron), ad-hoc signed, installed to /Applications/Gmac.app
+app/scripts/install-local.sh
 </code></pre></div>
-<h3 id="style-strings-docs-secrets">Style, strings, docs, secrets</h3>
+<h3 id="style-docs-secrets">Style, docs, secrets</h3>
 <div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-2" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-2" class="language-sh">swiftformat --lint .                     # check; fix with: swiftformat .
 swiftlint --strict                      # configuration: .swiftlint.yml
-./scripts/british-english.py --check    # en-GB must cover every en key
 python3 scripts/build-docs-site.py      # regenerate dist/pages/docs/ and sitemap.xml
 ./scripts/scan-secrets.sh               # same check as CI (TruffleHog)
 </code></pre></div>
@@ -220,12 +205,10 @@ python3 scripts/build-docs-site.py      # regenerate dist/pages/docs/ and sitema
 <p>Defaults to <code>GMAC_DXMT_DIR</code> or <code>../dxmt</code> with its <code>toolchains/</code> directory present. Stages DLLs into <code>build/gmac-d3d12/</code>.</p>
 <h2 id="architecture-and-boundaries">Architecture and boundaries</h2>
 <ul>
-<li><strong>Layering.</strong> UI and application lifecycle code belongs in <code>Gmac/</code>; Wine, bottle, Steam, library, diagnostics, and playtime logic belongs in <code>GmacKit/</code>. Testable logic belongs in <code>GmacKit/</code>, not in views.</li>
+<li><strong>Layering.</strong> Desktop UI and Electron IPC orchestration belong in <code>app/</code>; JSON-RPC handlers belong in <code>GmacKit/Sources/GmacBridge/</code>; Wine, bottle, Steam, library, diagnostics, and playtime logic belongs in <code>GmacKit/Sources/GmacKit/</code>. Testable logic belongs in <code>GmacKit/</code>, not in UI components.</li>
 <li><strong>Game fixes are data.</strong> A fix that only changes Windows settings for one game belongs in <code>GmacKit/Sources/GmacKit/GameDatabase/Resources/GameDB.json</code>, with a reference to the origin of the fix. Games must not be special-cased in Swift.</li>
 <li><strong>Runtime is downloaded, not vendored.</strong> The application fetches <code>Libraries.tar.gz</code> according to <code>GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift</code>. The active gaming runtime pin (<code>DistributionConfig.gamingRuntime</code>, currently <code>4.6.12-gaming.1</code>) and the legacy upstream-channel tracking pins in <code>.github/workflows/RuntimeTrack.yml</code> (<code>Gcenx/macOS_Wine_builds</code>, <code>DXVK-macOS</code>, <code>DXMT</code>) must remain in sync with <code>docs/DEPENDENCIES.md</code>. Runtime binaries must never be committed to the repository.</li>
-<li><strong>Localization.</strong> New user-facing strings are added to <code>Gmac/Localizable.xcstrings</code> <strong>in English only</strong>, edited as text with only the required lines touched. Re-saving the file with a JSON tool reorders the catalog. Run <code>scripts/british-english.py</code> afterwards to regenerate <code>en-GB</code>.</li>
-<li><strong>Xcode project.</strong> Files added to the application target (<code>Gmac/</code>) require <code>Gmac.xcodeproj</code> entries, while <code>GmacKit</code> discovers files automatically. Adding those entries for a new source file is expected and is the only <code>project.pbxproj</code> edit permitted (see hard rule 2).</li>
-<li><strong>Generated site.</strong> <code>dist/pages/</code> holds the published GitHub Pages site. Edit <code>dist/pages/index.html</code>, <code>dist/pages/style.css</code>, and <code>dist/pages/site.js</code> as source. The documentation mirror under <code>dist/pages/docs/</code> and <code>dist/pages/sitemap.xml</code> are generated by <code>scripts/build-docs-site.py</code>, and <code>.github/workflows/Pages.yml</code> automatically rebuilds and syncs <code>dist/pages/</code> to <code>gh-pages</code> on pushes to <code>main</code> (preserving <code>appcast.xml</code>, <code>WhiskyWineVersion.plist</code>, and <code>_og-card-source.html</code> on <code>gh-pages</code>). Run <code>python3 scripts/build-docs-site.py</code> locally whenever mirrored Markdown files change so committed HTML stays current in pull requests. Do not edit <code>dist/pages/appcast.xml</code> by hand; <code>scripts/publish-update.sh</code> updates <code>appcast.xml</code> on <code>gh-pages</code>.</li>
+<li><strong>Generated site.</strong> <code>dist/pages/</code> holds the published GitHub Pages site. Edit <code>dist/pages/index.html</code>, <code>dist/pages/style.css</code>, and <code>dist/pages/site.js</code> as source. The documentation mirror under <code>dist/pages/docs/</code> and <code>dist/pages/sitemap.xml</code> are generated by <code>scripts/build-docs-site.py</code>, and <code>.github/workflows/Pages.yml</code> automatically rebuilds and syncs <code>dist/pages/</code> to <code>gh-pages</code> on pushes to <code>main</code> (preserving <code>appcast.xml</code>, <code>WhiskyWineVersion.plist</code>, and <code>_og-card-source.html</code> on <code>gh-pages</code>). Run <code>python3 scripts/build-docs-site.py</code> locally whenever mirrored Markdown files change so committed HTML stays current in pull requests.</li>
 </ul>
 <h2 id="code-conventions">Code conventions</h2>
 <ul>
@@ -233,7 +216,7 @@ python3 scripts/build-docs-site.py      # regenerate dist/pages/docs/ and sitema
 <li>SwiftFormat configuration: 4-space indent, maximum width 120, <code>--guardelse next-line</code>, alphabetical import grouping, no semicolons. <code>redundantSelf</code> is disabled, so explicit <code>self</code> is preserved; do not remove it by hand. Run the formatter rather than matching style manually.</li>
 <li>SwiftLint enables <code>force_unwrapping</code>; do not add <code>!</code> unwraps in new code.</li>
 <li>Prefer existing patterns (bottle abstractions, the <code>Bottle</code> and <code>Wine</code> types, swift-testing suites for new tests) over new abstractions or dependencies. Ask before adding a package.</li>
-<li>GmacKit tests are mixed: XCTest and swift-testing (<code>@Test</code>, <code>struct ...Tests</code>) coexist. New tests use swift-testing, and existing XCTest files are not ported as incidental churn. <code>GmacUITests</code> uses XCTest throughout.</li>
+<li>GmacKit tests are mixed: XCTest and swift-testing (<code>@Test</code>, <code>struct ...Tests</code>) coexist. New tests use swift-testing, and existing XCTest files are not ported as incidental churn.</li>
 <li>Changelog: describe user-facing changes under <code>[Unreleased]</code> in <code>CHANGELOG.md</code>.</li>
 <li>Commit messages are imperative and scoped, for example <code>gmac: fix Steam launch resolver</code> or <code>docs: update the README</code>.</li>
 </ul>
@@ -258,9 +241,9 @@ python3 scripts/build-docs-site.py      # regenerate dist/pages/docs/ and sitema
 <p><strong>Exceptions.</strong> An explicit user instruction to write briefly or informally overrides this section for that response only.</p>
 <h2 id="testing-guidance">Testing guidance</h2>
 <ul>
-<li>Logic change: <code>swift test --package-path GmacKit</code>, with <code>--filter</code> for the affected suite.</li>
-<li>Application or UI change: build the affected scheme; run <code>GmacUITests</code> only when the interaction itself changed.</li>
-<li>Strings or localization: <code>scripts/british-english.py --check</code>.</li>
+<li><code>GmacKit</code> or <code>GmacBridge</code> logic change: <code>swift test --package-path GmacKit</code>, with <code>--filter</code> for the affected suite.</li>
+<li><code>app/</code> change: <code>cd app &amp;&amp; npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build</code>.</li>
+<li>Packaging change: run <code>app/scripts/install-local.sh</code> (with <code>GMAC_INSTALL_PATH</code> set to a temporary path if testing without overwriting <code>/Applications/Gmac.app</code>).</li>
 <li>Formatting and lint: <code>swiftformat --lint .</code> and <code>swiftlint --strict</code>.</li>
 <li>Documentation mirror: <code>python3 scripts/build-docs-site.py</code>.</li>
 <li>CI-only checks (coverage upload, Codecov, gh-pages) may be skipped locally.</li>
@@ -287,9 +270,9 @@ gh pr create --fill --base main
 </ul>
 <h2 id="hard-rules">Hard rules</h2>
 <ol>
-<li>Do not commit runtime build outputs (<code>runtime/runtime-*</code>, <code>runtime/pkg-*</code>, <code>runtime/deps</code>, <code>.build/</code>, <code>*.tar.gz</code>, logs, or machine-specific artifacts).</li>
-<li>Do not edit generated files by hand: <code>dist/pages/docs/</code>, <code>dist/pages/sitemap.xml</code>, <code>dist/pages/appcast.xml</code>, the formatting of <code>Gmac/Localizable.xcstrings</code>, or <code>*.xcodeproj</code> internals. The one permitted <code>Gmac.xcodeproj</code> edit is adding the file references and build-phase entries that a new application-target source file requires.</li>
-<li>Do not introduce secrets, API keys, certificates, or provisioning profiles. The Sparkle signing key resides in the maintainer&#39;s keychain (<code>gmac</code> account) and must never be placed in the repository.</li>
+<li>Do not commit runtime build outputs (<code>runtime/runtime-*</code>, <code>runtime/pkg-*</code>, <code>runtime/deps</code>, <code>.build/</code>, <code>GmacKit/.build/</code>, <code>app/out/</code>, <code>*.tar.gz</code>, logs, or machine-specific artifacts).</li>
+<li>Do not edit generated files by hand: <code>dist/pages/docs/</code>, <code>dist/pages/sitemap.xml</code>, or <code>dist/pages/appcast.xml</code>.</li>
+<li>Do not introduce secrets, API keys, certificates, or provisioning profiles.</li>
 <li>Do not run destructive commands (<code>git reset --hard</code>, <code>git clean -xdf</code>) unless the user explicitly requests that exact action.</li>
 <li>Do not add a dependency or a new top-level directory without asking.</li>
 <li>Do not push to <code>main</code>, and do not consider a change complete until it is on a branch with an open pull request. Only the merge into <code>main</code> waits for the user to ask.</li>
@@ -304,16 +287,12 @@ gh pr create --fill --base main
 </tr>
 </thead>
 <tbody><tr>
-<td>GmacKit logic</td>
-<td><code>swift test --package-path GmacKit --filter &lt;suite&gt;</code></td>
+<td><code>GmacKit</code>, <code>GmacBridge</code>, or <code>GmacCmd</code></td>
+<td><code>swift build --package-path GmacKit</code> and <code>swift test --package-path GmacKit --filter &lt;suite&gt;</code></td>
 </tr>
 <tr>
-<td>Application or UI</td>
-<td>build the <code>Gmac</code> scheme; <code>GmacUITests</code> if interaction changed</td>
-</tr>
-<tr>
-<td>User-facing strings</td>
-<td><code>./scripts/british-english.py --check</code></td>
+<td>Electron application (<code>app/</code>)</td>
+<td><code>cd app &amp;&amp; npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build</code></td>
 </tr>
 <tr>
 <td>Swift style</td>
@@ -327,16 +306,15 @@ gh pr create --fill --base main
 <p>Report exactly which checks ran, their result, and any check that could not be run. Compiling is not equivalent to testing behaviour.</p>
 <h2 id="known-pitfalls">Known pitfalls</h2>
 <ul>
-<li>SwiftLint is skipped silently in Xcode when <code>CI=true</code> is set, so a local build can pass while CI fails. Run <code>swiftlint --strict</code> explicitly.</li>
-<li><code>en-GB</code> must be complete. A single missing string causes macOS to display the raw key to British users. Regenerate it after modifying <code>Gmac/Localizable.xcstrings</code>.</li>
-<li>The application bundle must ship <code>winetricks</code>, <code>verbs.txt</code>, and <code>cabextract</code>. CI asserts on the built artifact because the copy phase can omit them without failing.</li>
+<li>The application bundle must ship <code>winetricks</code>, <code>verbs.txt</code>, <code>cabextract</code>, <code>gmac-bridge</code>, <code>GmacCmd</code>, and <code>GmacKit_GmacKit.bundle</code> in <code>Contents/Resources/</code>.</li>
+<li><code>GmacKit</code> packages <code>GmacAudioTest.exe</code> and <code>GmacDiscordBridge.exe</code> in <code>GmacKit_GmacKit.bundle</code>. When <code>app/scripts/install-local.sh</code> copies <code>gmac-bridge</code>, it must copy <code>GmacKit_GmacKit.bundle</code> beside the executable.</li>
 </ul>
 <h2 id="read-next">Read next</h2>
 <ul>
 <li><a href="readme.html">README.md</a>: installation, features, and project overview.</li>
 <li><a href="contributing.html">CONTRIBUTING.md</a>: build, pull request, and release details.</li>
 <li><a href="dependencies.html">docs/DEPENDENCIES.md</a>: pinned runtime components, hashes, and tracking cadence.</li>
-<li><a href="release-workflow.html">docs/ReleaseWorkflow.md</a>: update publishing, notarization, and runtime assembly.</li>
+<li><a href="release-workflow.html">docs/ReleaseWorkflow.md</a>: runtime assembly and release procedures.</li>
 <li><a href="runtime.html">runtime/README.md</a>: local Wine/CrossOver runtime build driver.</li>
 <li><a href="brand.html">images/brand/README.md</a>: brand vector inventory and icon regeneration.</li>
 <li><a href="discord-bridge.html">scripts/discord-bridge/README.md</a>: Windows-to-macOS Discord RPC relay design.</li>
@@ -415,7 +393,7 @@ Operating manual for AI coding agents and new contributors working in this repos
 
 ## Project
 
-**Gmac** is a native macOS application that runs Windows games and PC launchers on Apple Silicon (a fork of Whisky via frankea's community fork). Toolchain: Swift 6, SwiftUI, macOS 15 or later, Xcode 16 or later.
+**Gmac** is a macOS desktop application that runs Windows games and PC launchers on Apple Silicon (a fork of Whisky via frankea's community fork). The user interface is an Electron and React desktop shell (`app/`) that communicates over JSON-RPC with `GmacBridge` (`GmacKit/Sources/GmacBridge/`), backed by `GmacKit` (`GmacKit/Sources/GmacKit/`) and `GmacCmd` (`GmacKit/Sources/GmacCmd/`). Toolchain: Swift 6, Node.js, Electron, React, macOS 15 or later.
 
 Related repositories in the ecosystem live in separate Git repositories (typically cloned as siblings under a common parent directory):
 
@@ -427,47 +405,36 @@ Related repositories in the ecosystem live in separate Git repositories (typical
 
 | Path | Role | Notes |
 |---|---|---|
-| `Gmac/` | SwiftUI application target | New files require entries in `Gmac.xcodeproj`. |
-| `GmacKit/` | Swift package containing core logic: Wine, bottles, Steam, library, diagnostics, playtime | SwiftPM discovers new files automatically. Tests reside here. |
-| `GmacCmd/` | Command-line interface embedded in the app and used by Dock shortcuts | |
-| `GmacThumbnail/` | Quick Look thumbnail extension for `.exe` files | |
-| `GmacUITests/` | XCUITest suite for the application | Fixture-dependent tests skip when no bottle exists. |
-| `Libraries/` | Bundled `winetricks`, `verbs.txt`, and `cabextract` resources | Copied into `Gmac.app/Contents/Resources/` and asserted by CI. |
-| `scripts/` | Build, release, docs mirroring, localization, and secret-scan helpers | |
+| `app/` | Electron and React desktop application shell | Main process (`app/src/main/`), preload (`app/src/preload/`), renderer (`app/src/renderer/`), and `app/scripts/install-local.sh`. |
+| `GmacKit/Sources/GmacKit/` | Swift package containing core logic: Wine, bottles, Steam, library, diagnostics, playtime | SwiftPM discovers new files automatically. Tests reside in `GmacKit/Tests/GmacKitTests/`. |
+| `GmacKit/Sources/GmacBridge/` | JSON-RPC bridge executable (`gmac-bridge`) connecting Electron to `GmacKit` | Built with `swift build --package-path GmacKit --product gmac-bridge`. |
+| `GmacKit/Sources/GmacCmd/` | Command-line interface (`GmacCmd`) embedded in `Gmac.app` and used by Dock shortcuts | Built with `swift build --package-path GmacKit --product GmacCmd`. |
+| `Libraries/` | Bundled `winetricks`, `verbs.txt`, and `cabextract` resources | Copied into `Gmac.app/Contents/Resources/Libraries/` by `app/scripts/install-local.sh`. |
+| `scripts/` | Runtime assembly, docs mirroring, icon generation, and secret-scan helpers | |
 | `docs/` | Dependency, release, and troubleshooting documentation | Runtime pins must match `docs/DEPENDENCIES.md`. |
 | `dist/pages/` | GitHub Pages source and generated documentation mirror | `dist/pages/docs/` and `dist/pages/sitemap.xml` are generated by `scripts/build-docs-site.py`. |
 | `runtime/` | Local Wine runtime build driver and release notes | Local lanes (`runtime-*`, `pkg-*`, `deps/`) remain untracked. |
 | `images/` | README screenshots, OpenGraph card, and `images/brand/` vector assets | |
-| `.build/` | DerivedData and SwiftPM output | Never commit. `GmacKit/.build` is ignored separately. |
+| `GmacKit/.build/` | SwiftPM build output | Never commit. |
 
 ## Environment
 
-- Apple Silicon Mac, macOS 15 or later, Xcode 16 or later (`swift --version` must report Swift 6).
-- `swiftlint`, which runs automatically as an Xcode build phase; violations fail the build.
+- Apple Silicon Mac, macOS 15 or later, Swift 6 toolchain (`swift --version` must report Swift 6).
+- Node.js and npm (`app/` dependencies in `app/package-lock.json`).
+- `swiftlint` (configuration in `.swiftlint.yml`).
 - `swiftformat` **0.58.7**, the version CI downloads. Homebrew's `swiftformat` is usually newer than that pin; verify `swiftformat --version` and install the 0.58.7 release if `--lint` reports differences that CI does not.
 - `trufflehog` for `scripts/scan-secrets.sh` (`brew install trufflehog`).
 - `node` and `npx` (for `marked@18.3.0`) when running `scripts/build-docs-site.py`.
 
 ## Commands
 
-Run commands from the repository root.
+Run commands from the repository root unless noted otherwise.
 
 ### Build, test, install
 
 ```sh
-# Build the application (Debug, unsigned, with the codesign flags CI uses)
-xcodebuild -project Gmac.xcodeproj -scheme Gmac -configuration Debug build \
-  -derivedDataPath .build/debug \
-  CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
-
-# Build every scheme, as CI does
-for scheme in Gmac GmacCmd GmacThumbnail; do
-  xcodebuild -project Gmac.xcodeproj -scheme "$scheme" -configuration Debug build \
-    CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
-done
-
-# Release build, ad-hoc signed, installed to /Applications
-scripts/install-local.sh
+# Build GmacKit, GmacBridge, and GmacCmd
+swift build --package-path GmacKit
 
 # Unit tests (GmacKit); fast, run for any logic change
 swift test --package-path GmacKit
@@ -475,18 +442,18 @@ swift test --package-path GmacKit
 # A single suite or test
 swift test --package-path GmacKit --filter CommandKeyMappingTests
 
-# UI tests (slow; run only when UI behaviour changed)
-xcodebuild -project Gmac.xcodeproj -scheme Gmac -configuration Debug \
-  -destination 'platform=macOS' -only-testing:GmacUITests test \
-  CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+# Electron typecheck, unit tests, and production bundle
+cd app && npm run typecheck && npm test && npm run build
+
+# Release build (GmacBridge, GmacCmd, Electron), ad-hoc signed, installed to /Applications/Gmac.app
+app/scripts/install-local.sh
 ```
 
-### Style, strings, docs, secrets
+### Style, docs, secrets
 
 ```sh
 swiftformat --lint .                     # check; fix with: swiftformat .
 swiftlint --strict                      # configuration: .swiftlint.yml
-./scripts/british-english.py --check    # en-GB must cover every en key
 python3 scripts/build-docs-site.py      # regenerate dist/pages/docs/ and sitemap.xml
 ./scripts/scan-secrets.sh               # same check as CI (TruffleHog)
 ```
@@ -501,12 +468,10 @@ Defaults to `GMAC_DXMT_DIR` or `../dxmt` with its `toolchains/` directory presen
 
 ## Architecture and boundaries
 
-- **Layering.** UI and application lifecycle code belongs in `Gmac/`; Wine, bottle, Steam, library, diagnostics, and playtime logic belongs in `GmacKit/`. Testable logic belongs in `GmacKit/`, not in views.
+- **Layering.** Desktop UI and Electron IPC orchestration belong in `app/`; JSON-RPC handlers belong in `GmacKit/Sources/GmacBridge/`; Wine, bottle, Steam, library, diagnostics, and playtime logic belongs in `GmacKit/Sources/GmacKit/`. Testable logic belongs in `GmacKit/`, not in UI components.
 - **Game fixes are data.** A fix that only changes Windows settings for one game belongs in `GmacKit/Sources/GmacKit/GameDatabase/Resources/GameDB.json`, with a reference to the origin of the fix. Games must not be special-cased in Swift.
 - **Runtime is downloaded, not vendored.** The application fetches `Libraries.tar.gz` according to `GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift`. The active gaming runtime pin (`DistributionConfig.gamingRuntime`, currently `4.6.12-gaming.1`) and the legacy upstream-channel tracking pins in `.github/workflows/RuntimeTrack.yml` (`Gcenx/macOS_Wine_builds`, `DXVK-macOS`, `DXMT`) must remain in sync with `docs/DEPENDENCIES.md`. Runtime binaries must never be committed to the repository.
-- **Localization.** New user-facing strings are added to `Gmac/Localizable.xcstrings` **in English only**, edited as text with only the required lines touched. Re-saving the file with a JSON tool reorders the catalog. Run `scripts/british-english.py` afterwards to regenerate `en-GB`.
-- **Xcode project.** Files added to the application target (`Gmac/`) require `Gmac.xcodeproj` entries, while `GmacKit` discovers files automatically. Adding those entries for a new source file is expected and is the only `project.pbxproj` edit permitted (see hard rule 2).
-- **Generated site.** `dist/pages/` holds the published GitHub Pages site. Edit `dist/pages/index.html`, `dist/pages/style.css`, and `dist/pages/site.js` as source. The documentation mirror under `dist/pages/docs/` and `dist/pages/sitemap.xml` are generated by `scripts/build-docs-site.py`, and `.github/workflows/Pages.yml` automatically rebuilds and syncs `dist/pages/` to `gh-pages` on pushes to `main` (preserving `appcast.xml`, `WhiskyWineVersion.plist`, and `_og-card-source.html` on `gh-pages`). Run `python3 scripts/build-docs-site.py` locally whenever mirrored Markdown files change so committed HTML stays current in pull requests. Do not edit `dist/pages/appcast.xml` by hand; `scripts/publish-update.sh` updates `appcast.xml` on `gh-pages`.
+- **Generated site.** `dist/pages/` holds the published GitHub Pages site. Edit `dist/pages/index.html`, `dist/pages/style.css`, and `dist/pages/site.js` as source. The documentation mirror under `dist/pages/docs/` and `dist/pages/sitemap.xml` are generated by `scripts/build-docs-site.py`, and `.github/workflows/Pages.yml` automatically rebuilds and syncs `dist/pages/` to `gh-pages` on pushes to `main` (preserving `appcast.xml`, `WhiskyWineVersion.plist`, and `_og-card-source.html` on `gh-pages`). Run `python3 scripts/build-docs-site.py` locally whenever mirrored Markdown files change so committed HTML stays current in pull requests.
 
 ## Code conventions
 
@@ -514,7 +479,7 @@ Defaults to `GMAC_DXMT_DIR` or `../dxmt` with its `toolchains/` directory presen
 - SwiftFormat configuration: 4-space indent, maximum width 120, `--guardelse next-line`, alphabetical import grouping, no semicolons. `redundantSelf` is disabled, so explicit `self` is preserved; do not remove it by hand. Run the formatter rather than matching style manually.
 - SwiftLint enables `force_unwrapping`; do not add `!` unwraps in new code.
 - Prefer existing patterns (bottle abstractions, the `Bottle` and `Wine` types, swift-testing suites for new tests) over new abstractions or dependencies. Ask before adding a package.
-- GmacKit tests are mixed: XCTest and swift-testing (`@Test`, `struct ...Tests`) coexist. New tests use swift-testing, and existing XCTest files are not ported as incidental churn. `GmacUITests` uses XCTest throughout.
+- GmacKit tests are mixed: XCTest and swift-testing (`@Test`, `struct ...Tests`) coexist. New tests use swift-testing, and existing XCTest files are not ported as incidental churn.
 - Changelog: describe user-facing changes under `[Unreleased]` in `CHANGELOG.md`.
 - Commit messages are imperative and scoped, for example `gmac: fix Steam launch resolver` or `docs: update the README`.
 
@@ -542,9 +507,9 @@ One register applies to all text produced in this repository or in conversation 
 
 ## Testing guidance
 
-- Logic change: `swift test --package-path GmacKit`, with `--filter` for the affected suite.
-- Application or UI change: build the affected scheme; run `GmacUITests` only when the interaction itself changed.
-- Strings or localization: `scripts/british-english.py --check`.
+- `GmacKit` or `GmacBridge` logic change: `swift test --package-path GmacKit`, with `--filter` for the affected suite.
+- `app/` change: `cd app && npm run typecheck && npm test && npm run build`.
+- Packaging change: run `app/scripts/install-local.sh` (with `GMAC_INSTALL_PATH` set to a temporary path if testing without overwriting `/Applications/Gmac.app`).
 - Formatting and lint: `swiftformat --lint .` and `swiftlint --strict`.
 - Documentation mirror: `python3 scripts/build-docs-site.py`.
 - CI-only checks (coverage upload, Codecov, gh-pages) may be skipped locally.
@@ -570,9 +535,9 @@ One register applies to all text produced in this repository or in conversation 
 
 ## Hard rules
 
-1. Do not commit runtime build outputs (`runtime/runtime-*`, `runtime/pkg-*`, `runtime/deps`, `.build/`, `*.tar.gz`, logs, or machine-specific artifacts).
-2. Do not edit generated files by hand: `dist/pages/docs/`, `dist/pages/sitemap.xml`, `dist/pages/appcast.xml`, the formatting of `Gmac/Localizable.xcstrings`, or `*.xcodeproj` internals. The one permitted `Gmac.xcodeproj` edit is adding the file references and build-phase entries that a new application-target source file requires.
-3. Do not introduce secrets, API keys, certificates, or provisioning profiles. The Sparkle signing key resides in the maintainer's keychain (`gmac` account) and must never be placed in the repository.
+1. Do not commit runtime build outputs (`runtime/runtime-*`, `runtime/pkg-*`, `runtime/deps`, `.build/`, `GmacKit/.build/`, `app/out/`, `*.tar.gz`, logs, or machine-specific artifacts).
+2. Do not edit generated files by hand: `dist/pages/docs/`, `dist/pages/sitemap.xml`, or `dist/pages/appcast.xml`.
+3. Do not introduce secrets, API keys, certificates, or provisioning profiles.
 4. Do not run destructive commands (`git reset --hard`, `git clean -xdf`) unless the user explicitly requests that exact action.
 5. Do not add a dependency or a new top-level directory without asking.
 6. Do not push to `main`, and do not consider a change complete until it is on a branch with an open pull request. Only the merge into `main` waits for the user to ask.
@@ -582,9 +547,8 @@ One register applies to all text produced in this repository or in conversation 
 
 | You changed | Run at least |
 |---|---|
-| GmacKit logic | `swift test --package-path GmacKit --filter <suite>` |
-| Application or UI | build the `Gmac` scheme; `GmacUITests` if interaction changed |
-| User-facing strings | `./scripts/british-english.py --check` |
+| `GmacKit`, `GmacBridge`, or `GmacCmd` | `swift build --package-path GmacKit` and `swift test --package-path GmacKit --filter <suite>` |
+| Electron application (`app/`) | `cd app && npm run typecheck && npm test && npm run build` |
 | Swift style | `swiftformat --lint . && swiftlint --strict` |
 | Documentation only | check links, paths, and symbols; run `python3 scripts/build-docs-site.py` when mirrored files changed; builds may be skipped |
 
@@ -592,16 +556,15 @@ Report exactly which checks ran, their result, and any check that could not be r
 
 ## Known pitfalls
 
-- SwiftLint is skipped silently in Xcode when `CI=true` is set, so a local build can pass while CI fails. Run `swiftlint --strict` explicitly.
-- `en-GB` must be complete. A single missing string causes macOS to display the raw key to British users. Regenerate it after modifying `Gmac/Localizable.xcstrings`.
-- The application bundle must ship `winetricks`, `verbs.txt`, and `cabextract`. CI asserts on the built artifact because the copy phase can omit them without failing.
+- The application bundle must ship `winetricks`, `verbs.txt`, `cabextract`, `gmac-bridge`, `GmacCmd`, and `GmacKit_GmacKit.bundle` in `Contents/Resources/`.
+- `GmacKit` packages `GmacAudioTest.exe` and `GmacDiscordBridge.exe` in `GmacKit_GmacKit.bundle`. When `app/scripts/install-local.sh` copies `gmac-bridge`, it must copy `GmacKit_GmacKit.bundle` beside the executable.
 
 ## Read next
 
 - [README.md](README.md): installation, features, and project overview.
 - [CONTRIBUTING.md](CONTRIBUTING.md): build, pull request, and release details.
 - [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md): pinned runtime components, hashes, and tracking cadence.
-- [docs/ReleaseWorkflow.md](docs/ReleaseWorkflow.md): update publishing, notarization, and runtime assembly.
+- [docs/ReleaseWorkflow.md](docs/ReleaseWorkflow.md): runtime assembly and release procedures.
 - [runtime/README.md](runtime/README.md): local Wine/CrossOver runtime build driver.
 - [images/brand/README.md](images/brand/README.md): brand vector inventory and icon regeneration.
 - [scripts/discord-bridge/README.md](scripts/discord-bridge/README.md): Windows-to-macOS Discord RPC relay design.

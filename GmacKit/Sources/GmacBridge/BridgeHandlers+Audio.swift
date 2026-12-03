@@ -44,7 +44,7 @@ extension BridgeRouter {
     @MainActor
     func runAudioTest(params: [String: JSONValue]) async throws -> JSONValue {
         let bottle = try resolveBottleForConfig(path: params["bottlePath"]?.stringValue)
-        let probe = WineAudioTestProbe(bottle: bottle, testExeURL: nil)
+        let probe = WineAudioTestProbe(bottle: bottle, testExeURL: WineAudioTestProbe.bundledTestExeURL)
         let result = await probe.runWithBeep()
         return .object([
             "ok": .bool(result.status != .error),

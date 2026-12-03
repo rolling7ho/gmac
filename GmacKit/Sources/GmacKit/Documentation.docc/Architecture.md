@@ -4,12 +4,12 @@ This document describes how `GmacKit` components work together to manage Wine bo
 
 ## Overview
 
-`GmacKit` separates Wine, bottle, Steam, graphics, diagnostics, and persistence logic from the SwiftUI application layer (`Gmac`) and CLI (`GmacCmd`).
+`GmacKit` separates Wine, bottle, Steam, graphics, diagnostics, and persistence logic from the Electron desktop application (`app/`), the JSON-RPC bridge (`GmacBridge`), and the CLI (`GmacCmd`).
 
 ```text
 +-----------------------------------------------------------------------+
 |                           Application Layer                           |
-|                    (Gmac.app, GmacCmd, GmacThumbnail)                 |
+|                   (app/ Electron UI -> GmacBridge, GmacCmd)           |
 +-----------------------------------------------------------------------+
 |                                GmacKit                                |
 |  +------------------+  +-------------------+  +--------------------+  |

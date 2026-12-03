@@ -91,7 +91,7 @@
 <h2 id="scope">Scope</h2>
 <p>Only the most recent version of Gmac receives fixes. In scope:</p>
 <ul>
-<li>the Gmac application, <code>GmacKit</code>, <code>GmacCmd</code>, and <code>GmacThumbnail</code>;</li>
+<li>the Gmac Electron application (<code>app/</code>), <code>GmacKit</code>, <code>GmacBridge</code>, and <code>GmacCmd</code>;</li>
 <li>how Gmac downloads, verifies, and installs its Wine runtime (<code>Libraries.tar.gz</code>) and Apple&#39;s Game Porting Toolkit (<code>GPTKImporter</code>);</li>
 <li><code>gmac://</code> URL parsing and launch handling (<code>GmacURL</code>);</li>
 <li>the bundled Discord RPC relay (<code>GmacDiscordBridge.exe</code> and <code>scripts/discord-bridge/</code>);</li>
@@ -105,7 +105,7 @@
 </ul>
 <p>Gmac builds and publishes its patched Wine/CrossOver runtime (<code>rolling7ho/winecx</code>) and optional <code>gmacmetal</code> bridge (<code>rolling7ho/dxmt</code>) while consuming upstream Wine, CrossOver, DXVK, DXMT, MoltenVK, and user-supplied Apple D3DMetal. When a serious vulnerability is fixed upstream, the response is to rebuild the runtime on the fixed version and publish a new release.</p>
 <h2 id="data">Data</h2>
-<p>Gmac collects no usage data and contains no analytics. It accesses the network only to check runtime version metadata (<code>DistributionConfig.versionPlistURL</code>), download the Wine runtime archive from GitHub Releases, download the official Steam installer from Valve when requested by the user, and check the Sparkle update feed (<code>SUFeedURL</code>).</p>
+<p>Gmac collects no usage data and contains no analytics. It accesses the network only to check runtime metadata (<code>DistributionConfig.versionPlistURL</code>), download the Wine runtime archive from GitHub Releases, and download the official Steam installer from Valve when requested by the user. Game artwork is read from local caches.</p>
 
     </div>
     <p class="doc-source"><a class="doc-source-link" href="https://github.com/rolling7ho/gmac/blob/main/SECURITY.md">Mirrored from <code>SECURITY.md</code></a></p>
@@ -192,7 +192,7 @@ A reply will follow within a few days. Gmac is a small volunteer project, so the
 
 Only the most recent version of Gmac receives fixes. In scope:
 
-- the Gmac application, `GmacKit`, `GmacCmd`, and `GmacThumbnail`;
+- the Gmac Electron application (`app/`), `GmacKit`, `GmacBridge`, and `GmacCmd`;
 - how Gmac downloads, verifies, and installs its Wine runtime (`Libraries.tar.gz`) and Apple's Game Porting Toolkit (`GPTKImporter`);
 - `gmac://` URL parsing and launch handling (`GmacURL`);
 - the bundled Discord RPC relay (`GmacDiscordBridge.exe` and `scripts/discord-bridge/`);
@@ -208,7 +208,7 @@ Gmac builds and publishes its patched Wine/CrossOver runtime (`rolling7ho/winecx
 
 ## Data
 
-Gmac collects no usage data and contains no analytics. It accesses the network only to check runtime version metadata (`DistributionConfig.versionPlistURL`), download the Wine runtime archive from GitHub Releases, download the official Steam installer from Valve when requested by the user, and check the Sparkle update feed (`SUFeedURL`).
+Gmac collects no usage data and contains no analytics. It accesses the network only to check runtime metadata (`DistributionConfig.versionPlistURL`), download the Wine runtime archive from GitHub Releases, and download the official Steam installer from Valve when requested by the user. Game artwork is read from local caches.
 </script>
 <footer class="site-footer">
   <div class="wrap footer-grid">

@@ -22,7 +22,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SOURCE="${SCRIPT_DIR}/gmac_audio_test.c"
 OUTPUT="${SCRIPT_DIR}/GmacAudioTest.exe"
-DEST_DIR="${SCRIPT_DIR}/../Gmac/Resources"
+DEST_DIR="${SCRIPT_DIR}/../GmacKit/Sources/GmacKit/Audio/Resources"
 COMPILER="x86_64-w64-mingw32-gcc"
 
 if ! command -v "${COMPILER}" &>/dev/null; then
@@ -40,5 +40,5 @@ if [ -d "${DEST_DIR}" ]; then
     cp "${OUTPUT}" "${DEST_DIR}/GmacAudioTest.exe"
     echo "Copied to ${DEST_DIR}/GmacAudioTest.exe"
 else
-    echo "Warning: ${DEST_DIR} does not exist. Copy manually to Gmac/Resources/."
+    echo "Warning: ${DEST_DIR} does not exist. Copy manually to GmacKit/Sources/GmacKit/Audio/Resources/."
 fi

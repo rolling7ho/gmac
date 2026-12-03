@@ -32,6 +32,11 @@ public final class WineAudioTestProbe: AudioProbe, @unchecked Sendable {
     public let id = "wine-audio-test"
     public let displayName = "Wine Audio Stack Test"
 
+    /// URL for the bundled `GmacAudioTest.exe` executable inside `GmacKit`.
+    public static var bundledTestExeURL: URL? {
+        Bundle.module.url(forResource: "GmacAudioTest", withExtension: "exe")
+    }
+
     /// Curated WINEDEBUG preset for audio troubleshooting channels.
     private static let audioDebugPreset = "+mmdevapi,+dsound,+winmm"
 

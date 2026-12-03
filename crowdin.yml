@@ -1,6 +1,0 @@
-preserve_hierarchy: true
-
-files:
-  - source: /Gmac/Localizable.xcstrings
-    translation: /Gmac/Localizable.xcstrings
-    multilingual: 1
