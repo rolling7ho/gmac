@@ -222,9 +222,17 @@ private func expectedOverrideConflicts(for sample: OverrideResolverCase) -> Set<
         winningManaged[entry.dllName] = entry.mode
         effective[entry.dllName] = entry.mode
     }
-    for entry in sample.bottleCustom { effective[entry.dllName] = entry.mode }
-    for entry in sample.programCustom { effective[entry.dllName] = entry.mode }
-    return Set(winningManaged.compactMap { dll, mode in effective[dll] != mode ? dll : nil })
+    for entry in sample.bottleCustom {
+        effective[entry.dllName] = entry.mode
+    }
+    for entry in sample.programCustom {
+        effective[entry.dllName] = entry.mode
+    }
+    var conflicts: Set<String> = []
+    for (dll, mode) in winningManaged where effective[dll] != mode {
+        conflicts.insert(dll)
+    }
+    return conflicts
 }
 
 private struct RegistryRenderCase {

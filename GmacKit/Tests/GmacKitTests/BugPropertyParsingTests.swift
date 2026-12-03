@@ -365,7 +365,7 @@ private func writeUInt32LE(_ value: UInt32, into data: inout Data, at offset: In
 private func generateInvalidBitmapParams(_ rng: inout SeededRNG) -> BitmapHeaderParams {
     var params = BitmapHeaderParams()
     params.width = PropGen.pick(from: [Int32(16), 32, 0, -1, 100_000], using: &rng)
-    if params.width > 0 && params.width <= 65_536 {
+    if params.width > 0, params.width <= 65_536 {
         params.height = PropGen.pick(from: [Int32.min, 0, Int32.max, -(1 << 20), 1 << 20], using: &rng)
     } else {
         params.height = PropGen.pick(from: [Int32(16), Int32.min, 0], using: &rng)

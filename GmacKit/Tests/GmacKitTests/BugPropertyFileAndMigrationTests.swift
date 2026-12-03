@@ -234,18 +234,22 @@ private func verifyFileManagerSafety(_ sample: FileSafetyCase) throws {
     let dangling = root.appending(path: "dangling.dll")
     try fileManager.createSymbolicLink(atPath: dangling.path(percentEncoded: false), withDestinationPath: "missing.dll")
     try fileManager.installFile(at: dangling, from: source)
-    try requireProperty(try Data(contentsOf: dangling) == sample.payload, "installFile over dangling symlink failed")
+    let actualDangling = try Data(contentsOf: dangling)
+    try requireProperty(actualDangling == sample.payload, "installFile over dangling symlink failed")
 
     let original = root.appending(path: "original.dll")
     try sample.keepBytes.write(to: original)
     let missing = root.appending(path: "absent.dll")
     for backupFlag in [false, true] {
         var threw = false
-        do { try fileManager.replaceFile(at: original, with: missing, makeOriginalCopy: backupFlag) } catch {
+        do {
+            try fileManager.replaceFile(at: original, with: missing, makeOriginalCopy: backupFlag)
+        } catch {
             threw = true
         }
         try requireProperty(threw, "replaceFile did not throw on missing source")
-        try requireProperty(try Data(contentsOf: original) == sample.keepBytes, "replaceFile corrupted original")
+        let actualOriginal = try Data(contentsOf: original)
+        try requireProperty(actualOriginal == sample.keepBytes, "replaceFile corrupted original")
     }
 
     let dllName = "dxgi.\(sample.dllExt)"
@@ -254,14 +258,10 @@ private func verifyFileManagerSafety(_ sample: FileSafetyCase) throws {
     try sample.keepBytes.write(to: dstDir.appending(path: dllName))
     try sample.keepBytes.write(to: dstDir.appending(path: "notes.txt"))
     try fileManager.replaceDLLs(in: dstDir, withContentsIn: srcDir, makeOriginalCopy: false)
-    try requireProperty(
-        try Data(contentsOf: dstDir.appending(path: dllName)) == sample.payload,
-        "DLL replacement did not copy matching extension"
-    )
-    try requireProperty(
-        try Data(contentsOf: dstDir.appending(path: "notes.txt")) == sample.keepBytes,
-        "Non-DLL file was modified"
-    )
+    let actualDLL = try Data(contentsOf: dstDir.appending(path: dllName))
+    try requireProperty(actualDLL == sample.payload, "DLL replacement did not copy matching extension")
+    let actualNotes = try Data(contentsOf: dstDir.appending(path: "notes.txt"))
+    try requireProperty(actualNotes == sample.keepBytes, "Non-DLL file was modified")
 }
 
 private struct CorruptInstallCase {
@@ -290,9 +290,14 @@ private func verifyCorruptInstallerPreservesLibraries(_ sample: CorruptInstallCa
     let badTar = root.appending(path: "bad.tar.gz")
     try sample.corruptTarBytes.write(to: badTar)
     var threw = false
-    do { try GmacWineInstaller.install(tarball: badTar, into: dest) } catch { threw = true }
+    do {
+        try GmacWineInstaller.install(tarball: badTar, into: dest)
+    } catch {
+        threw = true
+    }
     try requireProperty(threw, "Corrupt tarball unexpectedly succeeded")
-    try requireProperty(try Data(contentsOf: marker) == sample.markerBytes, "Existing runtime marker modified")
+    let actualMarker = try Data(contentsOf: marker)
+    try requireProperty(actualMarker == sample.markerBytes, "Existing runtime marker modified")
     let entries = try fileManager.contentsOfDirectory(atPath: dest.path(percentEncoded: false))
     try requireProperty(!entries.contains { $0.hasPrefix(".Libraries-staging-") }, "Staging directory leaked")
 }
@@ -332,7 +337,8 @@ private func verifyNVAPIRepair(mode: NVAPIBrokenMode) throws {
     let target = try fileManager.destinationOfSymbolicLink(atPath: link.path(percentEncoded: false))
     try requireProperty(target == GPTKImporter.unixLinkDestination, "Unexpected symlink target \(target)")
     let backup = GPTKImporter.nvapiPlaceholderBackup(inLibraryFolder: folder)
-    try requireProperty(try Data(contentsOf: backup) == Data("wine placeholder".utf8), "Backup overwritten")
+    let actualBackup = try Data(contentsOf: backup)
+    try requireProperty(actualBackup == Data("wine placeholder".utf8), "Backup overwritten")
 }
 
 private struct MigrationCase {
