@@ -12,8 +12,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Building release GmacBridge..."
+echo "Building release GmacBridge and GmacCmd..."
 swift build -c release --package-path "$REPO_ROOT/GmacKit" --product gmac-bridge
+swift build -c release --package-path "$REPO_ROOT/GmacKit" --product GmacCmd
 
 echo "Building Electron bundle..."
 cd "$APP_DIR"
@@ -45,9 +46,25 @@ fi
 cp "$BRIDGE_BIN" "$TMP_APP/Contents/Resources/gmac-bridge"
 chmod +x "$TMP_APP/Contents/Resources/gmac-bridge"
 
+CMD_BIN="$(find "$REPO_ROOT/GmacKit/.build" -path "*release*/GmacCmd" -type f -perm +111 | head -n 1)"
+if [ -z "$CMD_BIN" ]; then
+  CMD_BIN="$REPO_ROOT/GmacKit/.build/release/GmacCmd"
+fi
+cp "$CMD_BIN" "$TMP_APP/Contents/Resources/GmacCmd"
+chmod +x "$TMP_APP/Contents/Resources/GmacCmd"
+
 BRIDGE_DIR="$(dirname "$BRIDGE_BIN")"
 if [ -d "$BRIDGE_DIR/GmacKit_GmacKit.bundle" ]; then
   cp -R "$BRIDGE_DIR/GmacKit_GmacKit.bundle" "$TMP_APP/Contents/Resources/GmacKit_GmacKit.bundle"
+fi
+
+# Gmac's DirectX 12 layer, staged by scripts/build-gmac-d3d12.sh. Without it
+# the games that would use it run on D3DMetal.
+D3D12="${GMAC_D3D12:-$REPO_ROOT/build/gmac-d3d12}"
+if [ -f "$D3D12/unix/gmacmetal.so" ]; then
+  rm -rf "$TMP_APP/Contents/Resources/GmacD3D12"
+  ditto "$D3D12" "$TMP_APP/Contents/Resources/GmacD3D12"
+  codesign --force --sign - "$TMP_APP/Contents/Resources/GmacD3D12/unix/gmacmetal.so"
 fi
 
 if [ -d "$REPO_ROOT/Libraries" ]; then

@@ -51,19 +51,21 @@ Gmac is a fork of [Whisky](https://github.com/whisky-app/whisky), via [frankea's
 
 - Apple Silicon Mac (M1 or later)
 - macOS Sequoia 15 or later
+- Swift 6 toolchain (Xcode 16 or Command Line Tools) and Node.js 22 or later for building from source
 - Approximately 1 GB of free disk space for the Wine runtime, in addition to disk space for games
 
 ## Install
 
-Gmac is built locally because signed notarized disk images are not yet published on GitHub Releases. Xcode 16 or later is required.
+Gmac is built locally because signed notarized disk images are not yet published on GitHub Releases.
 
 ```sh
 git clone https://github.com/rolling7ho/gmac.git
 cd gmac
-scripts/install-local.sh
+cd app && npm install && cd ..
+app/scripts/install-local.sh
 ```
 
-The script builds Gmac in Release configuration, signs it ad hoc for the local Mac, and installs it to `/Applications/Gmac.app`. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.79 MiB for `v4.6.12-gaming.1`).
+The script compiles `GmacBridge` and `GmacCmd` in Release configuration, builds the Electron bundle, packages `/Applications/Gmac.app`, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.79 MiB for `v4.6.12-gaming.1`).
 
 ### Migrating from Vodka or Whisky
 
@@ -112,8 +114,8 @@ Gmac builds on the work of:
   [DXMT](https://github.com/3Shain/dxmt) by 3Shain,
   [MoltenVK](https://github.com/KhronosGroup/MoltenVK) by Khronos, and
   [msync](https://github.com/marzent/wine-msync) by marzent
-- [Sparkle](https://github.com/sparkle-project/Sparkle),
-  [SemanticVersion](https://github.com/SwiftPackageIndex/SemanticVersion), and
+- [Electron](https://www.electronjs.org) and [React](https://react.dev)
+- [SemanticVersion](https://github.com/SwiftPackageIndex/SemanticVersion) and
   [swift-argument-parser](https://github.com/apple/swift-argument-parser)
 
 For a commercially supported method of running Windows software on a Mac, consider [CrossOver](https://www.codeweavers.com/crossover). CodeWeavers' work on Wine makes projects such as this one possible.

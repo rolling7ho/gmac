@@ -192,7 +192,7 @@
 </tr>
 </tbody></table></div>
 <h2 id="regenerating-raster-assets">Regenerating raster assets</h2>
-<p>Run <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/draw-icon.swift"><code>scripts/draw-icon.swift</code></a> from the repository root to regenerate all PNG icons under <code>images/</code>, <code>Gmac/Assets.xcassets/</code>, <code>GmacThumbnail/Icons.xcassets/</code>, and <code>dist/pages/</code>:</p>
+<p>Run <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/draw-icon.swift"><code>scripts/draw-icon.swift</code></a> from the repository root to regenerate all PNG icons under <code>images/</code>, <code>app/resources/</code>, and <code>dist/pages/</code>:</p>
 <div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-1" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-1" class="language-sh">swiftc -O scripts/draw-icon.swift -o /tmp/draw-icon &amp;&amp; /tmp/draw-icon --all .
 </code></pre></div>
 <p>To regenerate the OpenGraph social preview card (<code>images/og-card.png</code>, 1200 by 630 pixels) from <code>dist/pages/_og-card-source.html</code>, run:</p>
@@ -299,7 +299,7 @@ This directory contains the canonical vector marks, system-adaptive application 
 
 ## Regenerating raster assets
 
-Run [`scripts/draw-icon.swift`](../../scripts/draw-icon.swift) from the repository root to regenerate all PNG icons under `images/`, `Gmac/Assets.xcassets/`, `GmacThumbnail/Icons.xcassets/`, and `dist/pages/`:
+Run [`scripts/draw-icon.swift`](../../scripts/draw-icon.swift) from the repository root to regenerate all PNG icons under `images/`, `app/resources/`, and `dist/pages/`:
 
 ```sh
 swiftc -O scripts/draw-icon.swift -o /tmp/draw-icon && /tmp/draw-icon --all .

@@ -4,19 +4,18 @@
 
 ## Area
 
-- [ ] Gmac application or GmacKit
-- [ ] GmacCmd or GmacThumbnail
+- [ ] Electron desktop shell (`app/`)
+- [ ] `GmacKit`, `GmacBridge`, or `GmacCmd`
 - [ ] Runtime assembly or scripts
-- [ ] Documentation or localization
+- [ ] Documentation
 
 ## Testing
 
 <!-- Exact commands run and their result. State what could not be run. -->
 
-- [ ] `swift test --package-path GmacKit` (when application logic changed)
-- [ ] Built the affected Xcode scheme (when application or UI changed)
+- [ ] `swift test --package-path GmacKit` (when `GmacKit` logic changed)
+- [ ] `cd app && npm run typecheck && npm test && npm run build` (when `app/` changed)
 - [ ] `swiftformat --lint . && swiftlint --strict`
-- [ ] `./scripts/british-english.py --check` (when strings changed)
 - [ ] `python3 scripts/build-docs-site.py` (when mirrored documentation changed)
 - [ ] `./scripts/scan-secrets.sh`
 - [ ] Screenshots or recordings attached (when UI changed)
@@ -24,7 +23,7 @@
 ## Checklist
 
 - [ ] One focused change; no unrelated reformatting or refactoring
-- [ ] Swift files retain the GPL header; new application-target files are in `Gmac.xcodeproj`
+- [ ] Swift files retain the GPL header
 - [ ] Changelog updated under `[Unreleased]` for user-facing changes
 - [ ] Documentation updated where behaviour or paths changed
 - [ ] No secrets, keys, certificates, or personal diagnostics in the diff

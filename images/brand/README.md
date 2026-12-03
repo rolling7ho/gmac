@@ -31,7 +31,7 @@ This directory contains the canonical vector marks, system-adaptive application 
 
 ## Regenerating raster assets
 
-Run [`scripts/draw-icon.swift`](../../scripts/draw-icon.swift) from the repository root to regenerate all PNG icons under `images/`, `Gmac/Assets.xcassets/`, `GmacThumbnail/Icons.xcassets/`, and `dist/pages/`:
+Run [`scripts/draw-icon.swift`](../../scripts/draw-icon.swift) from the repository root to regenerate all PNG icons under `images/`, `app/resources/`, and `dist/pages/`:
 
 ```sh
 swiftc -O scripts/draw-icon.swift -o /tmp/draw-icon && /tmp/draw-icon --all .

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds Gmac's DirectX 12 layer (DXMT, https://github.com/rolling7ho/dxmt, branch
-# teardown) and stages it where scripts/install-local.sh embeds it in the app.
+# teardown) and stages it where app/scripts/install-local.sh embeds it in the app.
 #
 # Usage: scripts/build-gmac-d3d12.sh [dxmt checkout]
 #        (default: $GMAC_DXMT_DIR or ../dxmt, sibling checkout of rolling7ho/dxmt)

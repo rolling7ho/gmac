@@ -18,7 +18,7 @@ The application pins `DistributionConfig.gamingRuntime` in [`GmacKit/Sources/Gma
 
 ### Runtime selection logic
 
-At setup and update time (`GmacWineDownloadView.swift` and `GmacWineInstaller.shouldUpdateGmacWine()`), Gmac fetches `DistributionConfig.versionPlistURL` (`https://frankea.github.io/Whisky/WhiskyWineVersion.plist`). When the legacy channel version (`3.1.1`) is older than `DistributionConfig.gamingRuntime.version` (`4.6.12`), Gmac downloads `DistributionConfig.gamingRuntimeURL` instead and verifies the archive against `DistributionConfig.gamingRuntime.sha256` before extraction. The installer fails closed on any SHA-256 mismatch.
+At setup and update time (`GmacWineInstaller.shouldUpdateGmacWine()`), Gmac fetches `DistributionConfig.versionPlistURL` (`https://frankea.github.io/Whisky/WhiskyWineVersion.plist`). When the legacy channel version (`3.1.1`) is older than `DistributionConfig.gamingRuntime.version` (`4.6.12`), Gmac downloads `DistributionConfig.gamingRuntimeURL` instead and verifies the archive against `DistributionConfig.gamingRuntime.sha256` before extraction. The installer fails closed on any SHA-256 mismatch.
 
 ### Source and bundled translation layers
 
@@ -42,7 +42,7 @@ Apple D3DMetal is proprietary software owned by Apple and is never bundled in `L
 
 Gmac includes support for a separate DirectX 12 to Metal bridge (`gmacmetal`) built from [rolling7ho/dxmt](https://github.com/rolling7ho/dxmt) (`teardown` branch). Because its unix-call bridge uses the `gmacmetal` name instead of `winemetal`, it sits beside the runtime's DirectX 11 DXMT payload without interfering with it.
 
-[`scripts/build-gmac-d3d12.sh`](../scripts/build-gmac-d3d12.sh) cross-compiles the 64-bit and 32-bit DLLs and unixlib from a sibling `../dxmt` checkout (or `$GMAC_DXMT_DIR`) and stages them into `build/gmac-d3d12/`. [`scripts/install-local.sh`](../scripts/install-local.sh) embeds `build/gmac-d3d12/` into `Gmac.app/Contents/Resources/GmacD3D12/` when present.
+[`scripts/build-gmac-d3d12.sh`](../scripts/build-gmac-d3d12.sh) cross-compiles the 64-bit and 32-bit DLLs and unixlib from a sibling `../dxmt` checkout (or `$GMAC_DXMT_DIR`) and stages them into `build/gmac-d3d12/`. [`app/scripts/install-local.sh`](../app/scripts/install-local.sh) embeds `build/gmac-d3d12/` into `Gmac.app/Contents/Resources/GmacD3D12/` when present.
 
 ## Bundled inside the application
 
@@ -50,15 +50,14 @@ Several tools ship directly inside `Gmac.app/Contents/Resources/` rather than in
 
 | Resource | Pinned version | Repository path | Notes |
 |---|---|---|---|
-| **winetricks** | `20260125` | [`Libraries/winetricks`](../Libraries/winetricks) | POSIX shell script (LGPL-2.1+) from [Winetricks/winetricks](https://github.com/Winetricks/winetricks/releases/tag/20260125). Copied by the "Embed GmacCmd" build phase and asserted by CI. |
-| **verbs.txt** | Generated from `20260125` | [`Libraries/verbs.txt`](../Libraries/verbs.txt) | Verb catalog displayed in the Winetricks sheet. Regenerate after bumping winetricks with `sh Libraries/winetricks list-all` and remove the leading platform-warning line so the file starts at the first `=====` header. |
+| **winetricks** | `20260125` | [`Libraries/winetricks`](../Libraries/winetricks) | POSIX shell script (LGPL-2.1+) from [Winetricks/winetricks](https://github.com/Winetricks/winetricks/releases/tag/20260125). Copied into `Contents/Resources/Libraries/` by `app/scripts/install-local.sh`. |
+| **verbs.txt** | Generated from `20260125` | [`Libraries/verbs.txt`](../Libraries/verbs.txt) | Verb catalog displayed in the Winetricks panel. Regenerate after bumping winetricks with `sh Libraries/winetricks list-all` and remove the leading platform-warning line so the file starts at the first `=====` header. |
 | **cabextract** | Prebuilt arm64 Mach-O | [`Libraries/cabextract`](../Libraries/cabextract) | Extracts Microsoft `.cab` archives for winetricks verbs, from [cabextract.org.uk](https://www.cabextract.org.uk/). Code-signed on copy. |
 | **GmacDiscordBridge.exe** | Committed PE binary | [`GmacKit/Sources/GmacKit/Discord/Resources/GmacDiscordBridge.exe`](../GmacKit/Sources/GmacKit/Discord/Resources/GmacDiscordBridge.exe) | Built from [`scripts/discord-bridge/bridge.c`](../scripts/discord-bridge/bridge.c) with `mingw-w64`. Relays the Discord RPC named pipe to the host macOS socket. |
-| **GmacAudioTest.exe** | Committed PE binary | [`Gmac/Resources/GmacAudioTest.exe`](../Gmac/Resources/GmacAudioTest.exe) | Built from [`scripts/gmac_audio_test.c`](../scripts/gmac_audio_test.c) via [`scripts/build_audio_test.sh`](../scripts/build_audio_test.sh). Used by audio troubleshooting probes. |
+| **GmacAudioTest.exe** | Committed PE binary | [`GmacKit/Sources/GmacKit/Audio/Resources/GmacAudioTest.exe`](../GmacKit/Sources/GmacKit/Audio/Resources/GmacAudioTest.exe) | Built from [`scripts/gmac_audio_test.c`](../scripts/gmac_audio_test.c) via [`scripts/build_audio_test.sh`](../scripts/build_audio_test.sh). Used by `WineAudioTestProbe` via `Bundle.module`. |
 
-Swift Package Manager dependencies declared in `Gmac.xcodeproj` and `GmacKit/Package.swift`:
+Swift Package Manager dependencies declared in `GmacKit/Package.swift`:
 
-- [Sparkle](https://github.com/sparkle-project/Sparkle): application auto-updater.
 - [SemanticVersion](https://github.com/SwiftPackageIndex/SemanticVersion): version parsing and comparisons.
 - [swift-argument-parser](https://github.com/apple/swift-argument-parser): command-line parsing for `GmacCmd`.
 - [swift-docc-plugin](https://github.com/swiftlang/swift-docc-plugin): DocC documentation generation for `GmacKit`.
