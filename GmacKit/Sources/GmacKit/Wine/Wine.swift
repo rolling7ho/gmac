@@ -1955,7 +1955,7 @@ public extension Wine {
     }
 
     /// The head and tail of a log, joined into the window classification reads.
-    private nonisolated static func classificationWindow(of logFileURL: URL) throws -> String? {
+    package nonisolated static func classificationWindow(of logFileURL: URL) throws -> String? {
         let maxTailBytes = 256 * 1_024
         let maxHeadBytes = 64 * 1_024
         let maxTailLines = 500

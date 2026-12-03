@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { HomeGameItem, LiveStatusSummary, SpaceLiveStatus } from '../../../shared/ipc'
-import { filterAndSortLibraryGames, isGameLikelyRunning } from './liveStatus.ts'
+import {
+  buildLiveStatusIndex,
+  filterAndSortLibraryGames,
+  isGameLikelyRunning,
+  liveStatusEquals
+} from './liveStatus.ts'
 
 function makeGame(overrides: Partial<HomeGameItem> = {}): HomeGameItem {
   return {
@@ -167,5 +172,57 @@ describe('filterAndSortLibraryGames', () => {
       }).map((g) => g.id),
       ['g2']
     )
+  })
+})
+
+describe('buildLiveStatusIndex and liveStatusEquals', () => {
+  it('matches isGameLikelyRunning across 200 games and compares status equality', () => {
+    const games: HomeGameItem[] = Array.from({ length: 200 }, (_, i) =>
+      makeGame({
+        id: `steam:${10000 + i}`,
+        name: i === 42 ? 'Elden Ring' : `Game Title ${i}`,
+        bottlePath: i % 2 === 0 ? '/Bottles/Gaming' : '/Bottles/Indie',
+        launchKind: i % 3 === 0 ? 'program' : 'steam',
+        programPath: i % 3 === 0 ? `C:\\Games\\Game${i}.exe` : null
+      })
+    )
+    const liveStatus: LiveStatusSummary = {
+      spaces: [
+        {
+          name: 'Gaming',
+          bottlePath: '/Bottles/Gaming',
+          isRunning: true,
+          activeProcessCount: 2,
+          activeProcesses: ['steam.exe', 'eldenring.exe', 'Game0.exe'],
+          isLaunching: false,
+          isPrewarming: false
+        },
+        {
+          name: 'Indie',
+          bottlePath: '/Bottles/Indie',
+          isRunning: false,
+          activeProcessCount: 0,
+          activeProcesses: [],
+          isLaunching: false,
+          isPrewarming: false
+        }
+      ],
+      steamRunning: true,
+      steamUiReady: true,
+      totalRunningSpaces: 1,
+      totalActiveProcesses: 2,
+      downloads: []
+    }
+
+    const index = buildLiveStatusIndex(liveStatus, games)
+    for (const game of games) {
+      const space = index.spacesByPath.get(game.bottlePath) ?? null
+      assert.equal(index.runningGameIds.has(game.id), isGameLikelyRunning(game, space, games))
+    }
+
+    const clone: LiveStatusSummary = JSON.parse(JSON.stringify(liveStatus)) as LiveStatusSummary
+    assert.equal(liveStatusEquals(liveStatus, clone), true)
+    clone.totalActiveProcesses = 3
+    assert.equal(liveStatusEquals(liveStatus, clone), false)
   })
 })

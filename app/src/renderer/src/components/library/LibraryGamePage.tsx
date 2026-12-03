@@ -164,11 +164,30 @@ export function LibraryGamePage({
   const [savedNoticeVisible, setSavedNoticeVisible] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const savedTimerRef = useRef<number | null>(null)
+  const launchArgsTimerRef = useRef<number | null>(null)
+  const pendingLaunchArgsRef = useRef<string | null>(null)
+
+  const flushLaunchArgs = () => {
+    if (launchArgsTimerRef.current !== null) {
+      window.clearTimeout(launchArgsTimerRef.current)
+      launchArgsTimerRef.current = null
+    }
+    const pending = pendingLaunchArgsRef.current
+    if (pending !== null) {
+      pendingLaunchArgsRef.current = null
+      void updateSettings({ launchArguments: pending })
+    }
+  }
 
   useEffect(() => {
     setSettings(loadGameSettings(game.id))
     setSavedNoticeVisible(false)
     setSaveError(null)
+    pendingLaunchArgsRef.current = null
+    if (launchArgsTimerRef.current !== null) {
+      window.clearTimeout(launchArgsTimerRef.current)
+      launchArgsTimerRef.current = null
+    }
 
     if (!window.gmac || game.id.startsWith('mock:')) {
       return
@@ -199,6 +218,9 @@ export function LibraryGamePage({
     return () => {
       if (savedTimerRef.current !== null) {
         window.clearTimeout(savedTimerRef.current)
+      }
+      if (launchArgsTimerRef.current !== null) {
+        window.clearTimeout(launchArgsTimerRef.current)
       }
     }
   }, [])
@@ -609,9 +631,30 @@ export function LibraryGamePage({
                         id="game-launch-args"
                         type="text"
                         value={settings.launchArguments}
-                        onChange={(event) =>
-                          void updateSettings({ launchArguments: event.target.value })
-                        }
+                        onChange={(event) => {
+                          const value = event.target.value
+                          setSettings((previous) => {
+                            const next = { ...previous, launchArguments: value }
+                            try {
+                              window.localStorage.setItem(
+                                `gmac.gameSettings.${game.id}`,
+                                JSON.stringify(next)
+                              )
+                            } catch {
+                              // Ignore storage quota errors in restricted modes.
+                            }
+                            return next
+                          })
+                          pendingLaunchArgsRef.current = value
+                          if (launchArgsTimerRef.current !== null) {
+                            window.clearTimeout(launchArgsTimerRef.current)
+                          }
+                          launchArgsTimerRef.current = window.setTimeout(() => {
+                            launchArgsTimerRef.current = null
+                            flushLaunchArgs()
+                          }, 300)
+                        }}
+                        onBlur={flushLaunchArgs}
                         placeholder="e.g. -windowed -skipintro"
                         className="app-no-drag gm-input mt-1.5 w-full"
                       />

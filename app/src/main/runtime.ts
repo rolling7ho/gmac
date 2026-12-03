@@ -18,7 +18,8 @@ export function initializeAppRuntime(
   bridge: GmacBridgeClient,
   showMainWindow: () => void,
   iconPath?: string,
-  prefetchedSettings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>
+  prefetchedSettings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>,
+  prefetchedHomeSummary?: Promise<HomeSummary | null>
 ): void {
   activeBridge = bridge
   resolveOrShowMainWindow = showMainWindow
@@ -47,7 +48,7 @@ export function initializeAppRuntime(
     return
   }
 
-  void runStartupTasks(bridge, prefetchedSettings)
+  void runStartupTasks(bridge, prefetchedSettings, prefetchedHomeSummary)
 }
 
 async function finalizeQuitAfterPrewarmCleanup(bridge: GmacBridgeClient): Promise<void> {
@@ -90,7 +91,8 @@ async function confirmQuitWithRunningBottles(bridge: GmacBridgeClient): Promise<
 
 async function runStartupTasks(
   bridge: GmacBridgeClient,
-  prefetchedSettings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>
+  prefetchedSettings?: Promise<Omit<AppSettingsData, 'openAtLogin'> | null>,
+  prefetchedHomeSummary?: Promise<HomeSummary | null>
 ): Promise<void> {
   try {
     const settings =
@@ -104,7 +106,7 @@ async function runStartupTasks(
     }, 5000)
 
     if (settings.openSteamAtLaunch) {
-      void launchSteamAtStartup(bridge)
+      void launchSteamAtStartup(bridge, prefetchedHomeSummary)
     } else {
       setTimeout(() => {
         void bridge.request('home.prewarm').catch(() => {})
@@ -121,9 +123,14 @@ async function runStartupTasks(
   }
 }
 
-async function launchSteamAtStartup(bridge: GmacBridgeClient): Promise<void> {
+async function launchSteamAtStartup(
+  bridge: GmacBridgeClient,
+  prefetchedHomeSummary?: Promise<HomeSummary | null>
+): Promise<void> {
   try {
-    const summary = await bridge.request<HomeSummary>('home.summary')
+    const summary =
+      (prefetchedHomeSummary ? await prefetchedHomeSummary : null) ??
+      (await bridge.request<HomeSummary>('home.summary'))
     const steam = summary.launchers.find(
       (item) => item.id === 'steam' && item.installed && item.bottlePath && item.executablePath
     )

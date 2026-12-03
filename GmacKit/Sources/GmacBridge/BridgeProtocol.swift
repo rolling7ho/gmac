@@ -175,7 +175,6 @@ enum BridgeError: LocalizedError {
 
 final class BridgeWriter: @unchecked Sendable {
     private let lock = NSLock()
-    private let encoder = JSONEncoder()
 
     func sendResponse(_ response: BridgeResponse) {
         writeLine(response)
@@ -186,13 +185,14 @@ final class BridgeWriter: @unchecked Sendable {
     }
 
     private func writeLine(_ payload: some Encodable) {
-        lock.lock()
-        defer { lock.unlock() }
+        let encoder = JSONEncoder()
         guard let encoded = try? encoder.encode(payload) else {
             return
         }
         var line = encoded
         line.append(0x0A)
+        lock.lock()
+        defer { lock.unlock() }
         FileHandle.standardOutput.write(line)
     }
 }

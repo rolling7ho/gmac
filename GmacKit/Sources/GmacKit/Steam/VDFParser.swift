@@ -79,8 +79,17 @@ public enum VDFParser {
     ///   `"appstate"` or `"libraryfolders"` mapping to a nested object.
     /// - Throws: ``VDFParseError`` if the document is malformed.
     public static func parse(_ text: String) throws -> [String: VDFValue] {
-        var scanner = Scanner(text: text)
-        return try parseObjectBody(&scanner, isTopLevel: true)
+        if let result = try text.utf8.withContiguousStorageIfAvailable({ buffer -> [String: VDFValue] in
+            var scanner = Scanner(bytes: buffer)
+            return try parseObjectBody(&scanner, isTopLevel: true)
+        }) {
+            return result
+        }
+        let copied = Array(text.utf8)
+        return try copied.withUnsafeBufferPointer { buffer in
+            var scanner = Scanner(bytes: buffer)
+            return try parseObjectBody(&scanner, isTopLevel: true)
+        }
     }
 
     // MARK: - Tokenizer
@@ -92,23 +101,13 @@ public enum VDFParser {
     }
 
     /// A scanner over the document's UTF-8 bytes.
-    ///
-    /// Byte scanning matters: `Array(text)` segments the whole document into
-    /// grapheme clusters, which costs far more than reading bytes and allocates
-    /// a wide element per scalar. Steam keeps VDF documents in `config.vdf` and
-    /// one `appmanifest_*.acf` per installed game, and every library scan parses
-    /// all of them, so that constant factor dominated enumeration.
-    ///
-    /// The grammar is ASCII: braces, quotes, whitespace, and the `\\` and `\"`
-    /// escapes. Quoted values may contain any UTF-8, which is collected as bytes
-    /// and decoded once, so non-ASCII game names survive unchanged.
     private struct Scanner {
-        let bytes: [UInt8]
+        let bytes: UnsafeBufferPointer<UInt8>
         var index = 0
         var line = 1
 
-        init(text: String) {
-            self.bytes = Array(text.utf8)
+        init(bytes: UnsafeBufferPointer<UInt8>) {
+            self.bytes = bytes
         }
 
         private static let lineFeed: UInt8 = 0x0A
@@ -173,34 +172,63 @@ public enum VDFParser {
         private mutating func scanQuotedString() throws -> String {
             let startLine = line
             index += 1 // consume the opening quote
-            var value: [UInt8] = []
+            let segmentStart = index
             let count = bytes.count
+            var escaped: [UInt8]?
 
             while index < count {
                 let byte = bytes[index]
                 if byte == Self.quote {
+                    let result: String = if let buffer = escaped {
+                        // Lossy decoding keeps a malformed manifest readable rather than
+                        // failing the whole library scan.
+                        // swiftlint:disable:next optional_data_string_conversion
+                        String(decoding: buffer, as: UTF8.self)
+                    } else {
+                        // swiftlint:disable:next optional_data_string_conversion
+                        String(decoding: bytes[segmentStart ..< index], as: UTF8.self)
+                    }
                     index += 1
-                    // Lossy decoding keeps a malformed manifest readable rather than
-                    // failing the whole library scan.
-                    // swiftlint:disable:next optional_data_string_conversion
-                    return String(decoding: value, as: UTF8.self)
+                    return result
                 } else if byte == Self.backslash {
                     // Escape: append the next byte literally. This maps
                     // \\ to \ and \" to " — the two escapes Valve emits.
                     guard index + 1 < count else {
                         throw VDFParseError.unterminatedString(line: startLine)
                     }
-                    value.append(bytes[index + 1])
+                    if escaped == nil {
+                        escaped = Array(bytes[segmentStart ..< index])
+                    }
+                    escaped?.append(bytes[index + 1])
                     index += 2
                 } else if byte == Self.lineFeed || byte == Self.carriageReturn {
                     throw VDFParseError.unterminatedString(line: startLine)
                 } else {
-                    value.append(byte)
+                    escaped?.append(byte)
                     index += 1
                 }
             }
             throw VDFParseError.unterminatedString(line: startLine)
         }
+    }
+
+    private static func lowercaseKey(_ key: String) -> String {
+        var hasUppercaseASCII = false
+        for byte in key.utf8 {
+            if byte >= 0x80 {
+                return key.lowercased()
+            }
+            if byte >= 0x41, byte <= 0x5A {
+                hasUppercaseASCII = true
+            }
+        }
+        guard hasUppercaseASCII else {
+            return key
+        }
+        let lowered = key.utf8.map { byte in
+            (byte >= 0x41 && byte <= 0x5A) ? (byte + 0x20) : byte
+        }
+        return String(bytes: lowered, encoding: .utf8) ?? key.lowercased()
     }
 
     // MARK: - Parser
@@ -225,7 +253,7 @@ public enum VDFParser {
                 return result
 
             case let .string(key):
-                result[key.lowercased()] = try parseValue(&scanner)
+                result[lowercaseKey(key)] = try parseValue(&scanner)
 
             case .openBrace:
                 throw VDFParseError.unexpectedToken(line: scanner.line)

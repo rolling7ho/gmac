@@ -244,6 +244,10 @@ extension BridgeRouter {
     }
 
     func visibleWindowOwnerPIDs(matching targetPIDs: Set<pid_t>) -> [pid_t] {
+        Self.visibleWindowOwnerPIDs(matching: targetPIDs)
+    }
+
+    nonisolated static func visibleWindowOwnerPIDs(matching targetPIDs: Set<pid_t>) -> [pid_t] {
         guard !targetPIDs.isEmpty,
               let list = CGWindowListCopyWindowInfo(
                   [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID

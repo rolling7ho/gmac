@@ -183,7 +183,13 @@ export function registerIpcHandlers(
 ): void {
   registerSupportIpcHandlers(bridge)
   let freshBottles: BottleSummary[] = []
-  let freshAppSettings: AppSettingsData = defaultAppSettings()
+  let freshAppSettings: AppSettingsData | null = null
+  const getFreshAppSettings = (): AppSettingsData => {
+    if (!freshAppSettings) {
+      freshAppSettings = defaultAppSettings()
+    }
+    return freshAppSettings
+  }
   const freshBottleConfigs = new Map<string, BottleConfig>()
   const freshGameSettings = new Map<string, GameSettingsData>()
   let pendingBottles = startupPrefetch.bottles
@@ -224,12 +230,12 @@ export function registerIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.GET_SYSTEM_STATUS, async (): Promise<SystemStatus> => {
     if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
-      return getSystemStatus()
+      return await getSystemStatus()
     }
     try {
       return await bridge.request<SystemStatus>('system.status')
     } catch {
-      return getSystemStatus()
+      return await getSystemStatus()
     }
   })
 
@@ -516,7 +522,7 @@ export function registerIpcHandlers(
     const loginItem =
       process.platform === 'darwin' ? app.getLoginItemSettings().openAtLogin : false
     if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
-      return { ...freshAppSettings, openAtLogin: loginItem }
+      return { ...getFreshAppSettings(), openAtLogin: loginItem }
     }
     try {
       const prefetched = pendingSettings ? await pendingSettings : null
@@ -540,7 +546,7 @@ export function registerIpcHandlers(
         process.platform === 'darwin' ? app.getLoginItemSettings().openAtLogin : false
 
       if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
-        freshAppSettings = { ...freshAppSettings, ...patch, openAtLogin }
+        freshAppSettings = { ...getFreshAppSettings(), ...patch, openAtLogin }
         syncRuntimeSettings(freshAppSettings, bridge)
         return freshAppSettings
       }

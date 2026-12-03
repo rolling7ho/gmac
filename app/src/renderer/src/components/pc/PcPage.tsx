@@ -187,13 +187,23 @@ export function PcPage({
   const savedTimerRef = useRef<number | null>(null)
   const copyTimerRef = useRef<number | null>(null)
   const noticeTimerRef = useRef<number | null>(null)
+  const dpiTimerRef = useRef<number | null>(null)
+  const pendingDpiRef = useRef<number | null>(null)
+  const latestPcRef = useRef(pc)
+  latestPcRef.current = pc
 
   useEffect(() => {
-    setConfig(loadPcConfig(pc))
-    setRenameDraft(pc.name)
+    const currentPc = latestPcRef.current
+    setConfig(loadPcConfig(currentPc))
+    setRenameDraft(currentPc.name)
     setIsRenaming(false)
     setSearchQuery('')
     setActionNotice(null)
+    pendingDpiRef.current = null
+    if (dpiTimerRef.current !== null) {
+      window.clearTimeout(dpiTimerRef.current)
+      dpiTimerRef.current = null
+    }
 
     if (!isManagedPc || !window.gmac) {
       return
@@ -213,7 +223,7 @@ export function PcPage({
     return () => {
       cancelled = true
     }
-  }, [pc, isManagedPc])
+  }, [pc.path, isManagedPc])
 
   useEffect(() => {
     if (!isRenaming) {
@@ -235,6 +245,9 @@ export function PcPage({
       }
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current)
+      }
+      if (dpiTimerRef.current !== null) {
+        window.clearTimeout(dpiTimerRef.current)
       }
     }
   }, [])
@@ -303,6 +316,38 @@ export function PcPage({
       return
     }
     showSavedNotice()
+  }
+
+  const flushPendingDpi = () => {
+    if (dpiTimerRef.current !== null) {
+      window.clearTimeout(dpiTimerRef.current)
+      dpiTimerRef.current = null
+    }
+    const pendingDpi = pendingDpiRef.current
+    if (pendingDpi !== null) {
+      pendingDpiRef.current = null
+      void updateConfig({ dpi: pendingDpi })
+    }
+  }
+
+  const scheduleDpiUpdate = (nextDpi: number) => {
+    setConfig((previous) => {
+      const next = { ...previous, dpi: nextDpi }
+      try {
+        window.localStorage.setItem(`gmac.pcConfig.${pc.path}`, JSON.stringify(next))
+      } catch {
+        // Ignore storage errors.
+      }
+      return next
+    })
+    pendingDpiRef.current = nextDpi
+    if (dpiTimerRef.current !== null) {
+      window.clearTimeout(dpiTimerRef.current)
+    }
+    dpiTimerRef.current = window.setTimeout(() => {
+      dpiTimerRef.current = null
+      flushPendingDpi()
+    }, 300)
   }
 
   const handleRenameSubmit = async (event: FormEvent) => {
@@ -403,6 +448,8 @@ export function PcPage({
             src={game.artworkDataUrl}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             className="gm-media-zoom pointer-events-none absolute inset-0 h-full w-full object-cover"
           />
         ) : (
@@ -1030,7 +1077,10 @@ export function PcPage({
                       step={24}
                       aria-label="Windows DPI slider"
                       value={config.dpi}
-                      onChange={(event) => void updateConfig({ dpi: Number(event.target.value) })}
+                      onChange={(event) => scheduleDpiUpdate(Number(event.target.value))}
+                      onMouseUp={flushPendingDpi}
+                      onTouchEnd={flushPendingDpi}
+                      onBlur={flushPendingDpi}
                       className="app-no-drag w-28 accent-[var(--accent)]"
                     />
                     <input
@@ -1042,9 +1092,10 @@ export function PcPage({
                       onChange={(event) => {
                         const val = Number(event.target.value)
                         if (Number.isFinite(val) && val >= 72 && val <= 480) {
-                          void updateConfig({ dpi: val })
+                          scheduleDpiUpdate(val)
                         }
                       }}
+                      onBlur={flushPendingDpi}
                       className="app-no-drag gm-input w-16 px-2 py-1 text-center text-[12.5px] font-medium tabular-nums"
                     />
                   </div>

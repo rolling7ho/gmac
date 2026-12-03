@@ -146,32 +146,27 @@ public struct ResourceDirectoryTable: Hashable, Equatable {
         visited: inout Set<UInt64>,
         budget: TraversalBudget
     ) {
-        var offset = pointerToRawData + initialOffset
-        self.characteristics = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-        let timeDateStamp = handle.extract(UInt32.self, offset: offset) ?? 0
+        let offset = pointerToRawData + initialOffset
+        let headerData = handle.readBytes(at: offset, count: 16) ?? Data()
+        self.characteristics = headerData.readLittleEndian(UInt32.self, at: 0) ?? 0
+        let timeDateStamp = headerData.readLittleEndian(UInt32.self, at: 4) ?? 0
         self.timeDateStamp = Date(timeIntervalSince1970: TimeInterval(timeDateStamp))
-        offset += 4
-        let majorVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-        offset += 2
-        let minorVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-        offset += 2
+        let majorVersion = headerData.readLittleEndian(UInt16.self, at: 8) ?? 0
+        let minorVersion = headerData.readLittleEndian(UInt16.self, at: 10) ?? 0
         self.version = SemanticVersion(Int(majorVersion), Int(minorVersion), 0)
-        let numberOfNameEntries = handle.extract(UInt16.self, offset: offset) ?? 0
+        let numberOfNameEntries = headerData.readLittleEndian(UInt16.self, at: 12) ?? 0
         self.numberOfNameEntries = numberOfNameEntries
-        offset += 2
-        let numberOfIdEntries = handle.extract(UInt16.self, offset: offset) ?? 0
+        let numberOfIdEntries = headerData.readLittleEndian(UInt16.self, at: 14) ?? 0
         self.numberOfIdEntries = numberOfIdEntries
-        offset += 2
 
         // We don't care about named entries
         // the entries we're looking for are ID'd
-        offset += 8 * UInt64(numberOfNameEntries)
+        let firstIDEntryOffset = offset + 16 + 8 * UInt64(numberOfNameEntries)
 
         (self.subtables, self.entries) = Self.readIDEntries(
             handle: handle,
             pointerToRawData: pointerToRawData,
-            firstEntryOffset: offset,
+            firstEntryOffset: firstIDEntryOffset,
             count: numberOfIdEntries,
             types: types,
             fileName: fileName,
@@ -231,7 +226,6 @@ public struct ResourceDirectoryTable: Hashable, Equatable {
     ) -> ([ResourceDirectoryTable], [ResourceDataEntry]) {
         var subtables: [ResourceDirectoryTable] = []
         var entries: [ResourceDataEntry] = []
-        var offset = firstEntryOffset
 
         let entryCount = Self.clampedEntryCount(
             claimed: count,
@@ -240,13 +234,21 @@ public struct ResourceDirectoryTable: Hashable, Equatable {
             fileName: fileName
         )
 
-        for _ in 0 ..< entryCount {
+        guard entryCount > 0 else {
+            return (subtables, entries)
+        }
+
+        let rawEntries = handle.readBytes(at: firstEntryOffset, count: entryCount * Int(Self.entrySize)) ?? Data()
+
+        for index in 0 ..< entryCount {
             // Global traversal budget: stop the whole walk once the total number of
             // processed entries is exhausted, defeating sibling fan-out amplification.
             guard budget.consume() else { break }
 
-            let directoryEntry = ResourceDirectoryEntry.ID(handle: handle, offset: offset)
-            offset += Self.entrySize
+            let directoryEntry = ResourceDirectoryEntry.ID(
+                data: rawEntries,
+                baseOffset: index * Int(Self.entrySize)
+            )
 
             if let types {
                 // If we filter for specific types the directory entry type must be included

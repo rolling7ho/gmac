@@ -61,86 +61,50 @@ extension PEFile {
         public let loaderFlags: UInt32
         public let numberOfRvaAndSizes: UInt32
 
-        // swiftlint:disable:next function_body_length
         init?(handle: FileHandle, offset: UInt64) {
-            var offset = offset
-            let rawMagic = handle.extract(UInt16.self, offset: offset) ?? 0
+            let data = handle.readBytes(at: offset, count: 96) ?? Data()
+            let rawMagic = data.readLittleEndian(UInt16.self, at: 0) ?? 0
             let magic = Magic(rawValue: rawMagic) ?? .unknown
             self.magic = magic
-            offset += 2
-            self.majorLinkerVersion = handle.extract(UInt8.self, offset: offset) ?? 0
-            offset += 1
-            self.minorLinkerVersion = handle.extract(UInt8.self, offset: offset) ?? 0
-            offset += 1
-            self.sizeOfCode = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfInitializedData = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfUninitializedData = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.addressOfEntryPoint = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.baseOfCode = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
+            self.majorLinkerVersion = data.readLittleEndian(UInt8.self, at: 2) ?? 0
+            self.minorLinkerVersion = data.readLittleEndian(UInt8.self, at: 3) ?? 0
+            self.sizeOfCode = data.readLittleEndian(UInt32.self, at: 4) ?? 0
+            self.sizeOfInitializedData = data.readLittleEndian(UInt32.self, at: 8) ?? 0
+            self.sizeOfUninitializedData = data.readLittleEndian(UInt32.self, at: 12) ?? 0
+            self.addressOfEntryPoint = data.readLittleEndian(UInt32.self, at: 16) ?? 0
+            self.baseOfCode = data.readLittleEndian(UInt32.self, at: 20) ?? 0
 
             switch magic {
             case .pe32Plus:
-                // PE32+ does not contain this field, following BaseOfCode is a larger ImageBase instead.
+                // PE32+ does not contain this field; an 8-byte ImageBase follows BaseOfCode.
                 self.baseOfData = nil
-
-                // PE32+ images have a 8 byte ImageBase field
-                self.imageBase = handle.extract(UInt64.self, offset: offset) ?? 0
-                offset += 8
+                self.imageBase = data.readLittleEndian(UInt64.self, at: 24) ?? 0
             default:
-                // PE32 contains this additional field, following BaseOfCode.
-                self.baseOfData = handle.extract(UInt32.self, offset: offset) ?? 0
-                offset += 4
-
-                // PE32 images have a 4 byte ImageBase field
-                let imageBase = handle.extract(UInt32.self, offset: offset) ?? 0
+                self.baseOfData = data.readLittleEndian(UInt32.self, at: 24) ?? 0
+                let imageBase = data.readLittleEndian(UInt32.self, at: 28) ?? 0
                 self.imageBase = UInt64(imageBase)
-                offset += 4
             }
 
-            self.sectionAlignment = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.fileAlignment = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.majorOperatingSystemVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.minorOperatingSystemVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.majorImageVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.minorImageVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.majorSubsystemVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.minorSubsystemVersion = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.win32VersionValue = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfImage = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfHeaders = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.checkSum = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.subsystem = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.dllCharacteristics = handle.extract(UInt16.self, offset: offset) ?? 0
-            offset += 2
-            self.sizeOfStackReserve = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfStackCommit = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfHeapReserve = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.sizeOfHeapCommit = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.loaderFlags = handle.extract(UInt32.self, offset: offset) ?? 0
-            offset += 4
-            self.numberOfRvaAndSizes = handle.extract(UInt32.self, offset: offset) ?? 0
+            self.sectionAlignment = data.readLittleEndian(UInt32.self, at: 32) ?? 0
+            self.fileAlignment = data.readLittleEndian(UInt32.self, at: 36) ?? 0
+            self.majorOperatingSystemVersion = data.readLittleEndian(UInt16.self, at: 40) ?? 0
+            self.minorOperatingSystemVersion = data.readLittleEndian(UInt16.self, at: 42) ?? 0
+            self.majorImageVersion = data.readLittleEndian(UInt16.self, at: 44) ?? 0
+            self.minorImageVersion = data.readLittleEndian(UInt16.self, at: 46) ?? 0
+            self.majorSubsystemVersion = data.readLittleEndian(UInt16.self, at: 48) ?? 0
+            self.minorSubsystemVersion = data.readLittleEndian(UInt16.self, at: 50) ?? 0
+            self.win32VersionValue = data.readLittleEndian(UInt32.self, at: 52) ?? 0
+            self.sizeOfImage = data.readLittleEndian(UInt32.self, at: 56) ?? 0
+            self.sizeOfHeaders = data.readLittleEndian(UInt32.self, at: 60) ?? 0
+            self.checkSum = data.readLittleEndian(UInt32.self, at: 64) ?? 0
+            self.subsystem = data.readLittleEndian(UInt16.self, at: 68) ?? 0
+            self.dllCharacteristics = data.readLittleEndian(UInt16.self, at: 70) ?? 0
+            self.sizeOfStackReserve = data.readLittleEndian(UInt32.self, at: 72) ?? 0
+            self.sizeOfStackCommit = data.readLittleEndian(UInt32.self, at: 76) ?? 0
+            self.sizeOfHeapReserve = data.readLittleEndian(UInt32.self, at: 80) ?? 0
+            self.sizeOfHeapCommit = data.readLittleEndian(UInt32.self, at: 84) ?? 0
+            self.loaderFlags = data.readLittleEndian(UInt32.self, at: 88) ?? 0
+            self.numberOfRvaAndSizes = data.readLittleEndian(UInt32.self, at: 92) ?? 0
         }
     }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BottleProcessItem } from '../../../../shared/ipc'
 import { SpinnerIcon } from '../icons/OnboardingIcons'
 
@@ -15,12 +15,17 @@ export function ProcessesPanel({ bottlePath, bottleName, isManagedPc }: Processe
   const [busyPid, setBusyPid] = useState<number | null>(null)
   const [isKillingBottle, setIsKillingBottle] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const inFlightRef = useRef(false)
+  const isWindowActiveRef = useRef(!document.hidden)
 
   const refreshProcesses = useCallback(async () => {
-    if (!isManagedPc || !window.gmac) {
-      setIsLoading(false)
+    if (!isManagedPc || !window.gmac || inFlightRef.current) {
+      if (!isManagedPc || !window.gmac) {
+        setIsLoading(false)
+      }
       return
     }
+    inFlightRef.current = true
     try {
       setErrorMessage(null)
       const res = await window.gmac.listBottleProcesses(bottlePath)
@@ -29,6 +34,7 @@ export function ProcessesPanel({ bottlePath, bottleName, isManagedPc }: Processe
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to query running processes.')
     } finally {
+      inFlightRef.current = false
       setIsLoading(false)
     }
   }, [bottlePath, isManagedPc])
@@ -36,11 +42,20 @@ export function ProcessesPanel({ bottlePath, bottleName, isManagedPc }: Processe
   useEffect(() => {
     void refreshProcesses()
     const timer = window.setInterval(() => {
-      if (!document.hidden) {
+      if (!document.hidden && isWindowActiveRef.current) {
         void refreshProcesses()
       }
     }, 3000)
-    return () => window.clearInterval(timer)
+    const unsubscribeActivity = window.gmac?.onWindowActivity?.((active) => {
+      isWindowActiveRef.current = active
+      if (active && !document.hidden) {
+        void refreshProcesses()
+      }
+    })
+    return () => {
+      window.clearInterval(timer)
+      unsubscribeActivity?.()
+    }
   }, [refreshProcesses])
 
   const handleKillProcess = async (pid: number, force: boolean) => {

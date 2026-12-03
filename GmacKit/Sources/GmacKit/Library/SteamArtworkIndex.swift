@@ -39,26 +39,33 @@ public struct SteamArtworkIndex: Sendable {
         let mtimeSec: Int
         let mtimeNsec: Int
         let cachedAt: Date
+        let appIDs: Set<Int>?
         let index: SteamArtworkIndex
     }
 
     private static let indexCache = IndexCache()
 
     /// Returns a cached index for `steamRoot` when `appcache/librarycache` has
-    /// not changed within the short cache window, avoiding repeated tree walks
-    /// across rapid `home.summary` refreshes.
-    public static func cached(steamRoot: URL) -> SteamArtworkIndex {
+    /// not changed within the cache window, avoiding repeated tree walks
+    /// across `home.summary` refreshes.
+    public static func cached(steamRoot: URL, appIDs: Set<Int>? = nil) -> SteamArtworkIndex {
         let cacheDir = steamRoot.appending(path: "appcache").appending(path: "librarycache")
         let key = cacheDir.standardizedFileURL.path(percentEncoded: false)
         var dirStat = stat()
         let hasStat = stat(key, &dirStat) == 0
         let mtimeSec = hasStat ? dirStat.st_mtimespec.tv_sec : 0
         let mtimeNsec = hasStat ? dirStat.st_mtimespec.tv_nsec : 0
-        if let existing = indexCache.get(key: key, mtimeSec: mtimeSec, mtimeNsec: mtimeNsec, maxAge: 10) {
+        if let existing = indexCache.get(
+            key: key,
+            mtimeSec: mtimeSec,
+            mtimeNsec: mtimeNsec,
+            maxAge: 300,
+            appIDs: appIDs
+        ) {
             return existing
         }
-        let built = SteamArtworkIndex(steamRoot: steamRoot)
-        indexCache.store(built, key: key, mtimeSec: mtimeSec, mtimeNsec: mtimeNsec)
+        let built = SteamArtworkIndex(steamRoot: steamRoot, appIDs: appIDs)
+        indexCache.store(built, key: key, mtimeSec: mtimeSec, mtimeNsec: mtimeNsec, appIDs: appIDs)
         return built
     }
 
@@ -66,7 +73,13 @@ public struct SteamArtworkIndex: Sendable {
         private let lock = NSLock()
         private var entries: [String: IndexCacheEntry] = [:]
 
-        func get(key: String, mtimeSec: Int, mtimeNsec: Int, maxAge: TimeInterval) -> SteamArtworkIndex? {
+        func get(
+            key: String,
+            mtimeSec: Int,
+            mtimeNsec: Int,
+            maxAge: TimeInterval,
+            appIDs: Set<Int>?
+        ) -> SteamArtworkIndex? {
             lock.lock()
             defer { lock.unlock() }
             guard let entry = entries[key],
@@ -76,10 +89,21 @@ public struct SteamArtworkIndex: Sendable {
             else {
                 return nil
             }
+            if let cachedAppIDs = entry.appIDs {
+                guard let requestedAppIDs = appIDs, requestedAppIDs.isSubset(of: cachedAppIDs) else {
+                    return nil
+                }
+            }
             return entry.index
         }
 
-        func store(_ index: SteamArtworkIndex, key: String, mtimeSec: Int, mtimeNsec: Int) {
+        func store(
+            _ index: SteamArtworkIndex,
+            key: String,
+            mtimeSec: Int,
+            mtimeNsec: Int,
+            appIDs: Set<Int>?
+        ) {
             lock.lock()
             defer { lock.unlock() }
             if entries.count > 16 {
@@ -89,6 +113,7 @@ public struct SteamArtworkIndex: Sendable {
                 mtimeSec: mtimeSec,
                 mtimeNsec: mtimeNsec,
                 cachedAt: Date(),
+                appIDs: appIDs,
                 index: index
             )
         }
@@ -98,7 +123,75 @@ public struct SteamArtworkIndex: Sendable {
     ///
     /// - Parameter steamRoot: The directory that contains `appcache`.
     public init(steamRoot: URL) {
+        self.init(steamRoot: steamRoot, appIDs: nil)
+    }
+
+    /// Builds an index scoped to `appIDs` when non-nil, avoiding full-cache directory walks.
+    public init(steamRoot: URL, appIDs: Set<Int>?) {
         let cache = steamRoot.appending(path: "appcache").appending(path: "librarycache")
+        if let appIDs {
+            (self.namesByApp, self.directJPGByApp) = Self.scanScopedCache(cache: cache, appIDs: appIDs)
+        } else {
+            (self.namesByApp, self.directJPGByApp) = Self.scanFullCache(cache: cache)
+        }
+    }
+
+    private static func scanScopedCache(
+        cache: URL,
+        appIDs: Set<Int>
+    ) -> (namesByApp: [Int: [String: URL]], directJPGByApp: [Int: URL]) {
+        var namesByApp: [Int: [String: URL]] = [:]
+        var directJPGByApp: [Int: URL] = [:]
+        guard !appIDs.isEmpty else {
+            return (namesByApp, directJPGByApp)
+        }
+
+        for appID in appIDs {
+            let appDir = cache.appending(path: String(appID))
+            guard let enumerator = FileManager.default.enumerator(
+                at: appDir,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            )
+            else { continue }
+
+            let marker = "/\(appID)/"
+            while let url = enumerator.nextObject() as? URL {
+                guard !url.hasDirectoryPath else { continue }
+                let name = url.lastPathComponent
+                namesByApp[appID, default: [:]][name] = url
+
+                let path = url.path(percentEncoded: false)
+                if let range = path.range(of: marker, options: .backwards) {
+                    let rest = path[range.upperBound...]
+                    if !rest.contains("/"),
+                       url.pathExtension.lowercased() == "jpg",
+                       directJPGByApp[appID] == nil {
+                        directJPGByApp[appID] = url
+                    }
+                }
+            }
+        }
+
+        if let topEntries = try? FileManager.default.contentsOfDirectory(
+            at: cache,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) {
+            for url in topEntries where !url.hasDirectoryPath {
+                let name = url.lastPathComponent
+                if let flatID = flatFileAppID(name), appIDs.contains(flatID) {
+                    namesByApp[flatID, default: [:]][name] = url
+                }
+            }
+        }
+
+        return (namesByApp, directJPGByApp)
+    }
+
+    private static func scanFullCache(
+        cache: URL
+    ) -> (namesByApp: [Int: [String: URL]], directJPGByApp: [Int: URL]) {
         var namesByApp: [Int: [String: URL]] = [:]
         var directJPGByApp: [Int: URL] = [:]
 
@@ -108,9 +201,7 @@ public struct SteamArtworkIndex: Sendable {
             options: [.skipsHiddenFiles]
         )
         else {
-            self.namesByApp = namesByApp
-            self.directJPGByApp = directJPGByApp
-            return
+            return (namesByApp, directJPGByApp)
         }
 
         while let url = enumerator.nextObject() as? URL {
@@ -146,8 +237,7 @@ public struct SteamArtworkIndex: Sendable {
             }
         }
 
-        self.namesByApp = namesByApp
-        self.directJPGByApp = directJPGByApp
+        return (namesByApp, directJPGByApp)
     }
 
     /// The art that crops best to a card: landscape first, portrait as fallback.

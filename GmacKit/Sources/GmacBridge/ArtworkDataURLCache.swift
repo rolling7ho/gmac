@@ -65,13 +65,27 @@ final class ArtworkDataURLCache: @unchecked Sendable {
         return value
     }
 
-    /// Decodes the source at a bounded size and re-encodes it, rather than
-    /// base64-encoding the file as stored.
+    /// Encodes the source at a bounded size, passing through raw bytes when already sized and formatted.
     private static func encode(_ url: URL, size: Int, maxBytes: Int, maxPixelSize: Int) -> String? {
         guard size > 0, size <= maxBytes,
               let source = CGImageSourceCreateWithURL(url as CFURL, nil)
         else {
             return nil
+        }
+
+        // Logos keep their alpha channel; everything else becomes JPEG.
+        let isPNG = url.pathExtension.lowercased() == "png"
+        let type: UTType = isPNG ? .png : .jpeg
+        let mimeType = isPNG ? "image/png" : "image/jpeg"
+
+        if let passthrough = passthroughDataURL(
+            url: url,
+            source: source,
+            targetType: type,
+            mimeType: mimeType,
+            maxPixelSize: maxPixelSize
+        ) {
+            return passthrough
         }
 
         let thumbnailOptions: [CFString: Any] = [
@@ -87,9 +101,6 @@ final class ArtworkDataURLCache: @unchecked Sendable {
             return nil
         }
 
-        // Logos keep their alpha channel; everything else becomes JPEG.
-        let isPNG = url.pathExtension.lowercased() == "png"
-        let type: UTType = isPNG ? .png : .jpeg
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
             output, type.identifier as CFString, 1, nil
@@ -103,7 +114,34 @@ final class ArtworkDataURLCache: @unchecked Sendable {
         CGImageDestinationAddImage(destination, image, imageOptions as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { return nil }
 
-        let mimeType = isPNG ? "image/png" : "image/jpeg"
         return "data:\(mimeType);base64,\((output as Data).base64EncodedString())"
+    }
+
+    private static func passthroughDataURL(
+        url: URL,
+        source: CGImageSource,
+        targetType: UTType,
+        mimeType: String,
+        maxPixelSize: Int
+    ) -> String? {
+        guard let sourceType = CGImageSourceGetType(source) as String?,
+              sourceType == targetType.identifier,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0,
+              height > 0,
+              max(width, height) <= maxPixelSize
+        else {
+            return nil
+        }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int
+        guard orientation == nil || orientation == 1,
+              let rawData = try? Data(contentsOf: url),
+              !rawData.isEmpty
+        else {
+            return nil
+        }
+        return "data:\(mimeType);base64,\(rawData.base64EncodedString())"
     }
 }

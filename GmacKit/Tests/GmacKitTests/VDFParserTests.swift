@@ -219,4 +219,46 @@ struct VDFParserTests {
                 == "Unexpected end of document inside an unclosed object"
         )
     }
+
+    @Test("Parses large localconfig-shaped VDF document quickly")
+    func parsesLargeVDFThroughput() throws {
+        var lines: [String] = [
+            "\"UserLocalConfigStore\"",
+            "{",
+            "  \"Software\"",
+            "  {",
+            "    \"Valve\"",
+            "    {",
+            "      \"Steam\"",
+            "      {",
+            "        \"apps\"",
+            "        {"
+        ]
+        lines.reserveCapacity(85_000)
+        for index in 0 ..< 10_000 {
+            lines.append("          \"\(100_000 + index)\"")
+            lines.append("          {")
+            lines.append("            \"Playtime\" \"\(index)\"")
+            lines.append("            \"Playtime2wks\" \"\(index % 120)\"")
+            lines.append("            \"LastPlayed\" \"1700000000\"")
+            lines.append("            \"LaunchOptions\" \"-fullscreen -dx12\"")
+            lines.append("          }")
+        }
+        lines.append(contentsOf: ["        }", "      }", "    }", "  }", "}"])
+        let largeVDF = lines.joined(separator: "\n")
+
+        let clock = ContinuousClock()
+        var parsed: [String: VDFValue] = [:]
+        let elapsed = try clock.measure {
+            parsed = try VDFParser.parse(largeVDF)
+        }
+        let apps = parsed["userlocalconfigstore"]?
+            .objectValue?["software"]?
+            .objectValue?["valve"]?
+            .objectValue?["steam"]?
+            .objectValue?["apps"]?
+            .objectValue
+        #expect(apps?.count == 10_000)
+        print("BENCHMARK VDFParse10kApps(\(largeVDF.utf8.count) bytes): \(elapsed)")
+    }
 }

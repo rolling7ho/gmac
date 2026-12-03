@@ -27,15 +27,11 @@ public struct ResourceDataEntry: Hashable, Equatable {
     public let codePage: UInt32
 
     init?(handle: FileHandle, offset: UInt64) {
-        var offset = offset
-        self.dataRVA = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-        self.size = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-        self.codePage = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
-        let reserved = handle.extract(UInt32.self, offset: offset) ?? 0
-        offset += 4
+        let data = handle.readBytes(at: offset, count: 16) ?? Data()
+        self.dataRVA = data.readLittleEndian(UInt32.self, at: 0) ?? 0
+        self.size = data.readLittleEndian(UInt32.self, at: 4) ?? 0
+        self.codePage = data.readLittleEndian(UInt32.self, at: 8) ?? 0
+        let reserved = data.readLittleEndian(UInt32.self, at: 12) ?? 0
         guard reserved == 0 else { return nil }
     }
 
