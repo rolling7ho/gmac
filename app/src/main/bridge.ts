@@ -2,6 +2,7 @@ import { ChildProcessWithoutNullStreams, spawn } from 'child_process'
 import { existsSync } from 'fs'
 import { join, resolve } from 'path'
 import { app } from 'electron'
+import { StdoutLineFramer } from './lineFramer'
 import type { BridgeProgressEvent } from '../shared/ipc'
 
 interface PendingRequest {
@@ -50,7 +51,7 @@ interface BridgeMessage {
 
 export class GmacBridgeClient {
   private child: ChildProcessWithoutNullStreams | null = null
-  private stdoutChunks: string[] = []
+  private readonly lineFramer = new StdoutLineFramer()
   private cachedBinaryPath: string | null | undefined = undefined
   private cachedEnvOverride: string | undefined = undefined
   private nextId = 1
@@ -112,7 +113,7 @@ export class GmacBridgeClient {
   }
 
   dispose(): void {
-    this.stdoutChunks = []
+    this.lineFramer.reset()
     if (this.child) {
       this.child.kill()
       this.child = null
@@ -181,7 +182,7 @@ export class GmacBridgeClient {
 
     spawned.on('error', (error) => {
       this.child = null
-      this.stdoutChunks = []
+      this.lineFramer.reset()
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         this.cachedBinaryPath = undefined
       }
@@ -190,7 +191,7 @@ export class GmacBridgeClient {
 
     spawned.on('exit', (code, signal) => {
       this.child = null
-      this.stdoutChunks = []
+      this.lineFramer.reset()
       this.rejectAll(
         new BridgeExitError(
           `GmacBridge exited unexpectedly (code=${String(code)}, signal=${String(signal)})`
@@ -203,35 +204,9 @@ export class GmacBridgeClient {
   }
 
   private handleStdoutChunk(chunk: string): void {
-    let searchStart = 0
-    let newlineIndex = chunk.indexOf('\n', searchStart)
-    if (newlineIndex === -1) {
-      if (chunk.length > 0) {
-        this.stdoutChunks.push(chunk)
-      }
-      return
-    }
-
-    while (newlineIndex !== -1) {
-      const segment = chunk.slice(searchStart, newlineIndex)
-      let line: string
-      if (this.stdoutChunks.length > 0) {
-        this.stdoutChunks.push(segment)
-        line = this.stdoutChunks.join('').trim()
-        this.stdoutChunks = []
-      } else {
-        line = segment.trim()
-      }
-      if (line) {
-        this.handleLine(line)
-      }
-      searchStart = newlineIndex + 1
-      newlineIndex = chunk.indexOf('\n', searchStart)
-    }
-
-    if (searchStart < chunk.length) {
-      this.stdoutChunks.push(chunk.slice(searchStart))
-    }
+    this.lineFramer.push(chunk, (line) => {
+      this.handleLine(line)
+    })
   }
 
   private handleLine(line: string): void {

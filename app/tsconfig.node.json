@@ -11,6 +11,7 @@
     "noEmit": true,
     "incremental": true,
     "tsBuildInfoFile": "./out/.tsbuildinfo.node",
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "esModuleInterop": true,
