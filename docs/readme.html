@@ -118,15 +118,17 @@
 <ul>
 <li>Apple Silicon Mac (M1 or later)</li>
 <li>macOS Sequoia 15 or later</li>
+<li>Swift 6 toolchain (Xcode 16 or Command Line Tools) and Node.js 22 or later for building from source</li>
 <li>Approximately 1 GB of free disk space for the Wine runtime, in addition to disk space for games</li>
 </ul>
 <h2 id="install">Install</h2>
-<p>Gmac is built locally because signed notarized disk images are not yet published on GitHub Releases. Xcode 16 or later is required.</p>
+<p>Gmac is built locally because signed notarized disk images are not yet published on GitHub Releases.</p>
 <div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-1" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-1" class="language-sh">git clone https://github.com/rolling7ho/gmac.git
 cd gmac
-scripts/install-local.sh
+cd app &amp;&amp; npm install &amp;&amp; cd ..
+app/scripts/install-local.sh
 </code></pre></div>
-<p>The script builds Gmac in Release configuration, signs it ad hoc for the local Mac, and installs it to <code>/Applications/Gmac.app</code>. During first-run setup, Gmac downloads its Wine runtime (<code>Libraries.tar.gz</code>), which is approximately 460 MB compressed (458.79 MiB for <code>v4.6.12-gaming.1</code>).</p>
+<p>The script compiles <code>GmacBridge</code> and <code>GmacCmd</code> in Release configuration, builds the Electron bundle, packages <code>/Applications/Gmac.app</code>, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (<code>Libraries.tar.gz</code>), which is approximately 460 MB compressed (458.79 MiB for <code>v4.6.12-gaming.1</code>).</p>
 <h3 id="migrating-from-vodka-or-whisky">Migrating from Vodka or Whisky</h3>
 <ul>
 <li><strong>Earlier builds of this fork</strong> (<code>com.rolling7ho.Vodka</code> and <code>com.rolling7ho.Whisky</code>) migrate automatically the first time Gmac opens: PCs, the Wine runtime, logs, settings, and Dock shortcut bundles are moved and updated to <code>com.rolling7ho.Gmac</code>.</li>
@@ -163,8 +165,8 @@ rm -f  ~/Library/Preferences/com.rolling7ho.Gmac.plist
 <a href="https://github.com/3Shain/dxmt">DXMT</a> by 3Shain,
 <a href="https://github.com/KhronosGroup/MoltenVK">MoltenVK</a> by Khronos, and
 <a href="https://github.com/marzent/wine-msync">msync</a> by marzent</li>
-<li><a href="https://github.com/sparkle-project/Sparkle">Sparkle</a>,
-<a href="https://github.com/SwiftPackageIndex/SemanticVersion">SemanticVersion</a>, and
+<li><a href="https://www.electronjs.org">Electron</a> and <a href="https://react.dev">React</a></li>
+<li><a href="https://github.com/SwiftPackageIndex/SemanticVersion">SemanticVersion</a> and
 <a href="https://github.com/apple/swift-argument-parser">swift-argument-parser</a></li>
 </ul>
 <p>For a commercially supported method of running Windows software on a Mac, consider <a href="https://www.codeweavers.com/crossover">CrossOver</a>. CodeWeavers&#39; work on Wine makes projects such as this one possible.</p>
@@ -295,19 +297,21 @@ Gmac is a fork of [Whisky](https://github.com/whisky-app/whisky), via [frankea's
 
 - Apple Silicon Mac (M1 or later)
 - macOS Sequoia 15 or later
+- Swift 6 toolchain (Xcode 16 or Command Line Tools) and Node.js 22 or later for building from source
 - Approximately 1 GB of free disk space for the Wine runtime, in addition to disk space for games
 
 ## Install
 
-Gmac is built locally because signed notarized disk images are not yet published on GitHub Releases. Xcode 16 or later is required.
+Gmac is built locally because signed notarized disk images are not yet published on GitHub Releases.
 
 ```sh
 git clone https://github.com/rolling7ho/gmac.git
 cd gmac
-scripts/install-local.sh
+cd app && npm install && cd ..
+app/scripts/install-local.sh
 ```
 
-The script builds Gmac in Release configuration, signs it ad hoc for the local Mac, and installs it to `/Applications/Gmac.app`. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.79 MiB for `v4.6.12-gaming.1`).
+The script compiles `GmacBridge` and `GmacCmd` in Release configuration, builds the Electron bundle, packages `/Applications/Gmac.app`, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.79 MiB for `v4.6.12-gaming.1`).
 
 ### Migrating from Vodka or Whisky
 
@@ -356,8 +360,8 @@ Gmac builds on the work of:
   [DXMT](https://github.com/3Shain/dxmt) by 3Shain,
   [MoltenVK](https://github.com/KhronosGroup/MoltenVK) by Khronos, and
   [msync](https://github.com/marzent/wine-msync) by marzent
-- [Sparkle](https://github.com/sparkle-project/Sparkle),
-  [SemanticVersion](https://github.com/SwiftPackageIndex/SemanticVersion), and
+- [Electron](https://www.electronjs.org) and [React](https://react.dev)
+- [SemanticVersion](https://github.com/SwiftPackageIndex/SemanticVersion) and
   [swift-argument-parser](https://github.com/apple/swift-argument-parser)
 
 For a commercially supported method of running Windows software on a Mac, consider [CrossOver](https://www.codeweavers.com/crossover). CodeWeavers' work on Wine makes projects such as this one possible.

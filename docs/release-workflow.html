@@ -71,17 +71,7 @@
     <p class="toc-title">On this page</p>
     <ul class="toc-list">
       <li class="toc-item toc-l2"><a href="#artifacts">Artifacts</a></li>
-      <li class="toc-item toc-l2"><a href="#one-time-setup">One-time setup</a></li>
-      <li class="toc-item toc-l3"><a href="#apple-developer-id-application-certificate">Apple Developer ID Application certificate</a></li>
-      <li class="toc-item toc-l3"><a href="#notarytool-credentials">notarytool credentials</a></li>
-      <li class="toc-item toc-l3"><a href="#sparkle-eddsa-keys">Sparkle EdDSA keys</a></li>
-      <li class="toc-item toc-l2"><a href="#credential-continuity">Credential continuity</a></li>
-      <li class="toc-item toc-l3"><a href="#backup-procedure">Backup procedure</a></li>
-      <li class="toc-item toc-l3"><a href="#restore-test">Restore test</a></li>
-      <li class="toc-item toc-l3"><a href="#recovery-on-a-new-machine">Recovery on a new machine</a></li>
-      <li class="toc-item toc-l2"><a href="#application-update">Application update</a></li>
-      <li class="toc-item toc-l3"><a href="#notarized-disk-image">Notarized disk image</a></li>
-      <li class="toc-item toc-l3"><a href="#appcast-entry-format">Appcast entry format</a></li>
+      <li class="toc-item toc-l2"><a href="#local-application-packaging">Local application packaging</a></li>
       <li class="toc-item toc-l2"><a href="#wine-runtime-release">Wine runtime release</a></li>
       <li class="toc-item toc-l3"><a href="#gaming-runtime-vxyz-gamingn">Gaming runtime (vX.Y.Z-gaming.N)</a></li>
       <li class="toc-item toc-l3"><a href="#legacy-upstream-assembled-runtime-vxyz">Legacy upstream-assembled runtime (vX.Y.Z)</a></li>
@@ -93,7 +83,7 @@
     <p class="doc-nav"><a href="./">Documentation</a> / Guides</p>
     <h1 class="doc-title">Release workflow</h1>
     <div class="doc-body">
-<p>This document describes how to publish an application update via Sparkle, build a notarized disk image, assemble a Wine runtime archive, and maintain the credentials required by the release pipeline.</p>
+<p>This document describes how to package the local Electron desktop application, assemble a Wine runtime archive, and publish documentation updates.</p>
 <h2 id="artifacts">Artifacts</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -105,172 +95,37 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>Application update</td>
-<td><code>app-vX.Y.Z</code></td>
-<td><code>Gmac-X.Y.Z.zip</code>, signed for Sparkle</td>
-<td><code>scripts/publish-update.sh</code></td>
-</tr>
-<tr>
-<td>Notarized disk image</td>
-<td><code>app-vX.Y.Z</code></td>
-<td><code>Gmac-X.Y.Z.dmg</code>, Developer ID signed and stapled</td>
-<td><code>scripts/release.sh</code></td>
+<td>Local application bundle</td>
+<td>none (local install)</td>
+<td><code>/Applications/Gmac.app</code> (<code>Electron</code>, <code>gmac-bridge</code>, <code>GmacCmd</code>, <code>Libraries/</code>)</td>
+<td><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/app/scripts/install-local.sh"><code>app/scripts/install-local.sh</code></a></td>
 </tr>
 <tr>
 <td>Gaming Wine runtime</td>
 <td><code>vX.Y.Z-gaming.N</code></td>
 <td><code>Libraries.tar.gz</code></td>
-<td><code>runtime/local-build.rb</code> and <code>gh release create</code></td>
+<td><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/runtime/local-build.rb"><code>runtime/local-build.rb</code></a> and <code>gh release create</code></td>
 </tr>
 <tr>
 <td>Legacy runtime assembly</td>
 <td><code>vX.Y.Z</code></td>
 <td><code>Libraries.tar.gz</code></td>
-<td><code>scripts/assemble-runtime.sh</code></td>
+<td><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/assemble-runtime.sh"><code>scripts/assemble-runtime.sh</code></a></td>
 </tr>
 <tr>
 <td>Documentation site and feeds</td>
 <td>none (<code>gh-pages</code>)</td>
 <td><code>dist/pages/</code>, <code>appcast.xml</code>, <code>WhiskyWineVersion.plist</code></td>
-<td><code>.github/workflows/Pages.yml</code> and <code>scripts/publish-update.sh</code></td>
+<td><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/.github/workflows/Pages.yml"><code>.github/workflows/Pages.yml</code></a></td>
 </tr>
 </tbody></table></div>
-<p>The Sparkle update feed is <code>appcast.xml</code> on the <code>gh-pages</code> branch, served at <code>https://rolling7ho.github.io/gmac/appcast.xml</code> and referenced by <code>SUFeedURL</code> in <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/Gmac/Info.plist"><code>Gmac/Info.plist</code></a>. The documentation mirror under <code>dist/pages/docs/</code> and <code>dist/pages/sitemap.xml</code> is built by <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/build-docs-site.py"><code>scripts/build-docs-site.py</code></a> and synced automatically to <code>gh-pages</code> by <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/.github/workflows/Pages.yml"><code>.github/workflows/Pages.yml</code></a> on pushes to <code>main</code>.</p>
-<h2 id="one-time-setup">One-time setup</h2>
-<p>Perform the following setup once per maintainer machine.</p>
-<h3 id="apple-developer-id-application-certificate">Apple Developer ID Application certificate</h3>
-<p>A Developer ID Application certificate is required to distribute a Gatekeeper-compatible disk image. Apple Development and Apple Distribution certificates are insufficient.</p>
-<ol>
-<li>Open <strong>Xcode › Settings › Accounts</strong>, select the Apple ID, and click <strong>Manage Certificates…</strong>.</li>
-<li>Click <strong>+</strong> and choose <strong>Developer ID Application</strong>.</li>
-<li>Xcode installs the certificate in the login keychain automatically.</li>
-</ol>
-<h3 id="notarytool-credentials">notarytool credentials</h3>
-<p>Apple&#39;s notary service requires an app-specific password.</p>
-<ol>
-<li><p>Generate an app-specific password at <a href="https://appleid.apple.com">https://appleid.apple.com</a> under <strong>Sign-In and Security › App-Specific Passwords</strong>.</p>
-</li>
-<li><p>Store it as a <code>notarytool</code> keychain profile named <code>AC_PASSWORD</code>:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-1" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-1" class="language-sh">xcrun notarytool store-credentials AC_PASSWORD \
-  --apple-id &lt;apple-id-email&gt; \
-  --team-id Z7JS58F8U3 \
-  --password &lt;app-specific-password&gt;
+<p>The documentation mirror under <code>dist/pages/docs/</code> and <code>dist/pages/sitemap.xml</code> is built by <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/build-docs-site.py"><code>scripts/build-docs-site.py</code></a> and synced automatically to <code>gh-pages</code> by <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/.github/workflows/Pages.yml"><code>.github/workflows/Pages.yml</code></a> on pushes to <code>main</code>.</p>
+<h2 id="local-application-packaging">Local application packaging</h2>
+<p><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/app/scripts/install-local.sh"><code>app/scripts/install-local.sh</code></a> builds the release Swift binaries (<code>gmac-bridge</code> and <code>GmacCmd</code>), runs <code>npm run typecheck</code> and <code>npm run build</code> in <code>app/</code>, embeds <code>GmacKit_GmacKit.bundle</code> and <code>Libraries/</code> (<code>winetricks</code>, <code>cabextract</code>, <code>verbs.txt</code>), optionally copies <code>build/gmac-d3d12/</code> when <code>unix/gmacmetal.so</code> exists, ad-hoc signs the bundle, and installs it to <code>/Applications/Gmac.app</code> (or <code>$GMAC_INSTALL_PATH</code>).</p>
+<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-1" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-1" class="language-sh">cd app &amp;&amp; npm install &amp;&amp; cd ..
+app/scripts/install-local.sh
 </code></pre></div>
-</li>
-<li><p><code>scripts/release.sh</code> reads this profile by name (<code>AC_PASSWORD</code>, or override via <code>NOTARY_PROFILE</code>).</p>
-</li>
-</ol>
-<h3 id="sparkle-eddsa-keys">Sparkle EdDSA keys</h3>
-<p>An Ed25519 key pair signs appcast enclosures. Sparkle&#39;s <code>generate_keys</code> tool ships inside the Sparkle Swift package artifact after building Gmac once. Depending on whether you built with <code>scripts/install-local.sh</code> (<code>.build/</code>) or Xcode (<code>DerivedData</code>), the tools reside in one of:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-2" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-2" class="language-sh">.build/SourcePackages/artifacts/sparkle/Sparkle/bin/
-~/Library/Developer/Xcode/DerivedData/Gmac-*/SourcePackages/artifacts/sparkle/Sparkle/bin/
-</code></pre></div>
-<p>Run <code>generate_keys --account gmac</code> once on the initial machine. The private key is stored in the login keychain under account <code>gmac</code>, and the public key is printed to standard output and committed in <code>Gmac/Info.plist</code> under <code>SUPublicEDKey</code>. Regenerating keys invalidates <code>SUPublicEDKey</code> in every shipped application.</p>
-<h2 id="credential-continuity">Credential continuity</h2>
-<p>Three secrets gate the release pipeline. Losing the Sparkle private key is unrecoverable for existing installations because <code>SUPublicEDKey</code> is embedded in every shipped <code>Info.plist</code>. Maintain current, restore-tested backups of all three.</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Secret</th>
-<th>Location</th>
-<th>Consequence if lost</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Sparkle EdDSA private key</td>
-<td>Login keychain (<code>gmac</code> account) or <code>~/.gmac-sparkle-private-key</code></td>
-<td>Existing installations cannot verify future automatic updates</td>
-</tr>
-<tr>
-<td>Developer ID Application identity</td>
-<td>Login keychain</td>
-<td>Re-issue from Apple Developer portal; notarized DMG releases are blocked until restored</td>
-</tr>
-<tr>
-<td><code>notarytool</code> app-specific password</td>
-<td><code>appleid.apple.com</code>, cached as keychain profile <code>AC_PASSWORD</code></td>
-<td>Regenerate at <code>appleid.apple.com</code> and rerun <code>store-credentials</code></td>
-</tr>
-</tbody></table></div>
-<h3 id="backup-procedure">Backup procedure</h3>
-<ol>
-<li><p>Locate the Sparkle binaries and export the private key (Keychain will prompt for access):</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-3" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-3" class="language-sh">SPARKLE_BIN=&quot;.build/SourcePackages/artifacts/sparkle/Sparkle/bin&quot;
-if [ ! -d &quot;$SPARKLE_BIN&quot; ]; then
-  SPARKLE_BIN=$(ls -dt ~/Library/Developer/Xcode/DerivedData/Gmac-*/SourcePackages/artifacts/sparkle/Sparkle/bin 2&gt;/dev/null | head -1)
-fi
-&quot;$SPARKLE_BIN/generate_keys&quot; --account gmac -x sparkle_ed25519_private.key
-</code></pre></div>
-</li>
-<li><p>Export the Developer ID identity: open <strong>Keychain Access › My Certificates</strong>, right-click <em>Developer ID Application: …</em>, and export it as <code>developer_id.p12</code> with a strong passphrase.</p>
-</li>
-<li><p>Encrypt both files before copying them off the machine:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-4" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-4" class="language-sh">age -p sparkle_ed25519_private.key &gt; sparkle_ed25519_private.key.age
-age -p developer_id.p12 &gt; developer_id.p12.age
-</code></pre></div>
-<p><code>age</code> does not ship with macOS; install it with <code>brew install age</code> (or use <code>gpg -c</code>).</p>
-</li>
-<li><p>Store the encrypted files and the app-specific password in two separate off-machine locations (such as a password-manager secure note and an offline drive), then delete the plaintext exports.</p>
-</li>
-<li><p>Record the Developer ID certificate expiry date and schedule reminders 60 and 14 days in advance:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-5" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-5" class="language-sh">security find-certificate -a -c &quot;Developer ID Application&quot; -p | openssl x509 -noout -enddate
-</code></pre></div>
-<p>If multiple certificates coexist during renewal, inspect each <code>-----BEGIN CERTIFICATE-----</code> block individually and update reminders after renewal.</p>
-</li>
-</ol>
-<h3 id="restore-test">Restore test</h3>
-<p>Verify the exported Sparkle key against an existing published <code>Gmac-X.Y.Z.zip</code> update archive without modifying the keychain:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-6" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-6" class="language-sh">&quot;$SPARKLE_BIN/sign_update&quot; -f sparkle_ed25519_private.key -p Gmac-X.Y.Z.zip
-</code></pre></div>
-<p>Confirm that both <code>sparkle:edSignature</code> and the file byte length match the corresponding <code>&lt;enclosure&gt;</code> entry in <code>appcast.xml</code>. Ed25519 signatures are deterministic, so any mismatch indicates either the wrong key or a non-canonical archive.</p>
-<h3 id="recovery-on-a-new-machine">Recovery on a new machine</h3>
-<ol>
-<li>Build Gmac once (<code>scripts/install-local.sh</code> with <code>INSTALL=0</code>) so the Sparkle tools are downloaded into <code>.build/SourcePackages/artifacts/sparkle/Sparkle/bin/</code>.</li>
-<li>Decrypt the backup with <code>age -d sparkle_ed25519_private.key.age &gt; ~/.gmac-sparkle-private-key</code> (or import it into the login keychain with <code>&quot;$SPARKLE_BIN/generate_keys&quot; --account gmac -f sparkle_ed25519_private.key</code> and delete the temporary plaintext file). Note that <code>scripts/publish-update.sh</code> prefers <code>$SPARKLE_KEY_FILE</code> / <code>~/.gmac-sparkle-private-key</code> if present, avoiding keychain prompt hangs.</li>
-<li>Open <code>developer_id.p12</code> to install the Developer ID identity in the login keychain.</li>
-<li>Recreate the <code>AC_PASSWORD</code> keychain profile with <code>xcrun notarytool store-credentials</code>.</li>
-</ol>
-<h2 id="application-update">Application update</h2>
-<p><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/publish-update.sh"><code>scripts/publish-update.sh</code></a> publishes a Sparkle update. It requires a clean working tree, <code>gh</code> authenticated with push access, and the Sparkle signing key (<code>~/.gmac-sparkle-private-key</code>, <code>$SPARKLE_KEY_FILE</code>, or the <code>gmac</code> keychain account).</p>
-<p>If the release must embed Gmac&#39;s DirectX 12 layer (<code>GmacD3D12</code> / <code>gmacmetal</code>), run <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/build-gmac-d3d12.sh"><code>scripts/build-gmac-d3d12.sh</code></a> before running <code>publish-update.sh</code> so <code>build/gmac-d3d12/</code> is present. Otherwise, <code>scripts/install-local.sh</code> emits a warning and builds without <code>GmacD3D12</code>.</p>
-<p>The script performs these steps:</p>
-<ol>
-<li>Moves entries from <code>[Unreleased]</code> in <code>CHANGELOG.md</code> into <code>[X.Y.Z]</code> and saves them as release notes.</li>
-<li>Updates <code>MARKETING_VERSION</code> to <code>X.Y.Z</code>, increments <code>CURRENT_PROJECT_VERSION</code> by one in <code>Gmac.xcodeproj/project.pbxproj</code>, and commits the bump on the current branch.</li>
-<li>Calls <code>INSTALL=0 scripts/install-local.sh</code> to build and ad-hoc sign <code>Gmac.app</code>, packages it as <code>Gmac-X.Y.Z.zip</code> with <code>ditto</code>, and signs the zip archive with <code>sign_update</code>.</li>
-<li>Tags <code>app-vX.Y.Z</code>, pushes the current branch and tag to <code>origin</code>, and creates the GitHub release containing <code>Gmac-X.Y.Z.zip</code>.</li>
-<li>Checks out <code>origin/gh-pages</code> into a temporary worktree, updates <code>appcast.xml</code> via <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/update-appcast.py"><code>scripts/update-appcast.py</code></a>, commits, and pushes to <code>gh-pages</code>.</li>
-</ol>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-7" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-7" class="language-sh">scripts/publish-update.sh 4.2.0
-</code></pre></div>
-<p>Do not edit <code>appcast.xml</code> on <code>gh-pages</code> or <code>dist/pages/appcast.xml</code> by hand.</p>
-<h3 id="notarized-disk-image">Notarized disk image</h3>
-<p><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/release.sh"><code>scripts/release.sh</code></a> builds a Developer ID signed, notarized, and stapled disk image for direct distribution:</p>
-<ol>
-<li>Archives the <code>Gmac</code> scheme in Release configuration using automatic provisioning.</li>
-<li>Exports and re-signs <code>Gmac.app</code> with Developer ID Application per <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/exportOptions.plist"><code>scripts/exportOptions.plist</code></a>.</li>
-<li>Verifies the bundle signature with <code>codesign --verify --deep --strict</code>.</li>
-<li>Creates a UDZO disk image (<code>build/release/Gmac-X.Y.Z.dmg</code>) and signs it with Developer ID Application.</li>
-<li>Submits the disk image to Apple&#39;s notary service via <code>xcrun notarytool submit --wait</code>, staples the ticket with <code>xcrun stapler staple</code>, and validates with <code>spctl --assess</code>.</li>
-</ol>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-8" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-8" class="language-sh">scripts/release.sh 4.2.0
-</code></pre></div>
-<h3 id="appcast-entry-format">Appcast entry format</h3>
-<p>For reference, <code>scripts/update-appcast.py</code> inserts items with the following structure:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-9" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-9" class="language-xml">&lt;item&gt;
-    &lt;title&gt;Gmac X.Y.Z&lt;/title&gt;
-    &lt;pubDate&gt;RFC 822 date&lt;/pubDate&gt;
-    &lt;sparkle:version&gt;BUILD_NUMBER&lt;/sparkle:version&gt;
-    &lt;sparkle:shortVersionString&gt;X.Y.Z&lt;/sparkle:shortVersionString&gt;
-    &lt;sparkle:minimumSystemVersion&gt;15.0&lt;/sparkle:minimumSystemVersion&gt;
-    &lt;description&gt;&lt;![CDATA[&lt;p&gt;Release notes…&lt;/p&gt;]]&gt;&lt;/description&gt;
-    &lt;enclosure
-        url=&quot;https://github.com/rolling7ho/gmac/releases/download/app-vX.Y.Z/Gmac-X.Y.Z.zip&quot;
-        sparkle:edSignature=&quot;…&quot;
-        length=&quot;…&quot;
-        type=&quot;application/octet-stream&quot; /&gt;
-&lt;/item&gt;
-</code></pre></div>
+<p>If the build must embed Gmac&#39;s DirectX 12 layer (<code>GmacD3D12</code> / <code>gmacmetal</code>), run <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/build-gmac-d3d12.sh"><code>scripts/build-gmac-d3d12.sh</code></a> first so <code>build/gmac-d3d12/</code> is present.</p>
 <h2 id="wine-runtime-release">Wine runtime release</h2>
 <h3 id="gaming-runtime-vxyz-gamingn">Gaming runtime (<code>vX.Y.Z-gaming.N</code>)</h3>
 <p>The active Gmac runtime is built from <code>rolling7ho/winecx</code> using <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/runtime/local-build.rb"><code>runtime/local-build.rb</code></a> (see <a href="runtime.html"><code>runtime/README.md</code></a>).</p>
@@ -278,33 +133,30 @@ age -p developer_id.p12 &gt; developer_id.p12.age
 <li><p>Run the build driver from <code>runtime/</code> (set <code>WINECX_COMMIT</code> and <code>RUNTIME_VERSION_OVERRIDE</code> as needed) and verify the output archive passes all gates (relocatable tree, window creation, Media Foundation decoders, and library loading).</p>
 </li>
 <li><p>Name the release asset exactly <code>Libraries.tar.gz</code> and compute its digest:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-10" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-10" class="language-sh">shasum -a 256 Libraries.tar.gz
+<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-2" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-2" class="language-sh">shasum -a 256 Libraries.tar.gz
 </code></pre></div>
 </li>
 <li><p>Publish the GitHub release under tag <code>vX.Y.Z-gaming.N</code>:</p>
-<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-11" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-11" class="language-sh">gh release create vX.Y.Z-gaming.N --repo rolling7ho/gmac --title &quot;Engine X.Y.Z (gaming)&quot; Libraries.tar.gz
+<div class="doc-code"><button class="copy-button" type="button" data-copy-target="doc-code-3" aria-label="Copy code" title="Copy"><svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button><pre><code id="doc-code-3" class="language-sh">gh release create vX.Y.Z-gaming.N --repo rolling7ho/gmac --title &quot;Engine X.Y.Z (gaming)&quot; Libraries.tar.gz
 </code></pre></div>
 </li>
 <li><p>Update <code>DistributionConfig.gamingRuntime</code> (<code>version</code>, <code>tag</code>, <code>sha256</code>) in <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift"><code>GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift</code></a> and record the version, commit hash, and SHA-256 in <a href="dependencies.html"><code>docs/DEPENDENCIES.md</code></a>.</p>
 </li>
-<li><p>Open a pull request targeting <code>main</code> and publish an application update so installations receive the new <code>DistributionConfig.gamingRuntime</code> pin.</p>
+<li><p>Open a pull request targeting <code>main</code> so installations receive the updated <code>DistributionConfig.gamingRuntime</code> pin.</p>
 </li>
 </ol>
 <h3 id="legacy-upstream-assembled-runtime-vxyz">Legacy upstream-assembled runtime (<code>vX.Y.Z</code>)</h3>
 <p>For assembling an archive from prebuilt upstream binaries (<code>Gcenx/macOS_Wine_builds</code>, <code>DXVK-macOS</code>, <code>DXMT</code>), <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/assemble-runtime.sh"><code>scripts/assemble-runtime.sh</code></a> downloads and verifies the base runtime, strips the builtin marker from the DXMT D3D11 trio, pairs <code>winemetal</code>, updates the inner <code>WhiskyWineVersion.plist</code>, and repacks <code>Libraries.tar.gz</code>. When updating that channel, update <code>dist/pages/WhiskyWineVersion.plist</code>, <code>.github/workflows/RuntimeTrack.yml</code>, and <a href="dependencies.html"><code>docs/DEPENDENCIES.md</code></a>.</p>
 <h2 id="urls-the-application-depends-on">URLs the application depends on</h2>
 <ul>
-<li><code>https://rolling7ho.github.io/gmac/appcast.xml</code>: Sparkle application update feed (<code>SUFeedURL</code> in <code>Gmac/Info.plist</code>).</li>
 <li><code>https://frankea.github.io/Whisky/WhiskyWineVersion.plist</code>: legacy channel version plist checked before falling back to <code>DistributionConfig.gamingRuntime</code>.</li>
 <li><code>https://github.com/rolling7ho/gmac/releases/download/v&lt;gamingRuntime.tag&gt;/Libraries.tar.gz</code>: active gaming Wine runtime archive (<code>DistributionConfig.gamingRuntimeURL</code>).</li>
-<li><code>https://github.com/rolling7ho/gmac/releases/download/app-vX.Y.Z/Gmac-X.Y.Z.zip</code>: application update archive referenced by <code>appcast.xml</code>.</li>
 <li><code>https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe</code>: official Windows Steam installer downloaded on demand by <code>SteamInstaller</code>.</li>
 </ul>
 <h2 id="pitfalls">Pitfalls</h2>
 <ul>
-<li><strong>Do not override <code>CODE_SIGN_IDENTITY</code> at archive time in <code>scripts/release.sh</code>.</strong> The project uses automatic Apple Development signing during archive and re-signs with Developer ID on export.</li>
-<li><strong>Stage <code>build/gmac-d3d12/</code> before running <code>scripts/publish-update.sh</code>.</strong> <code>scripts/install-local.sh</code> embeds <code>GmacD3D12</code> only when <code>build/gmac-d3d12/unix/gmacmetal.so</code> exists; omitting this step silently produces a release without the <code>gmacmetal</code> backend.</li>
-<li><strong>Do not bundle the <code>GmacKit</code> folder as a resource.</strong> Doing so copies <code>GmacKit/.build</code> (including DocC plugin binaries lacking the hardened runtime) into <code>Gmac.app</code>, causing Apple notarization to reject the archive. Keep the <code>PBXFileReference</code> and <code>PBXGroup</code> entries in <code>Gmac.xcodeproj</code> without restoring any <code>PBXResourcesBuildPhase</code> entry.</li>
+<li><strong>Stage <code>build/gmac-d3d12/</code> before running <code>app/scripts/install-local.sh</code>.</strong> The script embeds <code>GmacD3D12</code> only when <code>build/gmac-d3d12/unix/gmacmetal.so</code> exists; omitting this step silently produces a bundle without the <code>gmacmetal</code> backend.</li>
+<li><strong>Copy <code>GmacKit_GmacKit.bundle</code> beside <code>gmac-bridge</code>.</strong> <code>GmacKit</code> loads <code>GameDB.json</code>, crash patterns, troubleshooting flows, <code>GmacDiscordBridge.exe</code>, and <code>GmacAudioTest.exe</code> from <code>Bundle.module</code>.</li>
 <li><strong>Drain pipes before <code>waitUntilExit()</code> in <code>Tar</code>.</strong> Verbose <code>tar</code> output on a multi-hundred-megabyte archive overflows the OS pipe buffer and deadlocks if <code>waitUntilExit()</code> runs before draining stdout/stderr.</li>
 </ul>
 
@@ -377,169 +229,29 @@ age -p developer_id.p12 &gt; developer_id.p12.age
 </main>
 <script type="text/plain" id="doc-markdown-source"># Release workflow
 
-This document describes how to publish an application update via Sparkle, build a notarized disk image, assemble a Wine runtime archive, and maintain the credentials required by the release pipeline.
+This document describes how to package the local Electron desktop application, assemble a Wine runtime archive, and publish documentation updates.
 
 ## Artifacts
 
 | Artifact | Tag | Contents | Produced by |
 |---|---|---|---|
-| Application update | `app-vX.Y.Z` | `Gmac-X.Y.Z.zip`, signed for Sparkle | `scripts/publish-update.sh` |
-| Notarized disk image | `app-vX.Y.Z` | `Gmac-X.Y.Z.dmg`, Developer ID signed and stapled | `scripts/release.sh` |
-| Gaming Wine runtime | `vX.Y.Z-gaming.N` | `Libraries.tar.gz` | `runtime/local-build.rb` and `gh release create` |
-| Legacy runtime assembly | `vX.Y.Z` | `Libraries.tar.gz` | `scripts/assemble-runtime.sh` |
-| Documentation site and feeds | none (`gh-pages`) | `dist/pages/`, `appcast.xml`, `WhiskyWineVersion.plist` | `.github/workflows/Pages.yml` and `scripts/publish-update.sh` |
+| Local application bundle | none (local install) | `/Applications/Gmac.app` (`Electron`, `gmac-bridge`, `GmacCmd`, `Libraries/`) | [`app/scripts/install-local.sh`](../app/scripts/install-local.sh) |
+| Gaming Wine runtime | `vX.Y.Z-gaming.N` | `Libraries.tar.gz` | [`runtime/local-build.rb`](../runtime/local-build.rb) and `gh release create` |
+| Legacy runtime assembly | `vX.Y.Z` | `Libraries.tar.gz` | [`scripts/assemble-runtime.sh`](../scripts/assemble-runtime.sh) |
+| Documentation site and feeds | none (`gh-pages`) | `dist/pages/`, `appcast.xml`, `WhiskyWineVersion.plist` | [`.github/workflows/Pages.yml`](../.github/workflows/Pages.yml) |
 
-The Sparkle update feed is `appcast.xml` on the `gh-pages` branch, served at `https://rolling7ho.github.io/gmac/appcast.xml` and referenced by `SUFeedURL` in [`Gmac/Info.plist`](../Gmac/Info.plist). The documentation mirror under `dist/pages/docs/` and `dist/pages/sitemap.xml` is built by [`scripts/build-docs-site.py`](../scripts/build-docs-site.py) and synced automatically to `gh-pages` by [`.github/workflows/Pages.yml`](../.github/workflows/Pages.yml) on pushes to `main`.
+The documentation mirror under `dist/pages/docs/` and `dist/pages/sitemap.xml` is built by [`scripts/build-docs-site.py`](../scripts/build-docs-site.py) and synced automatically to `gh-pages` by [`.github/workflows/Pages.yml`](../.github/workflows/Pages.yml) on pushes to `main`.
 
-## One-time setup
+## Local application packaging
 
-Perform the following setup once per maintainer machine.
-
-### Apple Developer ID Application certificate
-
-A Developer ID Application certificate is required to distribute a Gatekeeper-compatible disk image. Apple Development and Apple Distribution certificates are insufficient.
-
-1. Open **Xcode › Settings › Accounts**, select the Apple ID, and click **Manage Certificates…**.
-2. Click **+** and choose **Developer ID Application**.
-3. Xcode installs the certificate in the login keychain automatically.
-
-### notarytool credentials
-
-Apple's notary service requires an app-specific password.
-
-1. Generate an app-specific password at <https://appleid.apple.com> under **Sign-In and Security › App-Specific Passwords**.
-2. Store it as a `notarytool` keychain profile named `AC_PASSWORD`:
-
-   ```sh
-   xcrun notarytool store-credentials AC_PASSWORD \
-     --apple-id <apple-id-email> \
-     --team-id Z7JS58F8U3 \
-     --password <app-specific-password>
-   ```
-
-3. `scripts/release.sh` reads this profile by name (`AC_PASSWORD`, or override via `NOTARY_PROFILE`).
-
-### Sparkle EdDSA keys
-
-An Ed25519 key pair signs appcast enclosures. Sparkle's `generate_keys` tool ships inside the Sparkle Swift package artifact after building Gmac once. Depending on whether you built with `scripts/install-local.sh` (`.build/`) or Xcode (`DerivedData`), the tools reside in one of:
+[`app/scripts/install-local.sh`](../app/scripts/install-local.sh) builds the release Swift binaries (`gmac-bridge` and `GmacCmd`), runs `npm run typecheck` and `npm run build` in `app/`, embeds `GmacKit_GmacKit.bundle` and `Libraries/` (`winetricks`, `cabextract`, `verbs.txt`), optionally copies `build/gmac-d3d12/` when `unix/gmacmetal.so` exists, ad-hoc signs the bundle, and installs it to `/Applications/Gmac.app` (or `$GMAC_INSTALL_PATH`).
 
 ```sh
-.build/SourcePackages/artifacts/sparkle/Sparkle/bin/
-~/Library/Developer/Xcode/DerivedData/Gmac-*/SourcePackages/artifacts/sparkle/Sparkle/bin/
+cd app && npm install && cd ..
+app/scripts/install-local.sh
 ```
 
-Run `generate_keys --account gmac` once on the initial machine. The private key is stored in the login keychain under account `gmac`, and the public key is printed to standard output and committed in `Gmac/Info.plist` under `SUPublicEDKey`. Regenerating keys invalidates `SUPublicEDKey` in every shipped application.
-
-## Credential continuity
-
-Three secrets gate the release pipeline. Losing the Sparkle private key is unrecoverable for existing installations because `SUPublicEDKey` is embedded in every shipped `Info.plist`. Maintain current, restore-tested backups of all three.
-
-| Secret | Location | Consequence if lost |
-|---|---|---|
-| Sparkle EdDSA private key | Login keychain (`gmac` account) or `~/.gmac-sparkle-private-key` | Existing installations cannot verify future automatic updates |
-| Developer ID Application identity | Login keychain | Re-issue from Apple Developer portal; notarized DMG releases are blocked until restored |
-| `notarytool` app-specific password | `appleid.apple.com`, cached as keychain profile `AC_PASSWORD` | Regenerate at `appleid.apple.com` and rerun `store-credentials` |
-
-### Backup procedure
-
-1. Locate the Sparkle binaries and export the private key (Keychain will prompt for access):
-
-   ```sh
-   SPARKLE_BIN=".build/SourcePackages/artifacts/sparkle/Sparkle/bin"
-   if [ ! -d "$SPARKLE_BIN" ]; then
-     SPARKLE_BIN=$(ls -dt ~/Library/Developer/Xcode/DerivedData/Gmac-*/SourcePackages/artifacts/sparkle/Sparkle/bin 2>/dev/null | head -1)
-   fi
-   "$SPARKLE_BIN/generate_keys" --account gmac -x sparkle_ed25519_private.key
-   ```
-
-2. Export the Developer ID identity: open **Keychain Access › My Certificates**, right-click *Developer ID Application: …*, and export it as `developer_id.p12` with a strong passphrase.
-3. Encrypt both files before copying them off the machine:
-
-   ```sh
-   age -p sparkle_ed25519_private.key > sparkle_ed25519_private.key.age
-   age -p developer_id.p12 > developer_id.p12.age
-   ```
-
-   `age` does not ship with macOS; install it with `brew install age` (or use `gpg -c`).
-4. Store the encrypted files and the app-specific password in two separate off-machine locations (such as a password-manager secure note and an offline drive), then delete the plaintext exports.
-5. Record the Developer ID certificate expiry date and schedule reminders 60 and 14 days in advance:
-
-   ```sh
-   security find-certificate -a -c "Developer ID Application" -p | openssl x509 -noout -enddate
-   ```
-
-   If multiple certificates coexist during renewal, inspect each `-----BEGIN CERTIFICATE-----` block individually and update reminders after renewal.
-
-### Restore test
-
-Verify the exported Sparkle key against an existing published `Gmac-X.Y.Z.zip` update archive without modifying the keychain:
-
-```sh
-"$SPARKLE_BIN/sign_update" -f sparkle_ed25519_private.key -p Gmac-X.Y.Z.zip
-```
-
-Confirm that both `sparkle:edSignature` and the file byte length match the corresponding `<enclosure>` entry in `appcast.xml`. Ed25519 signatures are deterministic, so any mismatch indicates either the wrong key or a non-canonical archive.
-
-### Recovery on a new machine
-
-1. Build Gmac once (`scripts/install-local.sh` with `INSTALL=0`) so the Sparkle tools are downloaded into `.build/SourcePackages/artifacts/sparkle/Sparkle/bin/`.
-2. Decrypt the backup with `age -d sparkle_ed25519_private.key.age > ~/.gmac-sparkle-private-key` (or import it into the login keychain with `"$SPARKLE_BIN/generate_keys" --account gmac -f sparkle_ed25519_private.key` and delete the temporary plaintext file). Note that `scripts/publish-update.sh` prefers `$SPARKLE_KEY_FILE` / `~/.gmac-sparkle-private-key` if present, avoiding keychain prompt hangs.
-3. Open `developer_id.p12` to install the Developer ID identity in the login keychain.
-4. Recreate the `AC_PASSWORD` keychain profile with `xcrun notarytool store-credentials`.
-
-## Application update
-
-[`scripts/publish-update.sh`](../scripts/publish-update.sh) publishes a Sparkle update. It requires a clean working tree, `gh` authenticated with push access, and the Sparkle signing key (`~/.gmac-sparkle-private-key`, `$SPARKLE_KEY_FILE`, or the `gmac` keychain account).
-
-If the release must embed Gmac's DirectX 12 layer (`GmacD3D12` / `gmacmetal`), run [`scripts/build-gmac-d3d12.sh`](../scripts/build-gmac-d3d12.sh) before running `publish-update.sh` so `build/gmac-d3d12/` is present. Otherwise, `scripts/install-local.sh` emits a warning and builds without `GmacD3D12`.
-
-The script performs these steps:
-
-1. Moves entries from `[Unreleased]` in `CHANGELOG.md` into `[X.Y.Z]` and saves them as release notes.
-2. Updates `MARKETING_VERSION` to `X.Y.Z`, increments `CURRENT_PROJECT_VERSION` by one in `Gmac.xcodeproj/project.pbxproj`, and commits the bump on the current branch.
-3. Calls `INSTALL=0 scripts/install-local.sh` to build and ad-hoc sign `Gmac.app`, packages it as `Gmac-X.Y.Z.zip` with `ditto`, and signs the zip archive with `sign_update`.
-4. Tags `app-vX.Y.Z`, pushes the current branch and tag to `origin`, and creates the GitHub release containing `Gmac-X.Y.Z.zip`.
-5. Checks out `origin/gh-pages` into a temporary worktree, updates `appcast.xml` via [`scripts/update-appcast.py`](../scripts/update-appcast.py), commits, and pushes to `gh-pages`.
-
-```sh
-scripts/publish-update.sh 4.2.0
-```
-
-Do not edit `appcast.xml` on `gh-pages` or `dist/pages/appcast.xml` by hand.
-
-### Notarized disk image
-
-[`scripts/release.sh`](../scripts/release.sh) builds a Developer ID signed, notarized, and stapled disk image for direct distribution:
-
-1. Archives the `Gmac` scheme in Release configuration using automatic provisioning.
-2. Exports and re-signs `Gmac.app` with Developer ID Application per [`scripts/exportOptions.plist`](../scripts/exportOptions.plist).
-3. Verifies the bundle signature with `codesign --verify --deep --strict`.
-4. Creates a UDZO disk image (`build/release/Gmac-X.Y.Z.dmg`) and signs it with Developer ID Application.
-5. Submits the disk image to Apple's notary service via `xcrun notarytool submit --wait`, staples the ticket with `xcrun stapler staple`, and validates with `spctl --assess`.
-
-```sh
-scripts/release.sh 4.2.0
-```
-
-### Appcast entry format
-
-For reference, `scripts/update-appcast.py` inserts items with the following structure:
-
-```xml
-<item>
-    <title>Gmac X.Y.Z</title>
-    <pubDate>RFC 822 date</pubDate>
-    <sparkle:version>BUILD_NUMBER</sparkle:version>
-    <sparkle:shortVersionString>X.Y.Z</sparkle:shortVersionString>
-    <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-    <description><![CDATA[<p>Release notes…</p>]]></description>
-    <enclosure
-        url="https://github.com/rolling7ho/gmac/releases/download/app-vX.Y.Z/Gmac-X.Y.Z.zip"
-        sparkle:edSignature="…"
-        length="…"
-        type="application/octet-stream" />
-</item>
-```
+If the build must embed Gmac's DirectX 12 layer (`GmacD3D12` / `gmacmetal`), run [`scripts/build-gmac-d3d12.sh`](../scripts/build-gmac-d3d12.sh) first so `build/gmac-d3d12/` is present.
 
 ## Wine runtime release
 
@@ -561,7 +273,7 @@ The active Gmac runtime is built from `rolling7ho/winecx` using [`runtime/local-
    ```
 
 4. Update `DistributionConfig.gamingRuntime` (`version`, `tag`, `sha256`) in [`GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift`](../GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift) and record the version, commit hash, and SHA-256 in [`docs/DEPENDENCIES.md`](DEPENDENCIES.md).
-5. Open a pull request targeting `main` and publish an application update so installations receive the new `DistributionConfig.gamingRuntime` pin.
+5. Open a pull request targeting `main` so installations receive the updated `DistributionConfig.gamingRuntime` pin.
 
 ### Legacy upstream-assembled runtime (`vX.Y.Z`)
 
@@ -569,17 +281,14 @@ For assembling an archive from prebuilt upstream binaries (`Gcenx/macOS_Wine_bui
 
 ## URLs the application depends on
 
-- `https://rolling7ho.github.io/gmac/appcast.xml`: Sparkle application update feed (`SUFeedURL` in `Gmac/Info.plist`).
 - `https://frankea.github.io/Whisky/WhiskyWineVersion.plist`: legacy channel version plist checked before falling back to `DistributionConfig.gamingRuntime`.
 - `https://github.com/rolling7ho/gmac/releases/download/v<gamingRuntime.tag>/Libraries.tar.gz`: active gaming Wine runtime archive (`DistributionConfig.gamingRuntimeURL`).
-- `https://github.com/rolling7ho/gmac/releases/download/app-vX.Y.Z/Gmac-X.Y.Z.zip`: application update archive referenced by `appcast.xml`.
 - `https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe`: official Windows Steam installer downloaded on demand by `SteamInstaller`.
 
 ## Pitfalls
 
-- **Do not override `CODE_SIGN_IDENTITY` at archive time in `scripts/release.sh`.** The project uses automatic Apple Development signing during archive and re-signs with Developer ID on export.
-- **Stage `build/gmac-d3d12/` before running `scripts/publish-update.sh`.** `scripts/install-local.sh` embeds `GmacD3D12` only when `build/gmac-d3d12/unix/gmacmetal.so` exists; omitting this step silently produces a release without the `gmacmetal` backend.
-- **Do not bundle the `GmacKit` folder as a resource.** Doing so copies `GmacKit/.build` (including DocC plugin binaries lacking the hardened runtime) into `Gmac.app`, causing Apple notarization to reject the archive. Keep the `PBXFileReference` and `PBXGroup` entries in `Gmac.xcodeproj` without restoring any `PBXResourcesBuildPhase` entry.
+- **Stage `build/gmac-d3d12/` before running `app/scripts/install-local.sh`.** The script embeds `GmacD3D12` only when `build/gmac-d3d12/unix/gmacmetal.so` exists; omitting this step silently produces a bundle without the `gmacmetal` backend.
+- **Copy `GmacKit_GmacKit.bundle` beside `gmac-bridge`.** `GmacKit` loads `GameDB.json`, crash patterns, troubleshooting flows, `GmacDiscordBridge.exe`, and `GmacAudioTest.exe` from `Bundle.module`.
 - **Drain pipes before `waitUntilExit()` in `Tar`.** Verbose `tar` output on a multi-hundred-megabyte archive overflows the OS pipe buffer and deadlocks if `waitUntilExit()` runs before draining stdout/stderr.
 </script>
 <footer class="site-footer">
