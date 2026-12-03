@@ -120,4 +120,47 @@ final class Round6PerformanceTests {
         #expect(userCount >= 0)
         #expect(userCount <= allCount)
     }
+
+    @Test("Wine.syncEnvironment matches constructWineEnvironment sync primitives across sync modes")
+    @MainActor
+    func syncEnvironmentMatchesLaunchEnvironment() throws {
+        let bottleURL = tempRoot.appending(path: "SyncEnvBottle")
+        try FileManager.default.createDirectory(at: bottleURL, withIntermediateDirectories: true)
+        let bottle = Bottle(bottleUrl: bottleURL, inFlight: false, isAvailable: true)
+
+        bottle.settings.enhancedSync = .msync
+        let msyncEnv = Wine.syncEnvironment(for: bottle)
+        #expect(msyncEnv["WINEMSYNC"] == "1")
+        #expect(msyncEnv["WINEESYNC"] == "1")
+
+        bottle.settings.enhancedSync = .esync
+        let esyncEnv = Wine.syncEnvironment(for: bottle)
+        #expect(esyncEnv["WINEMSYNC"] == nil)
+        #expect(esyncEnv["WINEESYNC"] == "1")
+
+        for mode in [EnhancedSync.msync, .esync, .none] {
+            bottle.settings.enhancedSync = mode
+            let full = Wine.constructWineEnvironment(for: bottle)
+            let expected = full.filter { Wine.syncEnvironmentKeys.contains($0.key) }
+            #expect(Wine.syncEnvironment(for: bottle) == expected)
+        }
+    }
+
+    @Test("Wine.prewarmEnvironment preserves WINEPREFIX and sync primitives while silencing WINEDEBUG")
+    @MainActor
+    func prewarmEnvironmentPreservesSyncAndPrefix() throws {
+        let bottleURL = tempRoot.appending(path: "PrewarmEnvBottle")
+        try FileManager.default.createDirectory(at: bottleURL, withIntermediateDirectories: true)
+        let bottle = Bottle(bottleUrl: bottleURL, inFlight: false, isAvailable: true)
+        bottle.settings.enhancedSync = .msync
+
+        let launchEnv = Wine.constructWineEnvironment(for: bottle)
+        let prewarmEnv = Wine.prewarmEnvironment(for: bottle)
+
+        #expect(prewarmEnv["WINEPREFIX"] == launchEnv["WINEPREFIX"])
+        #expect(prewarmEnv["WINEDEBUG"] == "-all")
+        for key in Wine.syncEnvironmentKeys {
+            #expect(prewarmEnv[key] == launchEnv[key])
+        }
+    }
 }

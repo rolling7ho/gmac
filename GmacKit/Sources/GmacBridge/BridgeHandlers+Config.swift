@@ -30,6 +30,7 @@ extension BridgeRouter {
     func updateBottleConfig(params: [String: JSONValue]) async throws -> JSONValue {
         let bottle = try resolveBottleForConfig(path: params["path"]?.stringValue)
         let previousWinVersion = bottle.settings.windowsVersion
+        let previousSync = bottle.settings.enhancedSync
         let previousAudio = (
             bottle.settings.audioDriver,
             bottle.settings.audioLatencyPreset,
@@ -56,6 +57,9 @@ extension BridgeRouter {
         bottle.saveBottleSettings()
         Wine.invalidateRecentGamingImport(for: bottle.url)
         HomeSummaryCache.shared.invalidate()
+        if bottle.settings.enhancedSync != previousSync {
+            await stopPrewarmedBottleIfIdle(bottle)
+        }
         if currentAudio != previousAudio {
             await Wine.syncAudioRegistry(bottle: bottle)
         }

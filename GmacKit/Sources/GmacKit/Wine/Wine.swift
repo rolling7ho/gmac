@@ -575,6 +575,21 @@ public class Wine {
     }
 
     @MainActor
+    private static func reconcileIdleWineserverSync(
+        for bottle: Bottle,
+        programOverrides: ProgramOverrides?
+    ) {
+        guard let requestedSync = programOverrides?.enhancedSync,
+              requestedSync != bottle.settings.enhancedSync,
+              HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true,
+              HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0
+        else {
+            return
+        }
+        killBottleAndWait(bottle: bottle, timeout: 3)
+    }
+
+    @MainActor
     static func prepareProgramLaunch(
         at url: URL, args: [String] = [], bottle: Bottle, environment: [String: String] = [:],
         programOverrides: ProgramOverrides? = nil, programSettings: ProgramSettings? = nil,
@@ -587,6 +602,7 @@ public class Wine {
         overrideWriter: DLLOverrideWriter = { try await syncDLLOverrides(bottle: $0, scopes: $1) },
         importer: RegistryImporter? = nil
     ) async throws -> PreparedLaunch {
+        reconcileIdleWineserverSync(for: bottle, programOverrides: programOverrides)
         let games = overridesApplyToDescendants ? descendantExecutables : []
         await prepareLaunchRegistry(bottle: bottle, gameExecutables: games, importer: importer)
 
@@ -1058,9 +1074,13 @@ public class Wine {
     }
 
     /// Starts a persistent `wineserver` (`-p=180`) and completes initial service boot
-    /// (`cmd.exe /c exit 0`) so the next launch skips cold prefix bootstrap overhead.
+    /// (`cmd.exe /c exit 0`) using `environment` so sync primitives (`WINEMSYNC`/`WINEESYNC`)
+    /// match subsequent launches and skip cold prefix bootstrap overhead.
     @discardableResult
-    public nonisolated static func prewarmPrefix(at bottleURL: URL) -> Bool {
+    public nonisolated static func prewarmPrefix(
+        at bottleURL: URL,
+        environment: [String: String]
+    ) -> Bool {
         let fileManager = FileManager.default
         let winePath = wineBinary.path(percentEncoded: false)
         let wineserverPath = wineserverBinary.path(percentEncoded: false)
@@ -1072,15 +1092,16 @@ public class Wine {
             return false
         }
 
-        let prefixPath = bottleURL.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
-        var environment = ProcessInfo.processInfo.environment
-        environment["WINEPREFIX"] = prefixPath
-        environment["WINEDEBUG"] = "-all"
+        var effectiveEnv = environment
+        if effectiveEnv["WINEPREFIX"] == nil {
+            effectiveEnv["WINEPREFIX"] = bottleURL.path(percentEncoded: false)
+        }
+        effectiveEnv["WINEDEBUG"] = "-all"
 
         guard runPrewarmProcess(
             executableURL: wineserverBinary,
             arguments: ["-p=180"],
-            environment: environment,
+            environment: effectiveEnv,
             timeout: 1.0,
             terminateOnTimeout: false
         ) != nil
@@ -1091,7 +1112,7 @@ public class Wine {
         let exitStatus = runPrewarmProcess(
             executableURL: wineBinary,
             arguments: ["cmd.exe", "/c", "exit", "0"],
-            environment: environment,
+            environment: effectiveEnv,
             timeout: 15.0,
             terminateOnTimeout: true
         )

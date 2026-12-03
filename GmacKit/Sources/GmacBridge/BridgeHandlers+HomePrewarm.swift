@@ -43,8 +43,9 @@ extension BridgeRouter {
         }
 
         let bottleURL = bottle.url
+        let prewarmEnv = Wine.prewarmEnvironment(for: bottle)
         let task = Task.detached(priority: .utility) {
-            Wine.prewarmPrefix(at: bottleURL)
+            Wine.prewarmPrefix(at: bottleURL, environment: prewarmEnv)
         }
         tracker.beginPrewarm(bottlePath: canonical, task: task)
         let succeeded = await task.value
@@ -90,6 +91,24 @@ extension BridgeRouter {
         }
         return .object(["stoppedCount": .int(stoppedCount)])
     }
+
+    @MainActor
+    func stopPrewarmedBottleIfIdle(_ bottle: Bottle) async {
+        let canonical = Self.canonicalBottlePath(bottle.url)
+        let tracker = SteamLaunchTracker.shared
+        await tracker.awaitActivePrewarm(forBottlePath: canonical)
+        guard tracker.isPrewarmed(bottlePath: canonical) else {
+            return
+        }
+        tracker.clearPrewarmed(bottlePath: canonical)
+        guard HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true,
+              HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0,
+              !tracker.isLaunching(bottlePath: canonical)
+        else {
+            return
+        }
+        Wine.killBottleAndWait(bottle: bottle, timeout: 3)
+    }
 }
 
 @MainActor
@@ -130,6 +149,12 @@ final class SteamLaunchTracker {
     func awaitActivePrewarms() async {
         let tasks = Array(prewarmTasks.values)
         for task in tasks {
+            _ = await task.value
+        }
+    }
+
+    func awaitActivePrewarm(forBottlePath bottlePath: String) async {
+        if let task = prewarmTasks[bottlePath] {
             _ = await task.value
         }
     }

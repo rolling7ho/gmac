@@ -26,6 +26,30 @@ private let envLogger = Logger(subsystem: Bundle.gmacBundleIdentifier, category:
 
 // swiftlint:disable cyclomatic_complexity
 extension Wine {
+    /// Environment variable keys controlling Wine synchronization primitives (`msync`, `esync`, `fsync`).
+    public static let syncEnvironmentKeys = ["WINEMSYNC", "WINEESYNC", "WINEFSYNC"]
+
+    /// Returns the synchronization environment variables resolved for `bottle`.
+    @MainActor
+    public static func syncEnvironment(for bottle: Bottle) -> [String: String] {
+        let full = constructWineEnvironment(for: bottle)
+        var syncEnv: [String: String] = [:]
+        for key in syncEnvironmentKeys {
+            if let value = full[key] {
+                syncEnv[key] = value
+            }
+        }
+        return syncEnv
+    }
+
+    /// Returns the resolved Wine environment for `bottle` with debug logging silenced for background pre-warming.
+    @MainActor
+    public static func prewarmEnvironment(for bottle: Bottle) -> [String: String] {
+        var env = constructWineEnvironment(for: bottle)
+        env["WINEDEBUG"] = "-all"
+        return env
+    }
+
     /// Construct an environment merging the bottle values with the given values
     /// using EnvironmentBuilder with 8-layer resolution.
     ///

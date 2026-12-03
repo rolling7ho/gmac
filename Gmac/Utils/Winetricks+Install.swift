@@ -111,6 +111,7 @@ extension Winetricks {
     private static func configureInstallProcess(
         verb: String,
         bottleURL: URL,
+        syncEnvironment: [String: String],
         resourcesURL: URL
     ) -> Process {
         let process = Process()
@@ -123,7 +124,7 @@ extension Winetricks {
         }
         arguments.append(verb)
         process.arguments = arguments
-        process.environment = [
+        var environment: [String: String] = [
             "WINEPREFIX": bottleURL.path(percentEncoded: false),
             "WINE": "wine64",
             "PATH": [
@@ -134,6 +135,11 @@ extension Winetricks {
             ].joined(separator: ":"),
             "HOME": NSHomeDirectory()
         ]
+        for key in Wine.syncEnvironmentKeys {
+            environment.removeValue(forKey: key)
+        }
+        environment.merge(syncEnvironment) { _, new in new }
+        process.environment = environment
         return process
     }
 
@@ -169,20 +175,22 @@ extension Winetricks {
     ) async {
         continuation.yield(.preparing)
 
-        let bottleURL = await MainActor.run { bottle.url }
-
-        guard let resourcesURL = Bundle.main.url(
-            forResource: "cabextract",
-            withExtension: nil
-        )?.deletingLastPathComponent()
-        else {
+        let (bottleURL, syncEnv) = await MainActor.run {
+            (bottle.url, Wine.syncEnvironment(for: bottle))
+        }
+        guard let resourcesURL = locateResourcesURL() else {
             logger.warning("Could not locate cabextract resource for winetricks install")
             continuation.yield(.failed("Missing cabextract resource"))
             continuation.finish()
             return
         }
 
-        let process = configureInstallProcess(verb: verb, bottleURL: bottleURL, resourcesURL: resourcesURL)
+        let process = configureInstallProcess(
+            verb: verb,
+            bottleURL: bottleURL,
+            syncEnvironment: syncEnv,
+            resourcesURL: resourcesURL
+        )
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
         process.standardOutput = stdoutPipe
@@ -190,8 +198,7 @@ extension Winetricks {
         attachOutputHandlers(stdout: stdoutPipe, stderr: stderrPipe, continuation: continuation)
 
         guard !Task.isCancelled else {
-            stdoutPipe.fileHandleForReading.readabilityHandler = nil
-            stderrPipe.fileHandleForReading.readabilityHandler = nil
+            clearHandlers(stdout: stdoutPipe, stderr: stderrPipe)
             continuation.finish()
             return
         }
@@ -206,16 +213,14 @@ extension Winetricks {
                 }
             }
         } catch {
-            stdoutPipe.fileHandleForReading.readabilityHandler = nil
-            stderrPipe.fileHandleForReading.readabilityHandler = nil
+            clearHandlers(stdout: stdoutPipe, stderr: stderrPipe)
             logger.error("Failed to launch winetricks install: \(error.localizedDescription)")
             continuation.yield(.failed(error.localizedDescription))
             continuation.finish()
             return
         }
 
-        stdoutPipe.fileHandleForReading.readabilityHandler = nil
-        stderrPipe.fileHandleForReading.readabilityHandler = nil
+        clearHandlers(stdout: stdoutPipe, stderr: stderrPipe)
 
         let exitCode = process.terminationStatus
         logger.info("winetricks install '\(verb)' exited with status \(exitCode)")
@@ -224,6 +229,15 @@ extension Winetricks {
         // Refresh the verb cache after installation
         _ = await Winetricks.loadInstalledVerbs(for: bottle)
         continuation.finish()
+    }
+
+    private static func locateResourcesURL() -> URL? {
+        Bundle.main.url(forResource: "cabextract", withExtension: nil)?.deletingLastPathComponent()
+    }
+
+    private static func clearHandlers(stdout: Pipe, stderr: Pipe) {
+        stdout.fileHandleForReading.readabilityHandler = nil
+        stderr.fileHandleForReading.readabilityHandler = nil
     }
 
     /// Launches the process and suspends without blocking a cooperative thread until exit or timeout.

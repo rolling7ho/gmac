@@ -206,8 +206,7 @@ public enum SteamLauncher {
                 "-nobootstrapperupdate",
                 "-skipinitialbootstrap",
                 "-norepairfiles",
-                "-no-hardware-updater",
-                "-nodircheck"
+                "-no-hardware-updater"
             ]
             for flag in fastFlags where !lowerArgs.contains(flag) {
                 prefix.append(flag)

@@ -125,14 +125,20 @@ class Winetricks {
     private static func writeTerminalScript(command: String, bottle: Bottle, resourcesURL: URL) throws -> URL {
         let winetricksPath = resourcesURL.appending(path: "winetricks").path(percentEncoded: false)
         let pathValue = "\(GmacWineInstaller.binFolder.path):\(resourcesURL.path(percentEncoded: false))"
-        let scriptContent = [
+        let syncLines = Wine.syncEnvironment(for: bottle)
+            .sorted { $0.key < $1.key }
+            .map { "export " + ShellQuoting.assignment($0.key, $0.value) }
+        let scriptLines = [
             "#!/bin/bash",
             "export PATH=\(ShellQuoting.quoted(pathValue)):\"$PATH\"",
             "export WINE=wine64",
             "export " + ShellQuoting.assignment("WINEPREFIX", bottle.url.path(percentEncoded: false)),
+            "unset " + Wine.syncEnvironmentKeys.joined(separator: " ")
+        ] + syncLines + [
             ShellQuoting.commandLine(["bash", winetricksPath, command]),
             ""
-        ].joined(separator: "\n")
+        ]
+        let scriptContent = scriptLines.joined(separator: "\n")
 
         let scriptURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("gmac-winetricks-\(UUID().uuidString).sh")

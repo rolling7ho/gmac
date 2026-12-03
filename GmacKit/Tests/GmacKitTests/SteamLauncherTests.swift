@@ -338,7 +338,7 @@ struct SteamLauncherArgumentsTests {
             SteamLauncher.clientArguments(for: steamExe, args: ["steam://open/games"]) == [
                 "-cef-force-gpu", "-no-cef-sandbox", "-noverifyfiles",
                 "-nobootstrapperupdate", "-skipinitialbootstrap", "-norepairfiles",
-                "-no-hardware-updater", "-nodircheck", "steam://open/games"
+                "-no-hardware-updater", "steam://open/games"
             ]
         )
     }
@@ -380,7 +380,7 @@ struct SteamLauncherArgumentsTests {
         #expect(
             SteamLauncher.clientArguments(for: steamExe, args: args) == [
                 "-nobootstrapperupdate", "-skipinitialbootstrap", "-norepairfiles",
-                "-no-hardware-updater", "-nodircheck",
+                "-no-hardware-updater",
                 "-cef-force-gpu", "-no-cef-sandbox", "-noverifyfiles", "-silent"
             ]
         )

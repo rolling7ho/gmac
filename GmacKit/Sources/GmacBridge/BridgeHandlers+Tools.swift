@@ -156,12 +156,14 @@ extension BridgeRouter {
         let wineBinPath = GmacWineInstaller.binFolder.path(percentEncoded: false)
         let bottlePath = bottle.url.path(percentEncoded: false)
         let winetricksPath = winetricksURL.path(percentEncoded: false)
+        let syncEnv = Wine.syncEnvironment(for: bottle)
 
         let result = try await Self.executeWinetricksProcess(
             scriptPath: winetricksPath,
             verb: rawVerb,
             bottlePath: bottlePath,
-            pathEnv: "\(wineBinPath):\(resPath):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+            pathEnv: "\(wineBinPath):\(resPath):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
+            syncEnvironment: syncEnv
         )
         return .object([
             "ok": .bool(result.exitCode == 0),
@@ -174,7 +176,8 @@ extension BridgeRouter {
         scriptPath: String,
         verb: String,
         bottlePath: String,
-        pathEnv: String
+        pathEnv: String,
+        syncEnvironment: [String: String]
     ) async throws -> (exitCode: Int32, output: String) {
         try await Task.detached {
             let process = Process()
@@ -184,6 +187,10 @@ extension BridgeRouter {
             env["PATH"] = pathEnv
             env["WINE"] = "wine64"
             env["WINEPREFIX"] = bottlePath
+            for key in Wine.syncEnvironmentKeys {
+                env.removeValue(forKey: key)
+            }
+            env.merge(syncEnvironment) { _, new in new }
             process.environment = env
 
             let pipe = Pipe()
