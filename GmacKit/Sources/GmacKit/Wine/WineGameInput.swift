@@ -50,11 +50,19 @@ import Foundation
 /// bindings need it. Only those games get it, because Option keeps its usual
 /// job of typing accented characters everywhere else.
 ///
+/// `EditMenu` off stops macOS from intercepting Command+A/C/V/X/Z as Edit menu
+/// shortcuts when Command is mapped to Ctrl, so those combinations reach the
+/// game as Ctrl+A/C/V/X/Z.
+///
 /// All are set under each game's own `AppDefaults` key, so Steam and other
 /// programs in the bottle keep the defaults.
 enum WineGameInput {
     private static let values = [
-        ("ScrollMomentum", "n"), ("UsePreciseScrolling", "n"), ("MetalFXUpscale", "y"), ("UpscaleSharpness", "50")
+        ("EditMenu", "n"),
+        ("ScrollMomentum", "n"),
+        ("UsePreciseScrolling", "n"),
+        ("MetalFXUpscale", "y"),
+        ("UpscaleSharpness", "50")
     ]
 
     /// Lowercased, as Windows executable names are compared without case.

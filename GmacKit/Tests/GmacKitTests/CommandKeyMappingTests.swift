@@ -105,6 +105,7 @@ struct CommandKeyMappingTests {
         WINE REGISTRY Version 2
 
         [Software\\Wine\\AppDefaults\\GTA5_Enhanced.exe\\Mac Driver] 1788028146
+        "EditMenu"="n"
         "LeftOptionIsAlt"="Y"
         "MetalFXUpscale"="y"
         "RightOptionIsAlt"="y"
