@@ -2185,7 +2185,8 @@
             "The Rockstar Games Launcher it starts from gets its own per-executable overrides (OpenGL renderer, no NVAPI)",
             "Passes -nobattleye because BattlEye (GTA5_Enhanced_BE.exe) exits with code 1 before creating a window under Wine",
             "Passes -disableSpatialAudioClient so the game uses 2-channel stereo WASAPI instead of a 12-channel ISpatialAudioClient stream where Wine drops FrontCenter dialogue",
-            "Passes -ignoreDifferentVideoCard to suppress the Minimum Recommended Hardware Check warning on every start"
+            "Passes -ignoreDifferentVideoCard to suppress the Minimum Recommended Hardware Check warning on every start",
+            "Disables gameoverlayrenderer64 and gameoverlayrenderer because Steam Overlay fails to render frames across D3DMetal and freezes input on Shift+Tab"
           ],
           "settings": {
             "graphicsBackend": "d3dMetal",
@@ -2197,7 +2198,16 @@
             "sequoiaCompatMode": false
           },
           "environmentVariables": {},
-          "dllOverrides": [],
+          "dllOverrides": [
+            {
+              "dllName": "gameoverlayrenderer64",
+              "mode": ""
+            },
+            {
+              "dllName": "gameoverlayrenderer",
+              "mode": ""
+            }
+          ],
           "winetricksVerbs": [],
           "launchArguments": [
             "-nobattleye",
