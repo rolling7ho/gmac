@@ -218,6 +218,7 @@ python3 scripts/build-docs-site.py      # regenerate dist/pages/docs/ and sitema
 <li>Prefer existing patterns (bottle abstractions, the <code>Bottle</code> and <code>Wine</code> types, swift-testing suites for new tests) over new abstractions or dependencies. Ask before adding a package.</li>
 <li>GmacKit tests are mixed: XCTest and swift-testing (<code>@Test</code>, <code>struct ...Tests</code>) coexist. New tests use swift-testing, and existing XCTest files are not ported as incidental churn.</li>
 <li>Changelog: describe user-facing changes under <code>[Unreleased]</code> in <code>CHANGELOG.md</code>.</li>
+<li>Versioning: every new feature, fix, and local build (<code>app/scripts/install-local.sh</code>) must bump the SemVer <code>version</code> in <code>app/package.json</code> (for example, <code>0.1.0</code> to <code>0.1.1</code> for a patch fix, or <code>0.1.0</code> to <code>0.2.0</code> for a new feature) so the sidebar version counter (<code>app/src/renderer/src/components/sidebar/Sidebar.tsx</code>) and <code>app.getVersion()</code> reflect the change.</li>
 <li>Commit messages are imperative and scoped, for example <code>gmac: fix Steam launch resolver</code> or <code>docs: update the README</code>.</li>
 </ul>
 <h2 id="writing-and-communication">Writing and communication</h2>
@@ -481,6 +482,7 @@ Defaults to `GMAC_DXMT_DIR` or `../dxmt` with its `toolchains/` directory presen
 - Prefer existing patterns (bottle abstractions, the `Bottle` and `Wine` types, swift-testing suites for new tests) over new abstractions or dependencies. Ask before adding a package.
 - GmacKit tests are mixed: XCTest and swift-testing (`@Test`, `struct ...Tests`) coexist. New tests use swift-testing, and existing XCTest files are not ported as incidental churn.
 - Changelog: describe user-facing changes under `[Unreleased]` in `CHANGELOG.md`.
+- Versioning: every new feature, fix, and local build (`app/scripts/install-local.sh`) must bump the SemVer `version` in `app/package.json` (for example, `0.1.0` to `0.1.1` for a patch fix, or `0.1.0` to `0.2.0` for a new feature) so the sidebar version counter (`app/src/renderer/src/components/sidebar/Sidebar.tsx`) and `app.getVersion()` reflect the change.
 - Commit messages are imperative and scoped, for example `gmac: fix Steam launch resolver` or `docs: update the README`.
 
 ## Writing and communication
