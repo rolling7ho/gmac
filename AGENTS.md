@@ -92,6 +92,7 @@ Defaults to `GMAC_DXMT_DIR` or `../dxmt` with its `toolchains/` directory presen
 - Prefer existing patterns (bottle abstractions, the `Bottle` and `Wine` types, swift-testing suites for new tests) over new abstractions or dependencies. Ask before adding a package.
 - GmacKit tests are mixed: XCTest and swift-testing (`@Test`, `struct ...Tests`) coexist. New tests use swift-testing, and existing XCTest files are not ported as incidental churn.
 - Changelog: describe user-facing changes under `[Unreleased]` in `CHANGELOG.md`.
+- Versioning: every new feature, fix, and local build (`app/scripts/install-local.sh`) must bump the SemVer `version` in `app/package.json` (for example, `0.1.0` to `0.1.1` for a patch fix, or `0.1.0` to `0.2.0` for a new feature) so the sidebar version counter (`app/src/renderer/src/components/sidebar/Sidebar.tsx`) and `app.getVersion()` reflect the change.
 - Commit messages are imperative and scoped, for example `gmac: fix Steam launch resolver` or `docs: update the README`.
 
 ## Writing and communication
