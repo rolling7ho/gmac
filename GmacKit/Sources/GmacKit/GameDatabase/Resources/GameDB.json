@@ -2182,7 +2182,8 @@
           "rationale": [
             "The game imports no Direct3D DLL, so nothing detects it as DirectX 12 without this entry, and it would get DXVK's d3d11 and no D3DMetal",
             "It requires the Agility SDK: D3D12Core.dll must report a D3D12SDKVersion above 610 or it stops with ERR_GFX_D3D_NOD3D12, so Gmac deploys D3DMetal's own d3d12core (619) in place of Wine's (602)",
-            "The Rockstar Games Launcher it starts from gets its own per-executable overrides (OpenGL renderer, no NVAPI)"
+            "The Rockstar Games Launcher it starts from gets its own per-executable overrides (OpenGL renderer, no NVAPI)",
+            "Passes -nobattleye because BattlEye (GTA5_Enhanced_BE.exe) exits with code 1 before creating a window under Wine"
           ],
           "settings": {
             "graphicsBackend": "d3dMetal",
@@ -2196,6 +2197,9 @@
           "environmentVariables": {},
           "dllOverrides": [],
           "winetricksVerbs": [],
+          "launchArguments": [
+            "-nobattleye"
+          ],
           "testedWith": {
             "lastTestedAt": "2026-10-30T00:00:00Z",
             "macOSVersion": "27.2.0",
