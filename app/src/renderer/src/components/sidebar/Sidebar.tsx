@@ -19,6 +19,7 @@ import {
   type LiveStatusIndex
 } from '../../utils/liveStatus'
 import type { SidebarDestination } from '../../utils/navigationHistory'
+import { formatSemverLabel } from '../../utils/version'
 import { GmacWordmark } from '../GmacWordmark'
 import { GameControllerIcon } from '../icons/OnboardingIcons'
 import { PcGlyph, type PcIconId } from '../icons/PcIcons'
@@ -136,8 +137,24 @@ export const Sidebar = memo(function Sidebar({
   const [renameDraft, setRenameDraft] = useState('')
   const [draggedPath, setDraggedPath] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTargetState | null>(null)
+  const [versionLabel, setVersionLabel] = useState(() => formatSemverLabel(null))
   const renameInputRef = useRef<HTMLInputElement>(null)
   const contextMenuSeqRef = useRef(0)
+
+  useEffect(() => {
+    let active = true
+    window.gmac
+      ?.getAppInfo()
+      .then((info) => {
+        if (active && info) {
+          setVersionLabel(formatSemverLabel(info.version))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const sortedGames = useMemo(
     () => [...games].sort((a, b) => a.name.localeCompare(b.name)),
@@ -575,29 +592,44 @@ export const Sidebar = memo(function Sidebar({
             </button>
           </div>
 
-          <div className="flex items-center justify-between border-t border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2 text-[11.5px] text-[var(--muted)]">
+          <div className="border-t border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2 text-[11.5px] text-[var(--muted)]">
             {liveStatus && liveStatus.totalRunningSpaces > 0 ? (
-              <>
-                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium" style={{ color: 'var(--ok)' }}>
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: 'var(--ok)' }} />
-                  <span className="truncate tabular-nums">
-                    {liveStatus.totalRunningSpaces} running &middot; {liveStatus.totalActiveProcesses} procs
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 font-medium" style={{ color: 'var(--ok)' }}>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: 'var(--ok)' }} />
+                    <span className="truncate tabular-nums">
+                      {liveStatus.totalRunningSpaces} running &middot; {liveStatus.totalActiveProcesses} procs
+                    </span>
                   </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void onStopAllSpaces()}
-                  className="app-no-drag shrink-0 cursor-pointer font-medium hover:underline"
-                  style={{ color: 'var(--danger)' }}
-                >
-                  Stop all
-                </button>
-              </>
+                  <button
+                    type="button"
+                    onClick={() => void onStopAllSpaces()}
+                    className="app-no-drag shrink-0 cursor-pointer font-medium hover:underline"
+                    style={{ color: 'var(--danger)' }}
+                  >
+                    Stop all
+                  </button>
+                </div>
+                <div className="flex items-center justify-between text-[10.5px] text-[var(--muted)]/80">
+                  <span className="font-mono tabular-nums" aria-label={`Version ${versionLabel}`}>
+                    {versionLabel}
+                  </span>
+                </div>
+              </div>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-[var(--muted)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--muted)]/50" />
-                <span>Idle &middot; 0 active</span>
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[var(--muted)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--muted)]/50" />
+                  <span>Idle &middot; 0 active</span>
+                </span>
+                <span
+                  className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--muted)]/80"
+                  aria-label={`Version ${versionLabel}`}
+                >
+                  {versionLabel}
+                </span>
+              </div>
             )}
           </div>
         </aside>
