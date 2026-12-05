@@ -71,5 +71,11 @@ struct GameDBDirectX12OnlyTests {
         #expect(plan.overrides.graphicsBackend == .d3dMetal)
         #expect(plan.gameExecutables == ["GTA5_Enhanced.exe"])
         #expect(plan.launchArguments == ["-nobattleye", "-disableSpatialAudioClient", "-ignoreDifferentVideoCard"])
+        #expect(
+            plan.overrides.dllOverrides == [
+                DLLOverrideEntry(dllName: "gameoverlayrenderer64", mode: .disabled),
+                DLLOverrideEntry(dllName: "gameoverlayrenderer", mode: .disabled)
+            ]
+        )
     }
 }
