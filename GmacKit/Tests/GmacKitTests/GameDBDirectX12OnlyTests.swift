@@ -70,5 +70,6 @@ struct GameDBDirectX12OnlyTests {
         let plan = try LaunchResolver.plan(steamAppId: 3_240_220, entries: GameDBLoader.loadDefaults())
         #expect(plan.overrides.graphicsBackend == .d3dMetal)
         #expect(plan.gameExecutables == ["GTA5_Enhanced.exe"])
+        #expect(plan.launchArguments == ["-nobattleye"])
     }
 }
