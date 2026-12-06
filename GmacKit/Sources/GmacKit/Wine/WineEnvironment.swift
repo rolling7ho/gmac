@@ -206,6 +206,8 @@ extension Wine {
         if let overrides = programOverrides {
             applyProgramOverrides(
                 overrides,
+                bottleBackend: bottle.settings.graphicsBackend,
+                bottleMetalFX: bottle.settings.metalFX,
                 frameGeneration: bottle.settings.frameGeneration,
                 recommendedBackend: recommendedBackend,
                 builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
@@ -293,9 +295,12 @@ extension Wine {
     /// `.recommended` gets; `nil` asks ``GraphicsBackendResolver``.
     static func applyProgramOverrides(
         _ overrides: ProgramOverrides,
+        bottleBackend: GraphicsBackend = .recommended,
+        bottleMetalFX: Bool = true,
         frameGeneration: Bool = false,
         recommendedBackend: GraphicsBackend? = nil,
         builtinD3D12IsD3DMetal: Bool = GPTKImporter.isDeployed(),
+        gpuTier: AppleSiliconGPUTier = GPUDetection.detectHostGPUTier(),
         builder: inout EnvironmentBuilder,
         dllResolver: inout DLLOverrideResolver
     ) {
@@ -461,13 +466,29 @@ extension Wine {
             }
         }
 
-        // DXMT MetalFX spatial swapchain upscaling when Faster mode is active on DXMT.
-        if overrides.fasterMode == true, overrides.metalFX != false {
-            let effectiveOverrideBackend = overrides.graphicsBackend == .recommended
-                ? (recommendedBackend ?? GraphicsBackendResolver.resolve())
-                : overrides.graphicsBackend
-            if effectiveOverrideBackend == .dxmt {
-                builder.set("DXMT_METALFX_SPATIAL_SWAPCHAIN", "1", layer: .programUser)
+        // DXMT MetalFX spatial swapchain (67%-75% internal scale) and DLSS-to-MetalFX
+        // nvngx extension activation on DXMT (D3D11) and GmacD3D12 (D3D12).
+        let rawBackend = overrides.graphicsBackend ?? bottleBackend
+        let effectiveOverrideBackend = rawBackend == .recommended
+            ? (recommendedBackend ?? GraphicsBackendResolver.resolve())
+            : rawBackend
+        let effectiveMetalFX = overrides.metalFX ?? bottleMetalFX
+        let fasterPolicy = FasterModePolicy.resolve(
+            gpuTier: gpuTier,
+            backend: effectiveOverrideBackend,
+            metalFXEnabled: effectiveMetalFX,
+            explicitFasterMode: overrides.fasterMode
+        )
+        if fasterPolicy.useDXMTSpatialSwapchain {
+            builder.set("DXMT_METALFX_SPATIAL_SWAPCHAIN", "1", layer: .programUser)
+            builder.set("DXMT_METALFX_SPATIAL_FACTOR", fasterPolicy.scaleFactorString, layer: .programUser)
+            builder.set("DXMT_METALFX_SHARPNESS", fasterPolicy.sharpnessString, layer: .programUser)
+        }
+        if fasterPolicy.enableDXMTNVExt {
+            builder.set("DXMT_ENABLE_NVEXT", "1", layer: .programUser)
+            if effectiveOverrideBackend == .dxmtD3D12 {
+                dllResolver.programCustom.append(DLLOverrideEntry(dllName: "nvngx", mode: .nativeThenBuiltin))
+                dllResolver.programCustom.append(DLLOverrideEntry(dllName: "nvapi64", mode: .nativeThenBuiltin))
             }
         }
 
@@ -540,6 +561,7 @@ extension Wine {
         let allowedKeys = [
             "DXVK_ASYNC", "DXVK_HUD", "WINEESYNC", "WINEMSYNC",
             "D3DM_MTL4", "D3DM_ENABLE_METALFX", "DXMT_METALFX_SPATIAL_SWAPCHAIN",
+            "DXMT_METALFX_SPATIAL_FACTOR", "DXMT_METALFX_SHARPNESS", "DXMT_ENABLE_NVEXT",
             "ROSETTA_ADVERTISE_AVX", "MTL_HUD_ENABLED", "WINED3DMETAL"
         ]
         let safeEntries = allowedKeys.compactMap { key -> String? in

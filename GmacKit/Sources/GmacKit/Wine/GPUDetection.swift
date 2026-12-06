@@ -17,6 +17,96 @@
 //
 
 import Foundation
+import IOKit
+import Metal
+
+/// Apple Silicon GPU performance tier used to tune MetalFX Faster mode defaults.
+public enum AppleSiliconGPUTier: String, Codable, Equatable, Sendable {
+    /// Entry-level Apple Silicon (for example, M1/M2/M3/M4 with 7 to 10 GPU cores).
+    case base
+    /// Mid-tier Apple Silicon (for example, Pro chips with 12 to 20 GPU cores).
+    case pro
+    /// High-end Apple Silicon (for example, Max and Ultra chips with 24+ GPU cores).
+    case maxOrUltra
+
+    /// Default MetalFX spatial scale factor when Faster mode is active on DXMT.
+    ///
+    /// Base chips render internally at 67% linear resolution (1.5x upscale) and
+    /// Pro/Max/Ultra chips render at 75% linear resolution (1.333x upscale).
+    public var defaultSpatialScaleFactor: Double {
+        switch self {
+        case .base:
+            1.5
+        case .pro, .maxOrUltra:
+            1.333
+        }
+    }
+}
+
+/// Resolved MetalFX and Faster mode policy for a game launch.
+public struct FasterModePolicy: Equatable, Sendable {
+    /// Whether Faster mode resolution scaling is active for this launch.
+    public let enabled: Bool
+    /// Spatial upscale factor (1.333 = 75% internal scale, 1.5 = 67% internal scale).
+    public let scaleFactor: Double
+    /// RCAS sharpening strength (0.0 to 1.0) applied after DXMT spatial MetalFX.
+    public let sharpness: Double
+    /// Whether DXMT's swapchain spatial MetalFX scaler performs the upscale.
+    public let useDXMTSpatialSwapchain: Bool
+    /// Whether DXMT's NVIDIA extension bridge (`nvngx.dll` / `nvapi64.dll`) should activate.
+    public let enableDXMTNVExt: Bool
+
+    /// String formatted for `DXMT_METALFX_SPATIAL_FACTOR`.
+    public var scaleFactorString: String {
+        if abs(scaleFactor - 1.5) < 0.005 {
+            return "1.50"
+        }
+        if abs(scaleFactor - 1.333) < 0.005 {
+            return "1.333"
+        }
+        return String(format: "%.3f", scaleFactor)
+    }
+
+    /// String formatted for `DXMT_METALFX_SHARPNESS`.
+    public var sharpnessString: String {
+        String(format: "%.2f", sharpness)
+    }
+
+    /// Whether Faster mode is recommended by default for the host GPU and display.
+    ///
+    /// Base Apple Silicon GPUs driving 1440p or Retina displays (at least 3.69M pixels)
+    /// benefit from 67% internal rendering with MetalFX upscaling.
+    public static func recommendedForHost(gpuTier: AppleSiliconGPUTier, displayPixelCount: Int) -> Bool {
+        gpuTier == .base && displayPixelCount >= 3_686_400
+    }
+
+    /// Resolves the MetalFX and Faster mode settings for a launch.
+    public static func resolve(
+        gpuTier: AppleSiliconGPUTier,
+        displayPixelCount: Int = 0,
+        backend: GraphicsBackend,
+        metalFXEnabled: Bool,
+        explicitFasterMode: Bool?,
+        profileFasterMode: Bool = false,
+        useHostHeuristic: Bool = false
+    ) -> FasterModePolicy {
+        let autoFaster = useHostHeuristic
+            && recommendedForHost(gpuTier: gpuTier, displayPixelCount: displayPixelCount)
+        let enabled = explicitFasterMode ?? (profileFasterMode || autoFaster)
+        let isDXMTBackend = backend == .dxmt || backend == .dxmtD3D12
+        let useDXMTSpatial = enabled && metalFXEnabled && isDXMTBackend
+        let factor = useDXMTSpatial ? gpuTier.defaultSpatialScaleFactor : 1.0
+        let sharpness = useDXMTSpatial ? 0.5 : 0.0
+        let enableNVExt = metalFXEnabled && isDXMTBackend
+        return FasterModePolicy(
+            enabled: enabled,
+            scaleFactor: factor,
+            sharpness: sharpness,
+            useDXMTSpatialSwapchain: useDXMTSpatial,
+            enableDXMTNVExt: enableNVExt
+        )
+    }
+}
 
 /// GPU vendor identifiers for compatibility reporting.
 ///
@@ -177,5 +267,55 @@ public enum GPUDetection {
         ]
 
         return requiredKeys.allSatisfy { environment[$0] != nil }
+    }
+
+    /// Classifies an Apple Silicon GPU into a performance tier using device name and core count.
+    public static func classifyGPUTier(gpuName: String?, gpuCoreCount: Int?) -> AppleSiliconGPUTier {
+        if let name = gpuName?.lowercased() {
+            if name.contains("ultra") || name.contains("max") {
+                return .maxOrUltra
+            }
+            if name.contains("pro") {
+                return .pro
+            }
+        }
+        if let cores = gpuCoreCount {
+            if cores >= 24 {
+                return .maxOrUltra
+            }
+            if cores >= 12 {
+                return .pro
+            }
+            return .base
+        }
+        return .base
+    }
+
+    /// Detects the host Mac's Apple Silicon GPU tier via Metal and IOKit.
+    public static func detectHostGPUTier() -> AppleSiliconGPUTier {
+        let name = MTLCreateSystemDefaultDevice()?.name
+        let coreCount = queryIOKitGPUCoreCount()
+        return classifyGPUTier(gpuName: name, gpuCoreCount: coreCount)
+    }
+
+    private static func queryIOKitGPUCoreCount() -> Int? {
+        guard let matching = IOServiceMatching("AGXAccelerator") else { return nil }
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
+            return nil
+        }
+        defer { IOObjectRelease(iterator) }
+        let service = IOIteratorNext(iterator)
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        guard let prop = IORegistryEntryCreateCFProperty(
+            service, "gpu-core-count" as CFString, kCFAllocatorDefault, 0
+        )?.takeRetainedValue() else {
+            return nil
+        }
+        if let number = prop as? NSNumber {
+            return number.intValue
+        }
+        return nil
     }
 }

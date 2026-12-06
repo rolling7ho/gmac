@@ -20,11 +20,19 @@ OUT="$ROOT/build/gmac-d3d12"
 SETUP_PIDS=()
 for bits in 64 32; do
     dir="$DXMT/build-gmac$bits"
+    extra_opts=()
+    if [ "$bits" = "64" ]; then
+        extra_opts+=(-Denable_nvngx=true -Denable_nvapi=true)
+    fi
     if [ ! -f "$dir/build.ninja" ]; then
         (cd "$DXMT" && meson setup "build-gmac$bits" --cross-file "build-win$bits.txt" \
             --buildtype release --strip -Denable_d3d12=true -Dwine_builtin_dll=false \
             -Dwinemetal_name=gmacmetal -Dnative_llvm_path=toolchains/llvm-darwin \
-            -Dwine_install_path=toolchains/wine --prefix "$DXMT/install-gmac$bits") &
+            -Dwine_install_path=toolchains/wine --prefix "$DXMT/install-gmac$bits" \
+            ${extra_opts[@]+"${extra_opts[@]}"}) &
+        SETUP_PIDS+=($!)
+    elif [ "$bits" = "64" ]; then
+        (cd "$DXMT" && meson configure "build-gmac$bits" -Denable_nvngx=true -Denable_nvapi=true) &
         SETUP_PIDS+=($!)
     fi
 done
@@ -38,7 +46,7 @@ done
 
 rm -rf "$OUT"
 mkdir -p "$OUT/x64" "$OUT/x32" "$OUT/unix"
-cp "$DXMT"/install-gmac64/system32/{d3d12,dxgi}.dll "$DXMT/install-gmac64/x86_64-windows/gmacmetal.dll" "$OUT/x64/"
+cp "$DXMT"/install-gmac64/system32/{d3d12,dxgi,nvngx,nvapi64}.dll "$DXMT/install-gmac64/x86_64-windows/gmacmetal.dll" "$OUT/x64/"
 cp "$DXMT"/install-gmac32/syswow64/{d3d12,dxgi}.dll "$DXMT/install-gmac32/i386-windows/gmacmetal.dll" "$OUT/x32/"
 cp "$DXMT/install-gmac64/x86_64-unix/gmacmetal.so" "$OUT/unix/"
 # Record the DXMT source commit when building from a Git checkout.
