@@ -1567,6 +1567,10 @@ public class Wine {
         if backend == .dxmtD3D12, LauncherType.detect(from: url) == nil {
             games.append(url)
         }
+        if !games.isEmpty, bottle.settings.shaderCacheEnabled {
+            let cacheDir = dxmtShaderCacheDirectory(for: bottle)
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        }
         do {
             try GmacD3D12.sync(bottle: bottle, gameExecutables: games, otherExecutables: others)
         } catch {

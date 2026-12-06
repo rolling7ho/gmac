@@ -67,6 +67,14 @@ final class Round6PerformanceTests {
         )
         #expect(disabledEnv["DXMT_SHADER_CACHE"] == "0")
         #expect(disabledEnv["DXMT_SHADER_CACHE_PATH"] == nil)
+
+        // D3DMetal bottle with shader cache enabled still exports DXMT_SHADER_CACHE_PATH so
+        // child games launched through Steam under GmacD3D12 inherit the bottle cache root.
+        bottle.settings.graphicsBackend = .d3dMetal
+        bottle.settings.shaderCacheEnabled = true
+        let d3dMetalBottleEnv = Wine.constructWineEnvironment(for: bottle)
+        #expect(d3dMetalBottleEnv["DXMT_SHADER_CACHE_PATH"]?.hasPrefix("/") == true)
+        #expect(d3dMetalBottleEnv["DXMT_SHADER_CACHE_PATH"]?.hasSuffix(expectedSuffix) == true)
     }
 
     @Test("Wine.prepareStartupRegistry coalesces imports and memoizes repeated gaming launches")
