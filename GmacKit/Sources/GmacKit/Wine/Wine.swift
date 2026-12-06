@@ -527,13 +527,20 @@ public class Wine {
     static func prepareStartupRegistry(
         bottle: Bottle,
         gameExecutables: [String] = [],
+        fasterExecutables: Set<String> = [],
+        sharpExecutables: Set<String> = [],
         importer: RegistryImporter = { try await importRegistry(document: $0, bottle: $1) }
     ) async {
         let bottleURL = bottle.url
         let fontBody = await Task.detached(priority: .userInitiated) {
             CJKFontReplacements.pendingBody(bottleURL: bottleURL)
         }.value
-        let gamingBody = gamingDocumentBody(bottle: bottle, gameExecutables: gameExecutables)
+        let gamingBody = gamingDocumentBody(
+            bottle: bottle,
+            gameExecutables: gameExecutables,
+            fasterExecutables: fasterExecutables,
+            sharpExecutables: sharpExecutables
+        )
 
         let combinedBody: String
         switch (!fontBody.isEmpty, !gamingBody.isEmpty) {
@@ -563,14 +570,27 @@ public class Wine {
     private static func prepareLaunchRegistry(
         bottle: Bottle,
         gameExecutables: [String],
+        fasterExecutables: Set<String>,
+        sharpExecutables: Set<String>,
         importer: RegistryImporter?
     ) async {
         if let importer {
             // Preserve separate import stages when tests inject a custom importer recorder.
             await syncCJKFontReplacements(bottle: bottle, importer: importer)
-            await prepareGaming(bottle: bottle, gameExecutables: gameExecutables, importer: importer)
+            await prepareGaming(
+                bottle: bottle,
+                gameExecutables: gameExecutables,
+                fasterExecutables: fasterExecutables,
+                sharpExecutables: sharpExecutables,
+                importer: importer
+            )
         } else {
-            await prepareStartupRegistry(bottle: bottle, gameExecutables: gameExecutables)
+            await prepareStartupRegistry(
+                bottle: bottle,
+                gameExecutables: gameExecutables,
+                fasterExecutables: fasterExecutables,
+                sharpExecutables: sharpExecutables
+            )
         }
     }
 
@@ -602,6 +622,66 @@ public class Wine {
         killBottleAndWait(bottle: bottle, timeout: 3)
     }
 
+    private struct LaunchFasterSets {
+        let games: [String]
+        let faster: Set<String>
+        let sharp: Set<String>
+    }
+
+    private static func resolveFasterModeSets(
+        url: URL,
+        launcher: LauncherType?,
+        programOverrides: ProgramOverrides?,
+        overridesApplyToDescendants: Bool,
+        descendantExecutables: [String]
+    ) -> LaunchFasterSets {
+        let directGameExe = (!overridesApplyToDescendants && launcher == nil && programOverrides?.fasterMode != nil)
+            ? [url.lastPathComponent] : []
+        let games = overridesApplyToDescendants ? descendantExecutables : directGameExe
+        let targetExes = overridesApplyToDescendants ? descendantExecutables : [url.lastPathComponent]
+        let faster: Set<String> = programOverrides?.fasterMode == true
+            ? Set(targetExes.map { $0.lowercased() }) : []
+        let sharp: Set<String> = programOverrides?.fasterMode == false
+            ? Set(targetExes.map { $0.lowercased() }) : []
+        return LaunchFasterSets(games: games, faster: faster, sharp: sharp)
+    }
+
+    @MainActor
+    private static func resolveEffectiveBackend(
+        bottle: Bottle,
+        programOverrides: inout ProgramOverrides?,
+        steeredLauncher: LauncherType?,
+        recommendedBackend: GraphicsBackend
+    ) -> GraphicsBackend {
+        let choice = programOverrides?.graphicsBackend ?? bottle.settings.graphicsBackend
+        let effective = if choice == .recommended {
+            steeredLauncher.map { GraphicsBackendResolver.resolve(for: $0) } ?? recommendedBackend
+        } else {
+            choice
+        }
+        if choice == .recommended, effective != recommendedBackend {
+            var pinned = programOverrides ?? ProgramOverrides()
+            pinned.graphicsBackend = effective
+            programOverrides = pinned
+        }
+        return effective
+    }
+
+    @MainActor
+    private static func needsDXVKDeployment(
+        effectiveBackend: GraphicsBackend,
+        programOverrides: ProgramOverrides?,
+        overridesApplyToDescendants: Bool,
+        launcher: LauncherType?,
+        bottle: Bottle
+    ) -> Bool {
+        let legacyProgramDXVK = programOverrides?.graphicsBackend == nil && programOverrides?.dxvk == true
+        let launcherRequiresDXVK = bottle.settings.autoEnableDXVK
+            && bottle.settings.detectedLauncher?.requiresDXVK == true
+        return effectiveBackend == .dxvk || legacyProgramDXVK
+            || (overridesApplyToDescendants && launcher != nil) || launcherRequiresDXVK
+    }
+
     @MainActor
     static func prepareProgramLaunch(
         at url: URL, args: [String] = [], bottle: Bottle, environment: [String: String] = [:],
@@ -616,88 +696,56 @@ public class Wine {
         importer: RegistryImporter? = nil
     ) async throws -> PreparedLaunch {
         reconcileIdleWineserverSync(for: bottle, programOverrides: programOverrides)
-        let games = overridesApplyToDescendants ? descendantExecutables : []
-        await prepareLaunchRegistry(bottle: bottle, gameExecutables: games, importer: importer)
-
-        // The effective backend for this launch: a program-level override wins
-        // over the bottle setting, and `.recommended` resolves to its concrete
-        // backend. This decides which translation layer's files are deployed;
-        // the matching WINEDLLOVERRIDES come from the environment layers.
-        // `.recommended` resolves against what is being launched, not just the
-        // machine: a launcher is steered to DXVK. Not when the overrides are a
-        // descendant's, as with `steam.exe -applaunch`: steam.exe is only the
-        // vehicle there and the plan is the game's, so the game resolves the way
-        // the bottle's games do. Steered, every game started that way got DXVK's
-        // set, `d3d12=` included (#276). The launcher keeps DXVK through its own
-        // `AppDefaults` entry, written from the launcher's set.
         let launcher = LauncherType.detect(from: url)
+        let fasterSets = resolveFasterModeSets(
+            url: url, launcher: launcher, programOverrides: programOverrides,
+            overridesApplyToDescendants: overridesApplyToDescendants,
+            descendantExecutables: descendantExecutables
+        )
+        await prepareLaunchRegistry(
+            bottle: bottle, gameExecutables: fasterSets.games,
+            fasterExecutables: fasterSets.faster, sharpExecutables: fasterSets.sharp,
+            importer: importer
+        )
+
         let steeredLauncher = overridesApplyToDescendants ? nil : launcher
-        let effectiveBackendChoice = programOverrides?.graphicsBackend ?? bottle.settings.graphicsBackend
-        let effectiveBackend = if effectiveBackendChoice == .recommended {
-            steeredLauncher.map { GraphicsBackendResolver.resolve(for: $0) } ?? recommendedBackend
-        } else {
-            effectiveBackendChoice
-        }
-
-        // The bottle composes its overrides from its own resolution, which does
-        // not know what is being launched, so pin the decision here or a
-        // steered launcher gets DXVK's files and none of its overrides.
         var programOverrides = programOverrides
-        if effectiveBackendChoice == .recommended, effectiveBackend != recommendedBackend {
-            var pinned = programOverrides ?? ProgramOverrides()
-            pinned.graphicsBackend = effectiveBackend
-            programOverrides = pinned
-        }
+        let effectiveBackend = resolveEffectiveBackend(
+            bottle: bottle, programOverrides: &programOverrides,
+            steeredLauncher: steeredLauncher, recommendedBackend: recommendedBackend
+        )
 
-        // The profile has to resolve under whichever name this runtime uses
-        // before anything in the bottle starts, or the app boots into an empty one.
         reconcileLaunchPrerequisites(for: url, bottle: bottle, launcher: launcher)
-
         try prepareBackendPrefix(effectiveBackend, bottle: bottle)
         syncGmacD3D12(bottle: bottle, launched: url, backend: effectiveBackend)
 
-        // The MetalFX placeholder serves the bottle's games, and only D3DMetal
-        // answers it. A launcher's own launch says nothing about them, so it is
-        // keyed on what they resolve to: keyed on the launcher's DXVK, every
-        // Steam start took away the placeholder its games need (#276).
         let gamesBackend = bottle.settings.graphicsBackend == .recommended
             ? recommendedBackend : bottle.settings.graphicsBackend
-        applyMetalFX(bottle: bottle, backend: steeredLauncher == nil ? effectiveBackend : gamesBackend)
+        applyMetalFX(
+            bottle: bottle,
+            backend: steeredLauncher == nil ? effectiveBackend : gamesBackend,
+            metalFXOverride: steeredLauncher == nil ? programOverrides?.metalFX : nil
+        )
 
-        // Enable DXVK if needed: effective backend, the legacy program-level
-        // flag (honored only without a backend override, mirroring
-        // applyProgramOverrides), or launcher auto-enable. A launcher that only
-        // carries a game's plan still runs, and its helpers keep restarting, on
-        // DXVK: its files stay in place, and are copied after a DXMT plan's, so
-        // the launcher keeps working when the two share a file.
-        let legacyProgramDXVK = programOverrides?.graphicsBackend == nil && programOverrides?.dxvk == true
-        let shouldEnableDXVK = effectiveBackend == .dxvk || legacyProgramDXVK ||
-            (overridesApplyToDescendants && launcher != nil) ||
-            (bottle.settings.autoEnableDXVK &&
-                bottle.settings.detectedLauncher?.requiresDXVK == true)
-
-        if shouldEnableDXVK {
+        if needsDXVKDeployment(
+            effectiveBackend: effectiveBackend, programOverrides: programOverrides,
+            overridesApplyToDescendants: overridesApplyToDescendants, launcher: launcher, bottle: bottle
+        ) {
             try enableDXVK(bottle: bottle)
         }
 
-        // Build the Wine environment with program overrides flowing through the programUser layer
         var wineEnvironment = constructWineEnvironment(
             for: bottle, environment: environment, programOverrides: programOverrides,
             programSettings: programSettings, gameProfileEnvironment: gameProfileEnvironment,
             recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal
         )
-
         try await applyDLLOverrides(
-            for: url, bottle: bottle,
-            wineEnvironment: &wineEnvironment,
+            for: url, bottle: bottle, wineEnvironment: &wineEnvironment,
             applyToDescendants: overridesApplyToDescendants,
-            descendantExecutables: descendantExecutables,
-            descendantLaunchers: descendantLaunchers,
-            recommendedBackend: recommendedBackend,
-            builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
+            descendantExecutables: descendantExecutables, descendantLaunchers: descendantLaunchers,
+            recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
             writer: overrideWriter
         )
-
         return PreparedLaunch(
             environment: wineEnvironment,
             arguments: launchArguments(for: url, args: args, programOverrides: programOverrides)
@@ -1556,9 +1604,11 @@ public class Wine {
     public static func applyMetalFX(
         bottle: Bottle,
         backend: GraphicsBackend,
+        metalFXOverride: Bool? = nil,
         libraryFolder: URL = GmacWineInstaller.libraryFolder
     ) {
-        if backend == .d3dMetal, bottle.settings.metalFX {
+        let enabled = metalFXOverride ?? bottle.settings.metalFX
+        if backend == .d3dMetal, enabled {
             GPTKImporter.seedMetalFXBridgePlaceholder(inBottle: bottle.url, fromLibraryFolder: libraryFolder)
             seedNGXModelConfig(inBottle: bottle.url)
         } else {

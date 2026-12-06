@@ -197,6 +197,12 @@ public struct GameConfigVariantSettings: Codable, Sendable, Equatable {
     public let avxEnabled: Bool?
     /// Whether macOS Sequoia compatibility mode should be enabled.
     public let sequoiaCompatMode: Bool?
+    /// Whether MetalFX upscaling should be enabled for this game.
+    public let metalFX: Bool?
+    /// Whether D3DMetal Metal 4 command encoding should be enabled for this game.
+    public let metal4Enabled: Bool?
+    /// Whether half-resolution Faster mode should be enabled for GPU-bound titles on Retina displays.
+    public let fasterMode: Bool?
 
     public init(
         graphicsBackend: GraphicsBackend? = nil,
@@ -205,7 +211,10 @@ public struct GameConfigVariantSettings: Codable, Sendable, Equatable {
         enhancedSync: EnhancedSync? = nil,
         shaderCacheEnabled: Bool? = nil,
         avxEnabled: Bool? = nil,
-        sequoiaCompatMode: Bool? = nil
+        sequoiaCompatMode: Bool? = nil,
+        metalFX: Bool? = nil,
+        metal4Enabled: Bool? = nil,
+        fasterMode: Bool? = nil
     ) {
         self.graphicsBackend = graphicsBackend
         self.dxvk = dxvk
@@ -214,6 +223,9 @@ public struct GameConfigVariantSettings: Codable, Sendable, Equatable {
         self.shaderCacheEnabled = shaderCacheEnabled
         self.avxEnabled = avxEnabled
         self.sequoiaCompatMode = sequoiaCompatMode
+        self.metalFX = metalFX
+        self.metal4Enabled = metal4Enabled
+        self.fasterMode = fasterMode
     }
 
     public init(from decoder: Decoder) throws {
@@ -237,6 +249,9 @@ public struct GameConfigVariantSettings: Codable, Sendable, Equatable {
         self.shaderCacheEnabled = try container.decodeIfPresent(Bool.self, forKey: .shaderCacheEnabled)
         self.avxEnabled = try container.decodeIfPresent(Bool.self, forKey: .avxEnabled)
         self.sequoiaCompatMode = try container.decodeIfPresent(Bool.self, forKey: .sequoiaCompatMode)
+        self.metalFX = try container.decodeIfPresent(Bool.self, forKey: .metalFX)
+        self.metal4Enabled = try container.decodeIfPresent(Bool.self, forKey: .metal4Enabled)
+        self.fasterMode = try container.decodeIfPresent(Bool.self, forKey: .fasterMode)
     }
 }
 

@@ -168,6 +168,8 @@ public struct BottleSettings: Codable, Equatable {
     private var discordConfig: BottleDiscordConfig
     /// User-defined DLL overrides at the bottle level.
     private var customDLLOverrides: [DLLOverrideEntry] = []
+    /// User-defined or GameDB-applied environment variables at the bottle level.
+    private var customEnvironmentVariables: [String: String] = [:]
 
     /// Creates a new BottleSettings instance with default values.
     public init() {
@@ -184,60 +186,46 @@ public struct BottleSettings: Codable, Equatable {
         self.audioConfig = BottleAudioConfig()
         self.discordConfig = BottleDiscordConfig()
         self.customDLLOverrides = []
+        self.customEnvironmentVariables = [:]
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.fileVersion = try container.decodeIfPresent(SemanticVersion.self, forKey: .fileVersion) ?? Self
-            .defaultFileVersion
+        self.fileVersion = try container.decodeIfPresent(SemanticVersion.self, forKey: .fileVersion)
+            ?? Self.defaultFileVersion
         self.info = try container.decodeIfPresent(BottleInfo.self, forKey: .info) ?? BottleInfo()
-        self.wineConfig = try container
-            .decodeIfPresent(BottleWineConfig.self, forKey: .wineConfig) ?? BottleWineConfig()
-        self.metalConfig = try container
-            .decodeIfPresent(BottleMetalConfig.self, forKey: .metalConfig) ?? BottleMetalConfig()
-        self.dxvkConfig = try container
-            .decodeIfPresent(BottleDXVKConfig.self, forKey: .dxvkConfig) ?? BottleDXVKConfig()
-        self.performanceConfig = try container.decodeIfPresent(
-            BottlePerformanceConfig.self,
-            forKey: .performanceConfig
-        ) ?? BottlePerformanceConfig()
-        self.launcherConfig = try container.decodeIfPresent(
-            BottleLauncherConfig.self,
-            forKey: .launcherConfig
-        ) ?? BottleLauncherConfig()
-        self.inputConfig = try container.decodeIfPresent(
-            BottleInputConfig.self,
-            forKey: .inputConfig
-        ) ?? BottleInputConfig()
-        self.cleanupConfig = try container.decodeIfPresent(
-            BottleCleanupConfig.self,
-            forKey: .cleanupConfig
-        ) ?? BottleCleanupConfig()
+        self.wineConfig = try container.decodeIfPresent(BottleWineConfig.self, forKey: .wineConfig)
+            ?? BottleWineConfig()
+        self.metalConfig = try container.decodeIfPresent(BottleMetalConfig.self, forKey: .metalConfig)
+            ?? BottleMetalConfig()
+        self.dxvkConfig = try container.decodeIfPresent(BottleDXVKConfig.self, forKey: .dxvkConfig)
+            ?? BottleDXVKConfig()
+        self.performanceConfig = try container.decodeIfPresent(BottlePerformanceConfig.self, forKey: .performanceConfig)
+            ?? BottlePerformanceConfig()
+        self.launcherConfig = try container.decodeIfPresent(BottleLauncherConfig.self, forKey: .launcherConfig)
+            ?? BottleLauncherConfig()
+        self.inputConfig = try container.decodeIfPresent(BottleInputConfig.self, forKey: .inputConfig)
+            ?? BottleInputConfig()
+        self.cleanupConfig = try container.decodeIfPresent(BottleCleanupConfig.self, forKey: .cleanupConfig)
+            ?? BottleCleanupConfig()
         let hasGraphicsConfig = container.contains(.graphicsConfig)
-        self.graphicsConfig = try container.decodeIfPresent(
-            BottleGraphicsConfig.self,
-            forKey: .graphicsConfig
-        ) ?? BottleGraphicsConfig()
+        self.graphicsConfig = try container.decodeIfPresent(BottleGraphicsConfig.self, forKey: .graphicsConfig)
+            ?? BottleGraphicsConfig()
         // Migration: preserve DXVK choice from old bottles that lack graphicsConfig
         if !hasGraphicsConfig, self.dxvkConfig.dxvk {
             self.graphicsConfig.backend = .dxvk
         }
-        self.displayConfig = try container.decodeIfPresent(
-            BottleDisplayConfig.self,
-            forKey: .displayConfig
-        ) ?? BottleDisplayConfig()
-        self.audioConfig = try container.decodeIfPresent(
-            BottleAudioConfig.self,
-            forKey: .audioConfig
-        ) ?? BottleAudioConfig()
-        self.discordConfig = try container.decodeIfPresent(
-            BottleDiscordConfig.self,
-            forKey: .discordConfig
-        ) ?? BottleDiscordConfig()
-        self.customDLLOverrides = try container.decodeIfPresent(
-            [DLLOverrideEntry].self,
-            forKey: .customDLLOverrides
-        ) ?? []
+        self.displayConfig = try container.decodeIfPresent(BottleDisplayConfig.self, forKey: .displayConfig)
+            ?? BottleDisplayConfig()
+        self.audioConfig = try container.decodeIfPresent(BottleAudioConfig.self, forKey: .audioConfig)
+            ?? BottleAudioConfig()
+        self.discordConfig = try container.decodeIfPresent(BottleDiscordConfig.self, forKey: .discordConfig)
+            ?? BottleDiscordConfig()
+        self.customDLLOverrides = try container.decodeIfPresent([DLLOverrideEntry].self, forKey: .customDLLOverrides)
+            ?? []
+        self.customEnvironmentVariables = try container.decodeIfPresent(
+            [String: String].self, forKey: .customEnvironmentVariables
+        ) ?? [:]
     }
 
     /// The display name of this bottle.
@@ -714,6 +702,16 @@ public struct BottleSettings: Codable, Equatable {
     public var dllOverrides: [DLLOverrideEntry] {
         get { customDLLOverrides }
         set { customDLLOverrides = newValue }
+    }
+
+    /// Bottle-level custom environment variables applied in the `bottleUser` layer.
+    ///
+    /// Populated when applying a GameDB configuration variant to a bottle or when
+    /// bottle-scoped variables are customized. Program-level environment variables
+    /// take precedence over these values.
+    public var environmentVariables: [String: String] {
+        get { customEnvironmentVariables }
+        set { customEnvironmentVariables = newValue }
     }
 
     // MARK: - Cleanup and clipboard settings

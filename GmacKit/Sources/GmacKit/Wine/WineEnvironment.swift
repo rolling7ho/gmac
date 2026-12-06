@@ -103,6 +103,7 @@ extension Wine {
         builder.set("MVK_CONFIG_RESUME_LOST_DEVICE", "1", layer: .base)
         builder.set("MTL_SHADER_VALIDATION", "0", layer: .base)
         builder.set("DXVK_LOG_LEVEL", "error", layer: .base)
+        builder.set("DXMT_LOG_LEVEL", "error", layer: .base)
 
         // Layer 2: Platform -- macOS compatibility fixes
         // Apply fixes from the MacOSCompatibilityFixes registry with reason strings.
@@ -146,12 +147,12 @@ extension Wine {
                 "DXVK_CONFIG_FILE", "Z:\(dxvkConf.path(percentEncoded: false))",
                 layer: .bottleManaged, reason: "dxvk.conf present in the bottle"
             )
-        } else if bottle.settings.detectedLauncher == .steam
+        } else if bottle.settings.detectedLauncher != nil
             || SteamLibrary.detectInstall(bottleURL: bottle.url) != nil,
             let steamDXVKConf = ensureSteamDXVKConfigFile() {
             builder.set(
                 "DXVK_CONFIG_FILE", "Z:\(steamDXVKConf.path(percentEncoded: false))",
-                layer: .bottleManaged, reason: "Managed DXVK frame latency tuning for steamwebhelper.exe"
+                layer: .bottleManaged, reason: "Managed DXVK frame latency tuning for Chromium launcher webviews"
             )
         }
         if bottle.settings.shaderCacheEnabled {
@@ -181,7 +182,14 @@ extension Wine {
             }
         }
 
-        // Layer 6: Bottle user (empty for now -- no bottle-level custom env vars UI yet)
+        // Layer 6: Bottle user -- custom or GameDB-applied bottle environment variables
+        for (key, value) in bottle.settings.environmentVariables {
+            if isValidEnvKey(key) {
+                builder.set(key, value, layer: .bottleUser, reason: "Bottle custom environment")
+            } else {
+                envLogger.debug("Skipping invalid bottle environment key '\(key)' in constructWineEnvironment")
+            }
+        }
 
         // Layer 7: Program user (caller-provided environment dict, typically from Program.generateEnvironment())
         if !environment.isEmpty {
@@ -222,13 +230,26 @@ extension Wine {
         let effectiveShaderCache = programOverrides?.shaderCacheEnabled ?? bottle.settings.shaderCacheEnabled
         let programUsesDXMT = programOverrides?.graphicsBackend == .dxmt
             || programOverrides?.graphicsBackend == .dxmtD3D12
+        if effectiveShaderCache {
+            if result["DXVK_STATE_CACHE_PATH"] == nil {
+                let dxvkCacheDir = dxvkStateCacheDirectory(for: bottle)
+                result["DXVK_STATE_CACHE_PATH"] = "Z:\(dxvkCacheDir.path(percentEncoded: false))"
+            }
+            if programOverrides?.graphicsBackend == .dxvk, result["DXVK_STATE_CACHE"] == nil {
+                result["DXVK_STATE_CACHE"] = "1"
+            }
+        } else {
+            result.removeValue(forKey: "DXVK_STATE_CACHE_PATH")
+            result.removeValue(forKey: "DXMT_SHADER_CACHE_PATH")
+        }
         if effectiveShaderCache, result["DXMT_SHADER_CACHE"] == "1" || programUsesDXMT {
             if result["DXMT_SHADER_CACHE"] == nil || programOverrides?.shaderCacheEnabled == true {
                 result["DXMT_SHADER_CACHE"] = "1"
             }
             if result["DXMT_SHADER_CACHE_PATH"] == nil {
+                // DXMT's ShaderCache requires a POSIX path starting with '/' (not 'Z:/...').
                 let dxmtCacheDir = dxmtShaderCacheDirectory(for: bottle)
-                result["DXMT_SHADER_CACHE_PATH"] = "Z:\(dxmtCacheDir.path(percentEncoded: false))"
+                result["DXMT_SHADER_CACHE_PATH"] = dxmtCacheDir.path(percentEncoded: false)
             }
         }
 
@@ -420,6 +441,34 @@ extension Wine {
             }
         }
 
+        // MetalFX upscaling override.
+        if let metalFX = overrides.metalFX {
+            if metalFX {
+                builder.set("D3DM_ENABLE_METALFX", "1", layer: .programUser)
+            } else {
+                builder.remove("D3DM_ENABLE_METALFX", layer: .programUser)
+            }
+        }
+
+        // Rosetta 2 AVX advertisement override.
+        if let avxEnabled = overrides.avxEnabled {
+            if avxEnabled {
+                builder.set("ROSETTA_ADVERTISE_AVX", "1", layer: .programUser)
+            } else {
+                builder.remove("ROSETTA_ADVERTISE_AVX", layer: .programUser)
+            }
+        }
+
+        // DXMT MetalFX spatial swapchain upscaling when Faster mode is active on DXMT.
+        if overrides.fasterMode == true, overrides.metalFX != false {
+            let effectiveOverrideBackend = overrides.graphicsBackend == .recommended
+                ? (recommendedBackend ?? GraphicsBackendResolver.resolve())
+                : overrides.graphicsBackend
+            if effectiveOverrideBackend == .dxmt {
+                builder.set("DXMT_METALFX_SPATIAL_SWAPCHAIN", "1", layer: .programUser)
+            }
+        }
+
         // Shader cache override, on the variables DXVK and DXMT actually read.
         if let shaderCache = overrides.shaderCacheEnabled {
             if !shaderCache {
@@ -488,7 +537,8 @@ extension Wine {
         // Non-sensitive keys allowed in the launch summary
         let allowedKeys = [
             "DXVK_ASYNC", "DXVK_HUD", "WINEESYNC", "WINEMSYNC",
-            "D3DM_MTL4", "MTL_HUD_ENABLED", "WINED3DMETAL"
+            "D3DM_MTL4", "D3DM_ENABLE_METALFX", "DXMT_METALFX_SPATIAL_SWAPCHAIN",
+            "ROSETTA_ADVERTISE_AVX", "MTL_HUD_ENABLED", "WINED3DMETAL"
         ]
         let safeEntries = allowedKeys.compactMap { key -> String? in
             guard let value = environment[key] else { return nil }
@@ -521,18 +571,28 @@ extension Wine {
         shaderCacheDirectory(for: bottle, backendFolder: "dxmt")
     }
 
-    private static let managedSteamDXVKConfig = [
-        "[steamwebhelper.exe]",
+    private static let managedLauncherDXVKDirectives = [
         "dxgi.syncInterval = 0",
         "dxgi.numBackBuffers = 3",
         "d3d11.cachedDynamicResources = a",
         "d3d11.relaxedBarriers = True",
-        "dxvk.enableAsync = True",
-        ""
-    ].joined(separator: "\n")
+        "dxvk.enableAsync = True"
+    ]
 
-    /// Writes a managed fallback `dxvk.conf` scoped solely to `steamwebhelper.exe`
-    /// when a Steam bottle has no custom `dxvk.conf`, reducing frame queue lag
+    private static let managedLauncherDXVKExecutables = [
+        "steamwebhelper.exe",
+        "EpicWebHelper.exe",
+        "SocialClubHelper.exe",
+        "Battle.net Helper.exe",
+        "EADesktop.exe"
+    ]
+
+    private static let managedSteamDXVKConfig: String = managedLauncherDXVKExecutables
+        .map { (["[\($0)]"] + managedLauncherDXVKDirectives).joined(separator: "\n") }
+        .joined(separator: "\n\n") + "\n"
+
+    /// Writes a managed fallback `dxvk.conf` scoped solely to known Chromium launcher
+    /// webview processes when a bottle has no custom `dxvk.conf`, reducing frame queue lag
     /// without affecting any game executable.
     static func ensureSteamDXVKConfigFile() -> URL? {
         let fileManager = FileManager.default

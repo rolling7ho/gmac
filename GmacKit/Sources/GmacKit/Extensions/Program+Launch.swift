@@ -85,9 +85,17 @@ extension Program {
     ) async throws -> Wine.PreparedLaunch {
         try await Wine.prepareBottlePrefix(bottle: bottle, bootstrapper: bootstrapper)
         await Wine.syncAudioRegistry(bottle: bottle)
+        let plan = LaunchResolver.plan(programURL: url, userOverrides: settings.overrides)
+        let autoOverrides = LauncherType.detect(from: url) == nil
+            ? SteamLauncher.automaticBackend(for: plan.overrides, executables: [url], bottle: bottle)
+            : plan.overrides
+        let effectiveOverrides: ProgramOverrides? = autoOverrides.isEmpty ? settings.overrides : autoOverrides
+        let mergedArgs = plan.launchArguments + args
         return try await Wine.prepareProgramLaunch(
-            at: url, args: args, bottle: bottle, environment: generateEnvironment(),
-            programOverrides: settings.overrides, programSettings: settings,
+            at: url, args: mergedArgs, bottle: bottle, environment: generateEnvironment(),
+            programOverrides: effectiveOverrides, programSettings: settings,
+            gameProfileEnvironment: plan.gameProfileEnvironment,
+            descendantLaunchers: plan.startsLaunchers,
             overrideWriter: overrideWriter, importer: importer
         )
     }

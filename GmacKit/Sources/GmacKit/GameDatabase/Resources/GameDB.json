@@ -382,7 +382,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -820,7 +821,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -858,7 +860,8 @@
         "author": "Gmac Community",
         "lastUpdated": "2026-01-06T00:00:00Z",
         "referenceURL": null
-      }
+      },
+      "steamAppId": 870780
     },
     {
       "id": "cuphead",
@@ -973,7 +976,9 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
           },
           "environmentVariables": {
             "D3DM_SUPPORT_DXR": "0"
@@ -1238,7 +1243,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -1356,7 +1362,7 @@
       ],
       "subtitle": "Blizzard Entertainment",
       "store": "battlenet",
-      "steamAppId": null,
+      "steamAppId": 2344520,
       "rating": "unverified",
       "exeNames": [
         "Diablo IV.exe",
@@ -1391,7 +1397,8 @@
             "enhancedSync": "msync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -1578,7 +1585,8 @@
         "author": "Gmac Community",
         "lastUpdated": "2026-01-12T00:00:00Z",
         "referenceURL": null
-      }
+      },
+      "steamAppId": 435150
     },
     {
       "id": "elden-ring",
@@ -2042,7 +2050,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -2195,7 +2204,8 @@
             "enhancedSync": "msync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [
@@ -2432,7 +2442,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -2463,7 +2474,8 @@
         "author": "Gmac Community",
         "lastUpdated": "2026-01-04T00:00:00Z",
         "referenceURL": null
-      }
+      },
+      "steamAppId": 1659040
     },
     {
       "id": "hogwarts-legacy",
@@ -2507,7 +2519,9 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
           },
           "environmentVariables": {
             "D3DM_SUPPORT_DXR": "0"
@@ -2654,8 +2668,10 @@
             "dxvkAsync": false,
             "enhancedSync": "msync",
             "shaderCacheEnabled": true,
-            "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -2722,7 +2738,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -3075,8 +3092,10 @@
             "dxvkAsync": false,
             "enhancedSync": "msync",
             "shaderCacheEnabled": true,
-            "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -3693,7 +3712,8 @@
             "enhancedSync": "msync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -3761,7 +3781,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {
             "WINE_LARGE_ADDRESS_AWARE": "1"
@@ -4196,7 +4217,9 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -4850,7 +4873,9 @@
             "enhancedSync": "msync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -4978,7 +5003,8 @@
         "author": "Gmac Community",
         "lastUpdated": "2025-12-15T00:00:00Z",
         "referenceURL": null
-      }
+      },
+      "steamAppId": 20920
     },
     {
       "id": "the-witcher-3",
@@ -5025,7 +5051,8 @@
             "enhancedSync": "esync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -5289,7 +5316,7 @@
       ],
       "subtitle": "Ubisoft / Nadeo",
       "store": "other",
-      "steamAppId": null,
+      "steamAppId": 2225070,
       "rating": "unverified",
       "exeNames": [
         "Trackmania.exe"
@@ -5362,7 +5389,7 @@
       ],
       "subtitle": "Nadeo (2008)",
       "store": "other",
-      "steamAppId": null,
+      "steamAppId": 11020,
       "rating": "unverified",
       "exeNames": [
         "TmForever.exe",
@@ -5982,7 +6009,7 @@
       "aliases": [],
       "subtitle": "PopCap (2003)",
       "store": "other",
-      "steamAppId": null,
+      "steamAppId": 3330,
       "rating": "unverified",
       "exeNames": [
         "Zuma.exe"
@@ -6145,7 +6172,9 @@
             "enhancedSync": "msync",
             "shaderCacheEnabled": true,
             "avxEnabled": false,
-            "sequoiaCompatMode": false
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
           },
           "environmentVariables": {},
           "dllOverrides": [],
@@ -6306,6 +6335,3175 @@
         "author": "Gmac Steam fork",
         "lastUpdated": "2026-10-25T00:00:00Z",
         "referenceURL": "https://store.steampowered.com/app/284160/BeamNGdrive/"
+      }
+    },
+    {
+      "id": "gta-v-legacy",
+      "title": "Grand Theft Auto V Legacy",
+      "aliases": [
+        "GTA V",
+        "GTA 5",
+        "GTAV"
+      ],
+      "subtitle": "Rockstar Games",
+      "store": "steam",
+      "steamAppId": 271590,
+      "rating": "playable",
+      "exeNames": [
+        "GTA5.exe",
+        "PlayGTAV.exe"
+      ],
+      "pathPatterns": [
+        "grand theft auto v"
+      ],
+      "antiCheat": "BattlEye",
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "D3DMetal runs DirectX 11 cleanly while Rockstar Launcher stays scoped to DXVK.",
+            "Passing -nobattleye lets Story Mode start without kernel BattlEye failing under Wine.",
+            "MSync reduces CPU synchronization overhead in open-world streaming."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          },
+          "launchArguments": [
+            "-nobattleye"
+          ]
+        }
+      ],
+      "notes": [
+        "Single-player Story Mode works with -nobattleye; GTA Online requires BattlEye."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Grand_Theft_Auto_V"
+      }
+    },
+    {
+      "id": "black-myth-wukong",
+      "title": "Black Myth: Wukong",
+      "aliases": [
+        "BMW",
+        "Wukong"
+      ],
+      "subtitle": "Game Science",
+      "store": "steam",
+      "steamAppId": 2358720,
+      "rating": "playable",
+      "exeNames": [
+        "b1-Win64-Shipping.exe",
+        "b1.exe"
+      ],
+      "pathPatterns": [
+        "blackmythwukong",
+        "black myth wukong"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 Unreal Engine 5 title requiring D3DMetal.",
+            "Faster mode and MetalFX reduce pixel fill load on Retina displays for GPU-bound scenes.",
+            "Disabling DXR avoids ray-tracing crashes and frame-time stalls."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Enable DLSS in the in-game graphics menu to use the MetalFX upscaling bridge."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Black_Myth:_Wukong"
+      }
+    },
+    {
+      "id": "ghost-of-tsushima",
+      "title": "Ghost of Tsushima DIRECTOR'S CUT",
+      "aliases": [
+        "Ghost of Tsushima",
+        "GoT"
+      ],
+      "subtitle": "Sucker Punch Productions / Nixxes",
+      "store": "steam",
+      "steamAppId": 2215430,
+      "rating": "playable",
+      "exeNames": [
+        "GhostOfTsushima.exe"
+      ],
+      "pathPatterns": [
+        "ghost of tsushima"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal.",
+            "Requires ROSETTA_ADVERTISE_AVX=1 on macOS 15 or later to pass F16C/AVX startup checks.",
+            "MetalFX and Faster mode improve frame rates on Apple Silicon Retina displays."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Single-player campaign runs on Apple Silicon; PlayStation overlay features are unavailable."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Ghost_of_Tsushima_Director%27s_Cut"
+      }
+    },
+    {
+      "id": "god-of-war-ragnarok",
+      "title": "God of War Ragnar\u00f6k",
+      "aliases": [
+        "God of War Ragnarok",
+        "GoWR"
+      ],
+      "subtitle": "Santa Monica Studio / Jetpack Interactive",
+      "store": "steam",
+      "steamAppId": 2322010,
+      "rating": "playable",
+      "exeNames": [
+        "GoWR.exe"
+      ],
+      "pathPatterns": [
+        "god of war ragnarok"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal.",
+            "Requires AVX advertisement through Rosetta 2 on macOS 15 or later.",
+            "MetalFX and Faster mode reduce GPU load at Retina resolutions."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/God_of_War_Ragnar%C3%B6k"
+      }
+    },
+    {
+      "id": "spider-man-remastered",
+      "title": "Marvel's Spider-Man Remastered",
+      "aliases": [
+        "Spider-Man Remastered",
+        "Spider-Man"
+      ],
+      "subtitle": "Insomniac Games / Nixxes",
+      "store": "steam",
+      "steamAppId": 1817070,
+      "rating": "playable",
+      "exeNames": [
+        "Spider-Man.exe"
+      ],
+      "pathPatterns": [
+        "marvel's spider-man remastered",
+        "spider-man remastered"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal.",
+            "MetalFX enables DLSS-to-MetalFX upscaling in the display settings.",
+            "Disabling DXR prevents ray-traced reflection stalls."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Marvel%27s_Spider-Man_Remastered"
+      }
+    },
+    {
+      "id": "spider-man-miles-morales",
+      "title": "Marvel's Spider-Man: Miles Morales",
+      "aliases": [
+        "Spider-Man Miles Morales",
+        "Miles Morales"
+      ],
+      "subtitle": "Insomniac Games / Nixxes",
+      "store": "steam",
+      "steamAppId": 1817190,
+      "rating": "playable",
+      "exeNames": [
+        "MilesMorales.exe"
+      ],
+      "pathPatterns": [
+        "miles morales"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal.",
+            "MetalFX enables DLSS-to-MetalFX upscaling.",
+            "Disabling DXR improves frame pacing."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Marvel%27s_Spider-Man:_Miles_Morales"
+      }
+    },
+    {
+      "id": "the-last-of-us-part-1",
+      "title": "The Last of Us Part I",
+      "aliases": [
+        "TLOU",
+        "TLOU Part 1"
+      ],
+      "subtitle": "Naughty Dog",
+      "store": "steam",
+      "steamAppId": 1888930,
+      "rating": "playable",
+      "exeNames": [
+        "tlou-i.exe",
+        "tlou-i-l.exe"
+      ],
+      "pathPatterns": [
+        "the last of us part i"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal.",
+            "Requires AVX advertisement under Rosetta 2.",
+            "Faster mode and MetalFX reduce GPU and unified memory pressure."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Allow initial shader compilation to complete before starting gameplay."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/The_Last_of_Us_Part_I"
+      }
+    },
+    {
+      "id": "ratchet-and-clank-rift-apart",
+      "title": "Ratchet & Clank: Rift Apart",
+      "aliases": [
+        "Rift Apart"
+      ],
+      "subtitle": "Insomniac Games / Nixxes",
+      "store": "steam",
+      "steamAppId": 1895880,
+      "rating": "playable",
+      "exeNames": [
+        "RiftApart.exe"
+      ],
+      "pathPatterns": [
+        "ratchet & clank - rift apart",
+        "rift apart"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal and AVX support under Rosetta 2.",
+            "MetalFX supports the in-game DLSS upscaler."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Ratchet_%26_Clank:_Rift_Apart"
+      }
+    },
+    {
+      "id": "palworld",
+      "title": "Palworld",
+      "aliases": [],
+      "subtitle": "Pocketpair",
+      "store": "steam",
+      "steamAppId": 1623730,
+      "rating": "playable",
+      "exeNames": [
+        "Palworld-Win64-Shipping.exe",
+        "Palworld.exe"
+      ],
+      "pathPatterns": [
+        "palworld"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unreal Engine 5 title running on D3DMetal.",
+            "Faster mode and MetalFX lower GPU fill cost in dense base areas.",
+            "MSync reduces thread synchronization overhead."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Palworld"
+      }
+    },
+    {
+      "id": "resident-evil-4",
+      "title": "Resident Evil 4",
+      "aliases": [
+        "RE4",
+        "RE4 Remake"
+      ],
+      "subtitle": "CAPCOM",
+      "store": "steam",
+      "steamAppId": 2050650,
+      "rating": "playable",
+      "exeNames": [
+        "re4.exe"
+      ],
+      "pathPatterns": [
+        "resident evil 4"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "RE Engine DirectX 12 title requiring D3DMetal.",
+            "Disabling DXR prevents ray-tracing device-lost errors."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Resident_Evil_4_(2023)"
+      }
+    },
+    {
+      "id": "resident-evil-village",
+      "title": "Resident Evil Village",
+      "aliases": [
+        "RE8",
+        "RE Village"
+      ],
+      "subtitle": "CAPCOM",
+      "store": "steam",
+      "steamAppId": 1196590,
+      "rating": "playable",
+      "exeNames": [
+        "re8.exe"
+      ],
+      "pathPatterns": [
+        "resident evil village"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "RE Engine DirectX 12 title requiring D3DMetal.",
+            "Disabling DXR keeps frame pacing stable on Apple Silicon."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Resident_Evil_Village"
+      }
+    },
+    {
+      "id": "lies-of-p",
+      "title": "Lies of P",
+      "aliases": [
+        "LoP"
+      ],
+      "subtitle": "NEOWIZ",
+      "store": "steam",
+      "steamAppId": 1627720,
+      "rating": "works",
+      "exeNames": [
+        "LOP-Win64-Shipping.exe",
+        "LOP.exe"
+      ],
+      "pathPatterns": [
+        "lies of p"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 Unreal Engine 4 title running well on D3DMetal with MSync.",
+            "MetalFX accelerates DLSS upscaling."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Lies_of_P"
+      }
+    },
+    {
+      "id": "armored-core-6",
+      "title": "ARMORED CORE VI FIRES OF RUBICON",
+      "aliases": [
+        "AC6",
+        "Armored Core 6"
+      ],
+      "subtitle": "FromSoftware / Bandai Namco",
+      "store": "steam",
+      "steamAppId": 1888160,
+      "rating": "playable",
+      "exeNames": [
+        "armoredcore6.exe"
+      ],
+      "pathPatterns": [
+        "armored core vi"
+      ],
+      "antiCheat": "EasyAntiCheat",
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 FromSoftware engine title requiring D3DMetal.",
+            "ESync matches the sync profile used by Elden Ring for stability.",
+            "Disabling DXR avoids ray-tracing stalls in the garage."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "esync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Launch offline without Easy Anti-Cheat for single-player campaign."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Armored_Core_VI:_Fires_of_Rubicon"
+      }
+    },
+    {
+      "id": "silent-hill-2",
+      "title": "SILENT HILL 2",
+      "aliases": [
+        "SH2",
+        "Silent Hill 2 Remake"
+      ],
+      "subtitle": "Bloober Team / KONAMI",
+      "store": "steam",
+      "steamAppId": 2124490,
+      "rating": "playable",
+      "exeNames": [
+        "SHProto-Win64-Shipping.exe",
+        "SHProto.exe"
+      ],
+      "pathPatterns": [
+        "silent hill 2"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 Unreal Engine 5 title requiring D3DMetal.",
+            "Faster mode and MetalFX mitigate heavy Lumen and fog GPU costs.",
+            "Disabling DXR avoids hardware ray-tracing instability."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Silent_Hill_2_(2024)"
+      }
+    },
+    {
+      "id": "clair-obscur-expedition-33",
+      "title": "Clair Obscur: Expedition 33",
+      "aliases": [
+        "Expedition 33"
+      ],
+      "subtitle": "Sandfall Interactive",
+      "store": "steam",
+      "steamAppId": 1903340,
+      "rating": "playable",
+      "exeNames": [
+        "SandFall-Win64-Shipping.exe",
+        "Expedition33_Steam.exe"
+      ],
+      "pathPatterns": [
+        "expedition 33"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 Unreal Engine 5 title requiring D3DMetal.",
+            "Faster mode and MetalFX improve frame rate at Retina display resolutions."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/1903340/"
+      }
+    },
+    {
+      "id": "split-fiction",
+      "title": "Split Fiction",
+      "aliases": [],
+      "subtitle": "Hazelight Studios / EA",
+      "store": "steam",
+      "steamAppId": 2001120,
+      "rating": "playable",
+      "exeNames": [
+        "SplitFiction.exe"
+      ],
+      "pathPatterns": [
+        "split fiction"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 Unreal Engine 5 title requiring D3DMetal.",
+            "MetalFX enables DLSS upscaling on D3DMetal."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/2001120/"
+      }
+    },
+    {
+      "id": "stalker-2",
+      "title": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+      "aliases": [
+        "STALKER 2",
+        "Stalker 2"
+      ],
+      "subtitle": "GSC Game World",
+      "store": "steam",
+      "steamAppId": 1643320,
+      "rating": "unverified",
+      "exeNames": [
+        "Stalker2-Win64-Shipping.exe",
+        "Stalker2.exe"
+      ],
+      "pathPatterns": [
+        "s.t.a.l.k.e.r. 2",
+        "stalker 2"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 Unreal Engine 5 title requiring D3DMetal.",
+            "Faster mode and MetalFX reduce GPU load in open-world areas."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/1643320/"
+      }
+    },
+    {
+      "id": "dragons-dogma-2",
+      "title": "Dragon's Dogma 2",
+      "aliases": [
+        "DD2"
+      ],
+      "subtitle": "CAPCOM",
+      "store": "steam",
+      "steamAppId": 2054970,
+      "rating": "unverified",
+      "exeNames": [
+        "DD2.exe"
+      ],
+      "pathPatterns": [
+        "dragons dogma 2",
+        "dragon's dogma 2"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "RE Engine DirectX 12 title requiring D3DMetal and AVX advertisement.",
+            "Faster mode and MetalFX reduce GPU bottlenecks in towns and open world.",
+            "Disabling DXR avoids ray-tracing stalls."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Dragon%27s_Dogma_2"
+      }
+    },
+    {
+      "id": "final-fantasy-vii-remake",
+      "title": "FINAL FANTASY VII REMAKE INTERGRADE",
+      "aliases": [
+        "FF7R",
+        "FFVII Remake"
+      ],
+      "subtitle": "Square Enix",
+      "store": "steam",
+      "steamAppId": 1462040,
+      "rating": "playable",
+      "exeNames": [
+        "ff7remake_.exe",
+        "ff7remake.exe"
+      ],
+      "pathPatterns": [
+        "final fantasy vii remake"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "D3DMetal handles the DirectX 12 path cleanly on Apple Silicon.",
+            "MSync improves frame pacing."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        },
+        {
+          "id": "dx11-mode",
+          "label": "DirectX 11 Mode (-dx11)",
+          "isDefault": false,
+          "whenToUse": "Use if DirectX 12 shader stutter is excessive.",
+          "rationale": [
+            "Passing -dx11 forces the Unreal Engine 4 DirectX 11 renderer, reducing pipeline stutter."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "launchArguments": [
+            "-dx11"
+          ],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Final_Fantasy_VII_Remake_Intergrade"
+      }
+    },
+    {
+      "id": "final-fantasy-xvi",
+      "title": "FINAL FANTASY XVI",
+      "aliases": [
+        "FF16",
+        "FFXVI"
+      ],
+      "subtitle": "Square Enix",
+      "store": "steam",
+      "steamAppId": 2515020,
+      "rating": "unverified",
+      "exeNames": [
+        "ffxvi.exe"
+      ],
+      "pathPatterns": [
+        "final fantasy xvi"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal and AVX support under Rosetta 2.",
+            "Faster mode and MetalFX reduce heavy GPU load at Retina resolutions."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/2515020/"
+      }
+    },
+    {
+      "id": "red-dead-redemption",
+      "title": "Red Dead Redemption",
+      "aliases": [
+        "RDR1",
+        "RDR"
+      ],
+      "subtitle": "Rockstar Games",
+      "store": "steam",
+      "steamAppId": 2668510,
+      "rating": "playable",
+      "exeNames": [
+        "RDR.exe"
+      ],
+      "pathPatterns": [
+        "red dead redemption"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 title requiring D3DMetal; Rockstar Launcher stays scoped to DXVK.",
+            "MetalFX enables DLSS upscaling."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Red_Dead_Redemption"
+      }
+    },
+    {
+      "id": "path-of-exile-2",
+      "title": "Path of Exile 2",
+      "aliases": [
+        "PoE 2",
+        "PoE2"
+      ],
+      "subtitle": "Grinding Gear Games",
+      "store": "steam",
+      "steamAppId": 2694490,
+      "rating": "playable",
+      "exeNames": [
+        "PathOfExileSteam.exe",
+        "PathOfExile.exe",
+        "PathOfExile_x64.exe"
+      ],
+      "pathPatterns": [
+        "path of exile 2"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 renderer on D3DMetal delivers stronger performance than Vulkan over MoltenVK.",
+            "MSync reduces CPU frame time overhead in high-density encounters."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Select DirectX 12 in the in-game graphics options."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Path_of_Exile_2"
+      }
+    },
+    {
+      "id": "satisfactory",
+      "title": "Satisfactory",
+      "aliases": [],
+      "subtitle": "Coffee Stain Studios",
+      "store": "steam",
+      "steamAppId": 526870,
+      "rating": "playable",
+      "exeNames": [
+        "FactoryGameSteam-Win64-Shipping.exe",
+        "FactoryGame-Win64-Shipping.exe"
+      ],
+      "pathPatterns": [
+        "satisfactory"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unreal Engine 5 DirectX 12 title running on D3DMetal.",
+            "MetalFX supports in-game DLSS upscaling."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Satisfactory"
+      }
+    },
+    {
+      "id": "manor-lords",
+      "title": "Manor Lords",
+      "aliases": [],
+      "subtitle": "Slavic Magic",
+      "store": "steam",
+      "steamAppId": 1363080,
+      "rating": "playable",
+      "exeNames": [
+        "ManorLords-Win64-Shipping.exe",
+        "ManorLords.exe"
+      ],
+      "pathPatterns": [
+        "manor lords"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unreal Engine 4 DirectX 12 city builder running cleanly on D3DMetal.",
+            "MetalFX supports DLSS upscaling."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Manor_Lords"
+      }
+    },
+    {
+      "id": "monster-hunter-rise",
+      "title": "MONSTER HUNTER RISE",
+      "aliases": [
+        "MHR",
+        "MH Rise"
+      ],
+      "subtitle": "CAPCOM",
+      "store": "steam",
+      "steamAppId": 1446780,
+      "rating": "playable",
+      "exeNames": [
+        "MonsterHunterRise.exe"
+      ],
+      "pathPatterns": [
+        "monsterhunterrise",
+        "monster hunter rise"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "RE Engine DirectX 12 title running cleanly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Monster_Hunter_Rise"
+      }
+    },
+    {
+      "id": "alan-wake-2",
+      "title": "Alan Wake 2",
+      "aliases": [
+        "AW2"
+      ],
+      "subtitle": "Remedy Entertainment",
+      "store": "epic",
+      "steamAppId": null,
+      "rating": "unverified",
+      "exeNames": [
+        "AlanWake2.exe"
+      ],
+      "pathPatterns": [
+        "alan wake 2",
+        "alanwake2"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 12 mesh-shader title requiring D3DMetal and AVX advertisement under Rosetta 2.",
+            "Faster mode and MetalFX reduce heavy GPU load.",
+            "Disabling DXR keeps path tracing off on Apple Silicon."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": true,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {
+            "D3DM_SUPPORT_DXR": "0"
+          },
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Alan_Wake_2"
+      }
+    },
+    {
+      "id": "kingdom-come-deliverance-2",
+      "title": "Kingdom Come: Deliverance II",
+      "aliases": [
+        "KCD2",
+        "KCD 2"
+      ],
+      "subtitle": "Warhorse Studios",
+      "store": "steam",
+      "steamAppId": 1771300,
+      "rating": "playable",
+      "exeNames": [
+        "KingdomCome.exe"
+      ],
+      "pathPatterns": [
+        "kingdomcomedeliverance2",
+        "kingdom come deliverance ii"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "CryEngine DirectX 12 title running on D3DMetal.",
+            "Faster mode and MetalFX reduce GPU load at Retina resolutions."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "metalFX": true,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/1771300/"
+      }
+    },
+    {
+      "id": "hades-2",
+      "title": "Hades II",
+      "aliases": [
+        "Hades 2"
+      ],
+      "subtitle": "Supergiant Games",
+      "store": "steam",
+      "steamAppId": 1145350,
+      "rating": "works",
+      "exeNames": [
+        "Hades2.exe"
+      ],
+      "pathPatterns": [
+        "hades ii"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "D3DMetal and MSync deliver full frame rate with low latency."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Hades_II"
+      }
+    },
+    {
+      "id": "lethal-company",
+      "title": "Lethal Company",
+      "aliases": [],
+      "subtitle": "Zeekerss",
+      "store": "steam",
+      "steamAppId": 1966720,
+      "rating": "works",
+      "exeNames": [
+        "Lethal Company.exe"
+      ],
+      "pathPatterns": [
+        "lethal company"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unity DirectX 11 title running cleanly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Lethal_Company"
+      }
+    },
+    {
+      "id": "schedule-1",
+      "title": "Schedule I",
+      "aliases": [
+        "Schedule 1"
+      ],
+      "subtitle": "TVGS",
+      "store": "steam",
+      "steamAppId": 3164500,
+      "rating": "works",
+      "exeNames": [
+        "Schedule I.exe"
+      ],
+      "pathPatterns": [
+        "schedule i"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unity DirectX 11 title running cleanly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/3164500/"
+      }
+    },
+    {
+      "id": "repo",
+      "title": "R.E.P.O.",
+      "aliases": [
+        "REPO"
+      ],
+      "subtitle": "semiwork",
+      "store": "steam",
+      "steamAppId": 3241660,
+      "rating": "works",
+      "exeNames": [
+        "REPO.exe"
+      ],
+      "pathPatterns": [
+        "repo"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unity DirectX 11 co-op title running cleanly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/3241660/"
+      }
+    },
+    {
+      "id": "deep-rock-galactic",
+      "title": "Deep Rock Galactic",
+      "aliases": [
+        "DRG"
+      ],
+      "subtitle": "Ghost Ship Games",
+      "store": "steam",
+      "steamAppId": 548430,
+      "rating": "works",
+      "exeNames": [
+        "FSD-Win64-Shipping.exe",
+        "FSD.exe"
+      ],
+      "pathPatterns": [
+        "deep rock galactic"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unreal Engine 4 title supporting DirectX 11 and DirectX 12 cleanly on D3DMetal."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Deep_Rock_Galactic"
+      }
+    },
+    {
+      "id": "risk-of-rain-2",
+      "title": "Risk of Rain 2",
+      "aliases": [
+        "RoR2"
+      ],
+      "subtitle": "Hopoo Games / Gearbox",
+      "store": "steam",
+      "steamAppId": 632360,
+      "rating": "works",
+      "exeNames": [
+        "Risk of Rain 2.exe"
+      ],
+      "pathPatterns": [
+        "risk of rain 2"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unity DirectX 11 title running cleanly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Risk_of_Rain_2"
+      }
+    },
+    {
+      "id": "valheim",
+      "title": "Valheim",
+      "aliases": [],
+      "subtitle": "Iron Gate AB",
+      "store": "steam",
+      "steamAppId": 892970,
+      "rating": "works",
+      "exeNames": [
+        "valheim.exe"
+      ],
+      "pathPatterns": [
+        "valheim"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Unity DirectX 11 path runs smoothly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Valheim"
+      }
+    },
+    {
+      "id": "persona-5-royal",
+      "title": "Persona 5 Royal",
+      "aliases": [
+        "P5R"
+      ],
+      "subtitle": "ATLUS / SEGA",
+      "store": "steam",
+      "steamAppId": 1687950,
+      "rating": "works",
+      "exeNames": [
+        "P5R.exe"
+      ],
+      "pathPatterns": [
+        "persona 5 royal",
+        "p5r"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 11 title running smoothly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Persona_5_Royal"
+      }
+    },
+    {
+      "id": "metaphor-refantazio",
+      "title": "Metaphor: ReFantazio",
+      "aliases": [
+        "Metaphor"
+      ],
+      "subtitle": "ATLUS / SEGA",
+      "store": "steam",
+      "steamAppId": 2679460,
+      "rating": "playable",
+      "exeNames": [
+        "METAPHOR.exe"
+      ],
+      "pathPatterns": [
+        "metaphor"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 11 title running cleanly on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Metaphor:_ReFantazio"
+      }
+    },
+    {
+      "id": "nier-automata",
+      "title": "NieR:Automata",
+      "aliases": [
+        "NieR Automata"
+      ],
+      "subtitle": "PlatinumGames / Square Enix",
+      "store": "steam",
+      "steamAppId": 524220,
+      "rating": "works",
+      "exeNames": [
+        "NieRAutomata.exe"
+      ],
+      "pathPatterns": [
+        "nierautomata",
+        "nier automata"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 11 title running at full 60 FPS on D3DMetal with MSync."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/NieR:Automata"
+      }
+    },
+    {
+      "id": "counter-strike-2",
+      "title": "Counter-Strike 2",
+      "aliases": [
+        "CS2",
+        "CSGO"
+      ],
+      "subtitle": "Valve",
+      "store": "steam",
+      "steamAppId": 730,
+      "rating": "playable",
+      "exeNames": [
+        "cs2.exe"
+      ],
+      "pathPatterns": [
+        "counter-strike global offensive"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Source 2 DirectX 11 renderer runs on D3DMetal with MSync.",
+            "Faster mode lowers Retina pixel count for higher competitive frame rates.",
+            "Passing -nojoy avoids unnecessary joystick polling overhead."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false,
+            "fasterMode": true
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          },
+          "launchArguments": [
+            "-nojoy"
+          ]
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Counter-Strike_2"
+      }
+    },
+    {
+      "id": "balatro",
+      "title": "Balatro",
+      "aliases": [],
+      "subtitle": "LocalThunk / Playstack",
+      "store": "steam",
+      "steamAppId": 2379780,
+      "rating": "works",
+      "exeNames": [
+        "Balatro.exe"
+      ],
+      "pathPatterns": [
+        "balatro"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "LOVE2D OpenGL renderer works directly through Wine without DXGI overrides."
+          ],
+          "settings": {
+            "graphicsBackend": "wined3d",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/2379780/"
+      }
+    },
+    {
+      "id": "doom-eternal",
+      "title": "DOOM Eternal",
+      "aliases": [
+        "Doom Eternal"
+      ],
+      "subtitle": "id Software / Bethesda",
+      "store": "steam",
+      "steamAppId": 782330,
+      "rating": "playable",
+      "exeNames": [
+        "DOOMEternalx64vk.exe"
+      ],
+      "pathPatterns": [
+        "doometernal",
+        "doom eternal"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Vulkan-only engine running through MoltenVK without a Direct3D DXGI override."
+          ],
+          "settings": {
+            "graphicsBackend": "wined3d",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Doom_Eternal"
+      }
+    },
+    {
+      "id": "no-mans-sky",
+      "title": "No Man's Sky",
+      "aliases": [
+        "NMS"
+      ],
+      "subtitle": "Hello Games",
+      "store": "steam",
+      "steamAppId": 275850,
+      "rating": "playable",
+      "exeNames": [
+        "NMS.exe"
+      ],
+      "pathPatterns": [
+        "no man's sky"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Vulkan renderer runs directly through MoltenVK without DXVK or DXMT DXGI overrides."
+          ],
+          "settings": {
+            "graphicsBackend": "wined3d",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/No_Man%27s_Sky"
+      }
+    },
+    {
+      "id": "enshrouded",
+      "title": "Enshrouded",
+      "aliases": [],
+      "subtitle": "Keen Games",
+      "store": "steam",
+      "steamAppId": 1203620,
+      "rating": "unverified",
+      "exeNames": [
+        "enshrouded.exe"
+      ],
+      "pathPatterns": [
+        "enshrouded"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "Vulkan-only voxel engine routed to MoltenVK without a replaced DXGI."
+          ],
+          "settings": {
+            "graphicsBackend": "wined3d",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Enshrouded"
+      }
+    },
+    {
+      "id": "fallout-new-vegas",
+      "title": "Fallout: New Vegas",
+      "aliases": [
+        "FNV",
+        "New Vegas"
+      ],
+      "subtitle": "Obsidian Entertainment / Bethesda",
+      "store": "steam",
+      "steamAppId": 22380,
+      "rating": "playable",
+      "exeNames": [
+        "FalloutNV.exe",
+        "FalloutNVLauncher.exe"
+      ],
+      "pathPatterns": [
+        "fallout new vegas"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "DirectX 9 title; the bundled DXVK payload omits d3d9, so WineD3D avoids an unused DXGI override."
+          ],
+          "settings": {
+            "graphicsBackend": "wined3d",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Fallout:_New_Vegas"
+      }
+    },
+    {
+      "id": "project-zomboid",
+      "title": "Project Zomboid",
+      "aliases": [
+        "PZ"
+      ],
+      "subtitle": "The Indie Stone",
+      "store": "steam",
+      "steamAppId": 108600,
+      "rating": "works",
+      "exeNames": [
+        "ProjectZomboid64.exe",
+        "ProjectZomboid32.exe"
+      ],
+      "pathPatterns": [
+        "projectzomboid",
+        "project zomboid"
+      ],
+      "antiCheat": null,
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "recommended",
+          "label": "Recommended (Apple Silicon)",
+          "isDefault": true,
+          "whenToUse": "Recommended configuration for Apple Silicon Macs.",
+          "rationale": [
+            "OpenGL title running cleanly without Direct3D translation overrides."
+          ],
+          "settings": {
+            "graphicsBackend": "wined3d",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "msync",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://store.steampowered.com/app/108600/"
+      }
+    },
+    {
+      "id": "helldivers-2",
+      "title": "HELLDIVERS 2",
+      "aliases": [
+        "Helldivers 2",
+        "HD2"
+      ],
+      "subtitle": "Arrowhead Game Studios / PlayStation PC",
+      "store": "steam",
+      "steamAppId": 553850,
+      "rating": "broken",
+      "exeNames": [
+        "helldivers2.exe"
+      ],
+      "pathPatterns": [
+        "helldivers 2"
+      ],
+      "antiCheat": "nProtect GameGuard",
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "known-broken",
+          "label": "Known Broken (Anti-Cheat)",
+          "isDefault": true,
+          "whenToUse": "Reference entry explaining kernel anti-cheat incompatibility.",
+          "rationale": [
+            "nProtect GameGuard kernel anti-cheat blocks execution under Wine on macOS."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "none",
+            "shaderCacheEnabled": true,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Not playable under Wine due to nProtect GameGuard kernel anti-cheat."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Helldivers_2"
+      }
+    },
+    {
+      "id": "apex-legends",
+      "title": "Apex Legends",
+      "aliases": [
+        "Apex"
+      ],
+      "subtitle": "Respawn Entertainment / EA",
+      "store": "steam",
+      "steamAppId": 1172470,
+      "rating": "notSupported",
+      "exeNames": [
+        "r5apex.exe",
+        "r5apex_dx12.exe"
+      ],
+      "pathPatterns": [
+        "apex legends"
+      ],
+      "antiCheat": "EasyAntiCheat",
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "not-supported",
+          "label": "Not Supported (Anti-Cheat)",
+          "isDefault": true,
+          "whenToUse": "Reference entry explaining kernel anti-cheat incompatibility.",
+          "rationale": [
+            "Easy Anti-Cheat kernel driver rejects Wine and macOS environments."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "none",
+            "shaderCacheEnabled": false,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Not supported under Wine due to mandatory kernel Easy Anti-Cheat."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Apex_Legends"
+      }
+    },
+    {
+      "id": "call-of-duty",
+      "title": "Call of Duty",
+      "aliases": [
+        "CoD",
+        "Warzone",
+        "Black Ops 6"
+      ],
+      "subtitle": "Activision",
+      "store": "steam",
+      "steamAppId": 1938090,
+      "rating": "notSupported",
+      "exeNames": [
+        "cod.exe"
+      ],
+      "pathPatterns": [
+        "call of duty hq",
+        "call of duty"
+      ],
+      "antiCheat": "RICOCHET Anti-Cheat",
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "not-supported",
+          "label": "Not Supported (Anti-Cheat)",
+          "isDefault": true,
+          "whenToUse": "Reference entry explaining kernel anti-cheat incompatibility.",
+          "rationale": [
+            "RICOCHET kernel anti-cheat cannot load under Wine on macOS."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "none",
+            "shaderCacheEnabled": false,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Not supported under Wine due to RICOCHET kernel anti-cheat."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Call_of_Duty:_Modern_Warfare_II_(2022)"
+      }
+    },
+    {
+      "id": "rainbow-six-siege",
+      "title": "Tom Clancy's Rainbow Six Siege",
+      "aliases": [
+        "R6",
+        "R6 Siege",
+        "Rainbow Six Siege"
+      ],
+      "subtitle": "Ubisoft",
+      "store": "steam",
+      "steamAppId": 359550,
+      "rating": "notSupported",
+      "exeNames": [
+        "RainbowSix.exe",
+        "RainbowSix_BE.exe"
+      ],
+      "pathPatterns": [
+        "tom clancy's rainbow six siege",
+        "rainbow six siege"
+      ],
+      "antiCheat": "BattlEye",
+      "constraints": {
+        "cpuArchitectures": [
+          "arm64"
+        ],
+        "minMacOSVersion": "15.0.0",
+        "minWineVersion": "10.0"
+      },
+      "variants": [
+        {
+          "id": "not-supported",
+          "label": "Not Supported (Anti-Cheat)",
+          "isDefault": true,
+          "whenToUse": "Reference entry explaining kernel anti-cheat incompatibility.",
+          "rationale": [
+            "BattlEye kernel anti-cheat blocks online and standard launches under Wine."
+          ],
+          "settings": {
+            "graphicsBackend": "d3dMetal",
+            "dxvk": false,
+            "dxvkAsync": false,
+            "enhancedSync": "none",
+            "shaderCacheEnabled": false,
+            "avxEnabled": false,
+            "sequoiaCompatMode": false
+          },
+          "environmentVariables": {},
+          "dllOverrides": [],
+          "winetricksVerbs": [],
+          "testedWith": {
+            "lastTestedAt": "2026-12-06T00:00:00Z",
+            "macOSVersion": "15.4.0",
+            "wineVersion": "11.0",
+            "cpuArchitecture": "arm64"
+          }
+        }
+      ],
+      "notes": [
+        "Not supported under Wine due to BattlEye kernel anti-cheat."
+      ],
+      "knownIssues": [],
+      "provenance": {
+        "source": "community-reference",
+        "author": "Gmac Maintainers",
+        "lastUpdated": "2026-12-06T00:00:00Z",
+        "referenceURL": "https://www.applegamingwiki.com/wiki/Tom_Clancy%27s_Rainbow_Six_Siege"
       }
     }
   ]

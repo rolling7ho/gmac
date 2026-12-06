@@ -81,10 +81,20 @@ extension Wine {
     /// Returns the unimported gaming registry section body, or empty when nothing changed
     /// since the last successful import within `gamingImportMemoWindow`.
     @MainActor
-    static func gamingDocumentBody(bottle: Bottle, gameExecutables: [String] = []) -> String {
+    static func gamingDocumentBody(
+        bottle: Bottle,
+        gameExecutables: [String] = [],
+        fasterExecutables: Set<String> = [],
+        sharpExecutables: Set<String> = []
+    ) -> String {
         WineGameMode.apply()
         let executables = dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
-        let body = nativeResolutionDocument(bottle: bottle, resolvedExecutables: executables)
+        let body = nativeResolutionDocument(
+            bottle: bottle,
+            resolvedExecutables: executables,
+            fasterExecutables: fasterExecutables,
+            sharpExecutables: sharpExecutables
+        )
             + steamAutostartRemoval(bottle: bottle)
             + steamGPURecovery(bottle: bottle)
             + steamSmoothScrollDefault(bottle: bottle)
@@ -112,10 +122,21 @@ extension Wine {
     ///   besides every installed Steam game's, which are always covered so a
     ///   game started from inside the Steam client gets the same.
     @MainActor
-    static func prepareGaming(bottle: Bottle, gameExecutables: [String] = [], importer: RegistryImporter) async {
+    static func prepareGaming(
+        bottle: Bottle,
+        gameExecutables: [String] = [],
+        fasterExecutables: Set<String> = [],
+        sharpExecutables: Set<String> = [],
+        importer: RegistryImporter
+    ) async {
         WineGameMode.apply()
         let executables = dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
-        let document = nativeResolutionDocument(bottle: bottle, resolvedExecutables: executables)
+        let document = nativeResolutionDocument(
+            bottle: bottle,
+            resolvedExecutables: executables,
+            fasterExecutables: fasterExecutables,
+            sharpExecutables: sharpExecutables
+        )
             + steamAutostartRemoval(bottle: bottle)
             + steamGPURecovery(bottle: bottle)
             + steamSmoothScrollDefault(bottle: bottle)
@@ -139,7 +160,9 @@ extension Wine {
     static func nativeResolutionDocument(
         bottle: Bottle,
         gameExecutables: [String] = [],
-        resolvedExecutables: [String]? = nil
+        resolvedExecutables: [String]? = nil,
+        fasterExecutables: Set<String> = [],
+        sharpExecutables: Set<String> = []
     ) -> String {
         let retina = WineRegistryFile.readValue(
             bottleURL: bottle.url, key: #"HKCU\Software\Wine\Mac Driver"#, valueName: "RetinaMode"
@@ -177,7 +200,12 @@ extension Wine {
 
         let executables = resolvedExecutables ?? dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
         let current = executionOptionsDPIAwareness(bottleURL: bottle.url)
-        for (exe, awareness) in dpiAwareness(bottle: bottle, resolvedExecutables: executables) {
+        for (exe, awareness) in dpiAwareness(
+            bottle: bottle,
+            resolvedExecutables: executables,
+            fasterExecutables: fasterExecutables,
+            sharpExecutables: sharpExecutables
+        ) {
             let value = String(format: "dword:%08x", awareness)
             for key in executionOptionsKeys where current[(key + "\\" + exe).lowercased()] != value {
                 document += executionOptionsEntry(key: key, exe: exe, value: value)
@@ -216,17 +244,33 @@ extension Wine {
     static func dpiAwareness(
         bottle: Bottle,
         gameExecutables: [String] = [],
-        resolvedExecutables: [String]? = nil
+        resolvedExecutables: [String]? = nil,
+        fasterExecutables: Set<String> = [],
+        sharpExecutables: Set<String> = []
     ) -> [(exe: String, awareness: Int)] {
         let faster = bottle.settings.fasterSteamApps
-        let fasterExes: Set<String> = faster.isEmpty ? [] : Set(
-            SteamLibrary.enumerate(bottleURL: bottle.url)
-                .filter { faster.contains($0.appId) }
-                .flatMap { SteamLibrary.executableURLs(under: $0.installURL).map { $0.lastPathComponent.lowercased() } }
-        )
+        let installedGames = SteamLibrary.enumerate(bottleURL: bottle.url)
+        var resolvedFasterExes = Set(fasterExecutables.map { $0.lowercased() })
+        let resolvedSharpExes = Set(sharpExecutables.map { $0.lowercased() })
+        for game in installedGames {
+            let userOverrides = SteamLauncher.userOverrides(forInstallURL: game.installURL, bottle: bottle)
+            let explicitUserChoice = userOverrides?.fasterMode
+            let isBottleFaster = faster.contains(game.appId)
+            let planFaster = LaunchResolver.plan(
+                steamAppId: game.appId,
+                userOverrides: userOverrides
+            ).overrides.fasterMode == true
+            let shouldUseFaster = explicitUserChoice ?? (isBottleFaster || planFaster)
+            if shouldUseFaster {
+                let exes = SteamLibrary.executableURLs(under: game.installURL)
+                    .map { $0.lastPathComponent.lowercased() }
+                resolvedFasterExes.formUnion(exes)
+            }
+        }
+        resolvedFasterExes.subtract(resolvedSharpExes)
         let executables = resolvedExecutables ?? dpiAwareExecutables(bottle: bottle, gameExecutables: gameExecutables)
         return executables.map { exe in
-            (exe, fasterExes.contains(exe.lowercased()) ? 0 : 2)
+            (exe, resolvedFasterExes.contains(exe.lowercased()) ? 0 : 2)
         }
     }
 

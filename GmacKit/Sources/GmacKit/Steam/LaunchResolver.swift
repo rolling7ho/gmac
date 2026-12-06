@@ -97,11 +97,69 @@ public enum LaunchResolver {
         return plan
     }
 
+    /// Builds a launch plan for a direct program launch outside Steam `-applaunch`.
+    ///
+    /// Known launchers are skipped so client executables never match a game entry.
+    /// When a Steam App ID can be discovered next to the executable (via
+    /// `steam_appid.txt` or a Steam library manifest), that hard identifier is used
+    /// alongside executable name and install path matching.
+    public static func plan(
+        programURL: URL,
+        userOverrides: ProgramOverrides? = nil,
+        entries: [GameDBEntry]? = nil
+    ) -> LaunchPlan {
+        guard LauncherType.detect(from: programURL) == nil else {
+            return LaunchPlan(
+                overrides: userOverrides ?? ProgramOverrides(),
+                gameProfileEnvironment: [:],
+                provenance: []
+            )
+        }
+
+        let database = entries ?? GameDBLoader.loadDefaults()
+        let discoveredAppId = SteamAppManifest.findAppIdForProgram(at: programURL)
+        let metadata = ProgramMetadata(
+            exeName: programURL.lastPathComponent,
+            exeURL: programURL,
+            steamAppId: discoveredAppId,
+            installPath: programURL.deletingLastPathComponent().path(percentEncoded: false)
+        )
+
+        let match = GameMatcher.bestMatch(metadata: metadata, against: database)
+        let rockstar = discoveredAppId.map { LauncherType.rockstarSteamAppIds.contains($0) } == true
+            || match?.entry.subtitle?.localizedCaseInsensitiveContains("Rockstar Games") == true
+        let startsLaunchers: [LauncherType] = rockstar ? [.rockstar] : []
+
+        guard let match, let variant = match.recommendedVariant else {
+            var plan = LaunchPlan(
+                overrides: userOverrides ?? ProgramOverrides(),
+                gameProfileEnvironment: [:],
+                provenance: []
+            )
+            plan.gameExecutables = match?.entry.exeNames ?? []
+            plan.startsLaunchers = startsLaunchers
+            return plan
+        }
+
+        let overrides = merge(variant: variant.settings, dllOverrides: variant.dllOverrides, under: userOverrides)
+
+        var plan = LaunchPlan(
+            overrides: overrides,
+            gameProfileEnvironment: variant.environmentVariables ?? [:],
+            provenance: [
+                "gamedb: \(match.entry.title) — \(variant.label) (\(match.explanation))"
+            ]
+        )
+        plan.gameExecutables = match.entry.exeNames ?? []
+        plan.startsLaunchers = startsLaunchers
+        plan.launchArguments = variant.launchArguments ?? []
+        return plan
+    }
+
     /// Fills GameDB variant settings into every field the user left unset.
     ///
-    /// Bottle-level variant settings (`avxEnabled`, `sequoiaCompatMode`) and
-    /// `winetricksVerbs` are not mapped: the first two have no per-program
-    /// equivalent and verbs are an install-time action, not launch config.
+    /// `sequoiaCompatMode` and `winetricksVerbs` are not mapped here because
+    /// `sequoiaCompatMode` has no runtime effect and verbs are an install-time action.
     static func merge(
         variant: GameConfigVariantSettings,
         dllOverrides: [DLLOverrideEntry]?,
@@ -114,6 +172,10 @@ public enum LaunchResolver {
         merged.dxvkAsync = merged.dxvkAsync ?? variant.dxvkAsync
         merged.enhancedSync = merged.enhancedSync ?? variant.enhancedSync
         merged.shaderCacheEnabled = merged.shaderCacheEnabled ?? variant.shaderCacheEnabled
+        merged.avxEnabled = merged.avxEnabled ?? variant.avxEnabled
+        merged.metal4Enabled = merged.metal4Enabled ?? variant.metal4Enabled
+        merged.metalFX = merged.metalFX ?? variant.metalFX
+        merged.fasterMode = merged.fasterMode ?? variant.fasterMode
         merged.dllOverrides = merged.dllOverrides ?? dllOverrides
 
         return merged

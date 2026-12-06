@@ -57,6 +57,12 @@ public struct ProgramOverrides: Codable, Equatable, Sendable {
     /// graphics setting a single D3D12 title needs to turn off on its own while
     /// the rest of the bottle keeps it.
     public var metal4Enabled: Bool?
+    /// Whether MetalFX upscaling is enabled for this program. `nil` inherits from bottle.
+    public var metalFX: Bool?
+    /// Whether AVX instruction set support is advertised via Rosetta 2. `nil` inherits from bottle.
+    public var avxEnabled: Bool?
+    /// Whether half-resolution Faster mode is enabled for this program on Retina displays. `nil` inherits default.
+    public var fasterMode: Bool?
 
     // MARK: - Performance
 
@@ -112,6 +118,9 @@ public struct ProgramOverrides: Codable, Equatable, Sendable {
             && dxvkHud == nil
             && enhancedSync == nil
             && metal4Enabled == nil
+            && metalFX == nil
+            && avxEnabled == nil
+            && fasterMode == nil
             && shaderCacheEnabled == nil
             && controllerCompatibilityMode == nil
             && disableHIDAPI == nil
@@ -136,6 +145,9 @@ public struct ProgramOverrides: Codable, Equatable, Sendable {
         self.dxvkHud = try container.decodeIfPresent(DXVKHUD.self, forKey: .dxvkHud)
         self.enhancedSync = try container.decodeIfPresent(EnhancedSync.self, forKey: .enhancedSync)
         self.metal4Enabled = try container.decodeIfPresent(Bool.self, forKey: .metal4Enabled)
+        self.metalFX = try container.decodeIfPresent(Bool.self, forKey: .metalFX)
+        self.avxEnabled = try container.decodeIfPresent(Bool.self, forKey: .avxEnabled)
+        self.fasterMode = try container.decodeIfPresent(Bool.self, forKey: .fasterMode)
         self.shaderCacheEnabled = try container.decodeIfPresent(Bool.self, forKey: .shaderCacheEnabled)
         self.controllerCompatibilityMode = try container.decodeIfPresent(
             Bool.self, forKey: .controllerCompatibilityMode
