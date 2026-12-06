@@ -628,20 +628,29 @@ public class Wine {
         let sharp: Set<String>
     }
 
-    private static func resolveFasterModeSets(
-        url: URL,
-        launcher: LauncherType?,
-        programOverrides: ProgramOverrides?,
-        overridesApplyToDescendants: Bool,
-        descendantExecutables: [String]
-    ) -> LaunchFasterSets {
-        let directGameExe = (!overridesApplyToDescendants && launcher == nil && programOverrides?.fasterMode != nil)
-            ? [url.lastPathComponent] : []
-        let games = overridesApplyToDescendants ? descendantExecutables : directGameExe
-        let targetExes = overridesApplyToDescendants ? descendantExecutables : [url.lastPathComponent]
-        let faster: Set<String> = programOverrides?.fasterMode == true
+    private struct LaunchFasterInput {
+        let url: URL
+        let launcher: LauncherType?
+        let programOverrides: ProgramOverrides?
+        let effectiveBackend: GraphicsBackend
+        let bottleMetalFX: Bool
+        let overridesApplyToDescendants: Bool
+        let descendantExecutables: [String]
+    }
+
+    private static func resolveFasterModeSets(_ input: LaunchFasterInput) -> LaunchFasterSets {
+        let directGameExe = (!input.overridesApplyToDescendants && input.launcher == nil
+            && input.programOverrides?.fasterMode != nil)
+            ? [input.url.lastPathComponent] : []
+        let games = input.overridesApplyToDescendants ? input.descendantExecutables : directGameExe
+        let targetExes = input.overridesApplyToDescendants ? input.descendantExecutables : [input.url.lastPathComponent]
+        let metalFXEnabled = input.programOverrides?.metalFX ?? input.bottleMetalFX
+        let handledByDXMTSpatial = metalFXEnabled
+            && (input.effectiveBackend == .dxmt || input.effectiveBackend == .dxmtD3D12)
+        let faster: Set<String> = (input.programOverrides?.fasterMode == true && !handledByDXMTSpatial)
             ? Set(targetExes.map { $0.lowercased() }) : []
-        let sharp: Set<String> = programOverrides?.fasterMode == false
+        let sharp: Set<String> = (input.programOverrides?.fasterMode == false
+            || (input.programOverrides?.fasterMode == true && handledByDXMTSpatial))
             ? Set(targetExes.map { $0.lowercased() }) : []
         return LaunchFasterSets(games: games, faster: faster, sharp: sharp)
     }
@@ -697,22 +706,21 @@ public class Wine {
     ) async throws -> PreparedLaunch {
         reconcileIdleWineserverSync(for: bottle, programOverrides: programOverrides)
         let launcher = LauncherType.detect(from: url)
-        let fasterSets = resolveFasterModeSets(
-            url: url, launcher: launcher, programOverrides: programOverrides,
-            overridesApplyToDescendants: overridesApplyToDescendants,
-            descendantExecutables: descendantExecutables
-        )
-        await prepareLaunchRegistry(
-            bottle: bottle, gameExecutables: fasterSets.games,
-            fasterExecutables: fasterSets.faster, sharpExecutables: fasterSets.sharp,
-            importer: importer
-        )
-
         let steeredLauncher = overridesApplyToDescendants ? nil : launcher
         var programOverrides = programOverrides
         let effectiveBackend = resolveEffectiveBackend(
             bottle: bottle, programOverrides: &programOverrides,
             steeredLauncher: steeredLauncher, recommendedBackend: recommendedBackend
+        )
+        let fasterSets = resolveFasterModeSets(LaunchFasterInput(
+            url: url, launcher: launcher, programOverrides: programOverrides,
+            effectiveBackend: effectiveBackend, bottleMetalFX: bottle.settings.metalFX,
+            overridesApplyToDescendants: overridesApplyToDescendants,
+            descendantExecutables: descendantExecutables
+        ))
+        await prepareLaunchRegistry(
+            bottle: bottle, gameExecutables: fasterSets.games, fasterExecutables: fasterSets.faster,
+            sharpExecutables: fasterSets.sharp, importer: importer
         )
 
         reconcileLaunchPrerequisites(for: url, bottle: bottle, launcher: launcher)
@@ -1617,6 +1625,9 @@ public class Wine {
             seedNGXModelConfig(inBottle: bottle.url)
         } else {
             GPTKImporter.clearMetalFXBridgePlaceholder(inBottle: bottle.url)
+            if backend == .dxmt || backend == .dxmtD3D12, enabled {
+                seedNGXModelConfig(inBottle: bottle.url)
+            }
         }
     }
 

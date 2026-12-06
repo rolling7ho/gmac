@@ -44,6 +44,14 @@ public enum GmacD3D12 {
     /// What goes next to a game's executable.
     static let gameDLLs = ["d3d12.dll", "dxgi.dll"]
 
+    /// Optional 64-bit NVIDIA extension DLLs (DLSS-to-MetalFX and NVAPI) placed
+    /// beside `.dxmtD3D12` game executables when present in the staged payload.
+    static let nvidiaExtraDLLs = ["nvngx.dll", "nvapi64.dll"]
+
+    /// All DLL names that `sync` may place beside a game executable and clean up
+    /// when a game switches away from `.dxmtD3D12`.
+    static let managedGameDLLs = gameDLLs + nvidiaExtraDLLs
+
     /// Where the app carries the payload: `x64/` and `x32/` with the game's DLLs
     /// and the bridge PE, and `unix/` with the bridge's unixlib.
     public static var payloadRoot: URL? {
@@ -95,34 +103,45 @@ public enum GmacD3D12 {
         }
         let fileManager = FileManager.default
         for executable in gameExecutables {
-            let arch = (try? architecture(of: executable)) == .i386 ? "x32" : "x64"
-            let folder = executable.deletingLastPathComponent()
-            for name in gameDLLs {
-                let destination = folder.appending(path: name)
-                // Never over a game's own copy: only an absent file or one of ours.
-                if fileManager.fileExists(atPath: destination.path(percentEncoded: false)),
-                   !isGmacBuild(destination) {
-                    logger.warning("\(destination.path, privacy: .public) is the game's own; leaving it")
-                    continue
-                }
-                do {
-                    try fileManager.installFileIfContentDiffers(
-                        at: destination, from: payloadRoot.appending(path: arch).appending(path: name)
-                    )
-                } catch {
-                    logger.error("Could not place \(name, privacy: .public): \(error.localizedDescription)")
-                }
-            }
+            placeGameDLLs(for: executable, payloadRoot: payloadRoot, fileManager: fileManager)
         }
         let placed = Set(gameExecutables.map { $0.deletingLastPathComponent().standardizedFileURL })
         for executable in otherExecutables {
-            let folder = executable.deletingLastPathComponent()
-            guard !placed.contains(folder.standardizedFileURL) else { continue }
-            for name in gameDLLs {
-                let file = folder.appending(path: name)
-                guard isGmacBuild(file) else { continue }
-                try? fileManager.removeItem(at: file)
+            removeGmacDLLs(from: executable.deletingLastPathComponent(), skipping: placed, fileManager: fileManager)
+        }
+    }
+
+    private static func placeGameDLLs(for executable: URL, payloadRoot: URL, fileManager: FileManager) {
+        let arch = (try? architecture(of: executable)) == .i386 ? "x32" : "x64"
+        let folder = executable.deletingLastPathComponent()
+        let dllsToPlace = arch == "x64" ? managedGameDLLs : gameDLLs
+        for name in dllsToPlace {
+            let source = payloadRoot.appending(path: arch).appending(path: name)
+            if nvidiaExtraDLLs.contains(name),
+               !fileManager.fileExists(atPath: source.path(percentEncoded: false)) {
+                continue
             }
+            let destination = folder.appending(path: name)
+            // Never over a game's own copy: only an absent file or one of ours.
+            if fileManager.fileExists(atPath: destination.path(percentEncoded: false)),
+               !isGmacBuild(destination) {
+                logger.warning("\(destination.path, privacy: .public) is the game's own; leaving it")
+                continue
+            }
+            do {
+                try fileManager.installFileIfContentDiffers(at: destination, from: source)
+            } catch {
+                logger.error("Could not place \(name, privacy: .public): \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private static func removeGmacDLLs(from folder: URL, skipping placed: Set<URL>, fileManager: FileManager) {
+        guard !placed.contains(folder.standardizedFileURL) else { return }
+        for name in managedGameDLLs {
+            let file = folder.appending(path: name)
+            guard isGmacBuild(file) else { continue }
+            try? fileManager.removeItem(at: file)
         }
     }
 
@@ -157,11 +176,13 @@ public enum GmacD3D12 {
     }
 
     /// Whether `file` is one of this layer's DLLs: they, and nothing a game
-    /// ships, import the bridge by name (including legacy `vodkametal.dll`).
+    /// ships, import the bridge by name (including legacy `vodkametal.dll`) or
+    /// carry DXMT's `dxmt-nvngx` marker.
     static func isGmacBuild(_ file: URL) -> Bool {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
         return data.range(of: Data("\(bridgeName).dll".utf8)) != nil
             || data.range(of: Data("vodkametal.dll".utf8)) != nil
+            || data.range(of: Data("dxmt-nvngx".utf8)) != nil
     }
 
     enum Architecture: Equatable {

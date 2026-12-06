@@ -256,12 +256,19 @@ extension Wine {
             let userOverrides = SteamLauncher.userOverrides(forInstallURL: game.installURL, bottle: bottle)
             let explicitUserChoice = userOverrides?.fasterMode
             let isBottleFaster = faster.contains(game.appId)
-            let planFaster = LaunchResolver.plan(
+            let plan = LaunchResolver.plan(
                 steamAppId: game.appId,
                 userOverrides: userOverrides
-            ).overrides.fasterMode == true
+            )
+            let planFaster = plan.overrides.fasterMode == true
             let shouldUseFaster = explicitUserChoice ?? (isBottleFaster || planFaster)
-            if shouldUseFaster {
+            // When DXMT handles Faster mode via DXMT_METALFX_SPATIAL_SWAPCHAIN (67%-75% scale),
+            // keep the executable DPI-aware (2) so Wine does not stack 96 DPI 50% downscaling on top.
+            let resolvedBackend = plan.overrides.graphicsBackend ?? bottle.settings.graphicsBackend
+            let metalFXEnabled = plan.overrides.metalFX ?? bottle.settings.metalFX
+            let handledByDXMTSpatial = metalFXEnabled
+                && (resolvedBackend == .dxmt || resolvedBackend == .dxmtD3D12)
+            if shouldUseFaster, !handledByDXMTSpatial {
                 let exes = SteamLibrary.executableURLs(under: game.installURL)
                     .map { $0.lastPathComponent.lowercased() }
                 resolvedFasterExes.formUnion(exes)
