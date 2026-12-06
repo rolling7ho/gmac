@@ -46,7 +46,8 @@ final class Round6PerformanceTests {
         let dxmtEnv = Wine.constructWineEnvironment(for: bottle)
         let expectedSuffix = "/ShaderCache/\(bottleURL.lastPathComponent)/dxmt"
         #expect(dxmtEnv["DXMT_SHADER_CACHE"] == "1")
-        #expect(dxmtEnv["DXMT_SHADER_CACHE_PATH"]?.hasPrefix("Z:") == true)
+        #expect(dxmtEnv["DXMT_SHADER_CACHE_PATH"]?.hasPrefix("/") == true)
+        #expect(dxmtEnv["DXMT_SHADER_CACHE_PATH"]?.hasPrefix("Z:") == false)
         #expect(dxmtEnv["DXMT_SHADER_CACHE_PATH"]?.hasSuffix(expectedSuffix) == true)
 
         bottle.settings.graphicsBackend = .dxvk

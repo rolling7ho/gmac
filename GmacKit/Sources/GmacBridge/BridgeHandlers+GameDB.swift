@@ -42,7 +42,11 @@ extension BridgeRouter {
     func previewGameDB(params: [String: JSONValue]) throws -> JSONValue {
         let bottle = try resolveBottleForConfig(path: params["bottlePath"]?.stringValue)
         let (entry, variant) = try resolveGameDBTarget(params: params)
-        let changes = GameConfigApplicator.previewChanges(variant: variant, bottle: bottle)
+        let changes = GameConfigApplicator.previewChanges(
+            variant: variant,
+            bottle: bottle,
+            steamAppId: entry.steamAppId
+        )
         return .object([
             "entryId": .string(entry.id),
             "variantId": .string(variant.id),
@@ -54,7 +58,11 @@ extension BridgeRouter {
     func applyGameDB(params: [String: JSONValue]) throws -> JSONValue {
         let bottle = try resolveBottleForConfig(path: params["bottlePath"]?.stringValue)
         let (entry, variant) = try resolveGameDBTarget(params: params)
-        let changes = GameConfigApplicator.previewChanges(variant: variant, bottle: bottle)
+        let changes = GameConfigApplicator.previewChanges(
+            variant: variant,
+            bottle: bottle,
+            steamAppId: entry.steamAppId
+        )
         _ = try GameConfigApplicator.apply(entry: entry, variant: variant, to: bottle)
         bottle.saveBottleSettings()
         return .object([

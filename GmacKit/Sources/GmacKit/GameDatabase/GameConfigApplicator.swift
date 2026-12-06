@@ -125,18 +125,17 @@ public enum GameConfigApplicator {
         }
 
         // 3. Apply variant settings to bottle
-        applyVariantSettings(variant.settings, to: bottle)
+        applyVariantSettings(variant.settings, steamAppId: entry.steamAppId, to: bottle)
 
         // 4. Apply DLL overrides (deduplicate by DLL name, prefer variant value)
         if let overrides = variant.dllOverrides, !overrides.isEmpty {
             applyDLLOverrides(overrides, to: bottle)
         }
 
-        // 5. Apply custom environment variables
-        // Store in bottle.settings for the bottleUser layer of EnvironmentBuilder.
-        // Note: The EnvironmentBuilder already handles env vars from variant.environmentVariables
-        // at launch time when the applicator stores them. For now, env vars are recorded
-        // in the snapshot for reference but applied through the existing cascade.
+        // 5. Apply custom environment variables to bottle.settings for the bottleUser layer
+        if let envVars = variant.environmentVariables, !envVars.isEmpty {
+            applyEnvironmentVariables(envVars, to: bottle)
+        }
 
         // 6. Save snapshot to bottle directory
         try GameConfigSnapshot.save(snapshot, to: bottle.url)
@@ -211,7 +210,8 @@ public enum GameConfigApplicator {
     @MainActor
     public static func previewChanges(
         variant: GameConfigVariant,
-        bottle: Bottle
+        bottle: Bottle,
+        steamAppId: Int? = nil
     ) -> [ConfigChange] {
         var changes: [ConfigChange] = []
         let settings = variant.settings
@@ -244,6 +244,36 @@ public enum GameConfigApplicator {
                 currentValue: bottle.settings.dxvkAsync ? "Enabled" : "Disabled",
                 newValue: dxvkAsync ? "Enabled" : "Disabled"
             ))
+        }
+
+        if let metalFX = settings.metalFX, metalFX != bottle.settings.metalFX {
+            changes.append(ConfigChange(
+                category: "Graphics",
+                settingName: "MetalFX Upscaling",
+                currentValue: bottle.settings.metalFX ? "Enabled" : "Disabled",
+                newValue: metalFX ? "Enabled" : "Disabled"
+            ))
+        }
+
+        if let metal4Enabled = settings.metal4Enabled, metal4Enabled != bottle.settings.metal4Enabled {
+            changes.append(ConfigChange(
+                category: "Graphics",
+                settingName: "Metal 4 Backend",
+                currentValue: bottle.settings.metal4Enabled ? "Enabled" : "Disabled",
+                newValue: metal4Enabled ? "Enabled" : "Disabled"
+            ))
+        }
+
+        if let fasterMode = settings.fasterMode, let steamAppId {
+            let currentlyFaster = bottle.settings.fasterSteamApps.contains(steamAppId)
+            if fasterMode != currentlyFaster {
+                changes.append(ConfigChange(
+                    category: "Performance",
+                    settingName: "Faster Mode (Half Resolution)",
+                    currentValue: currentlyFaster ? "Enabled" : "Disabled",
+                    newValue: fasterMode ? "Enabled" : "Disabled"
+                ))
+            }
         }
 
         // Performance settings
@@ -309,10 +339,12 @@ public enum GameConfigApplicator {
         // Environment variables
         if let envVars = variant.environmentVariables, !envVars.isEmpty {
             for (key, value) in envVars.sorted(by: { $0.key < $1.key }) {
+                let current = bottle.settings.environmentVariables[key]
+                guard current != value else { continue }
                 changes.append(ConfigChange(
                     category: "Environment Variables",
                     settingName: key,
-                    currentValue: "(not set)",
+                    currentValue: current ?? "(not set)",
                     newValue: value
                 ))
             }
@@ -334,12 +366,18 @@ public enum GameConfigApplicator {
     }
 
     // swiftlint:enable cyclomatic_complexity function_body_length
+}
 
+private extension GameConfigApplicator {
     // MARK: - Private Helpers
 
     /// Applies variant settings to the bottle's settings.
     @MainActor
-    private static func applyVariantSettings(_ settings: GameConfigVariantSettings, to bottle: Bottle) {
+    static func applyVariantSettings(
+        _ settings: GameConfigVariantSettings,
+        steamAppId: Int?,
+        to bottle: Bottle
+    ) {
         // `dxvk` is the legacy backend switch: its setter maps `false` back to
         // Recommended, so applying it after an explicit backend undid the
         // backend. An explicit backend wins; `dxvk` only speaks when there is
@@ -365,11 +403,37 @@ public enum GameConfigApplicator {
         if let avxEnabled = settings.avxEnabled {
             bottle.settings.avxEnabled = avxEnabled
         }
+
+        if let metalFX = settings.metalFX {
+            bottle.settings.metalFX = metalFX
+        }
+
+        if let metal4Enabled = settings.metal4Enabled {
+            bottle.settings.metal4Enabled = metal4Enabled
+        }
+
+        if let fasterMode = settings.fasterMode, let steamAppId {
+            if fasterMode {
+                bottle.settings.fasterSteamApps.insert(steamAppId)
+            } else {
+                bottle.settings.fasterSteamApps.remove(steamAppId)
+            }
+        }
+    }
+
+    /// Merges variant environment variables into the bottle's custom environment variables.
+    @MainActor
+    static func applyEnvironmentVariables(_ envVars: [String: String], to bottle: Bottle) {
+        var updated = bottle.settings.environmentVariables
+        for (key, value) in envVars where Wine.isValidEnvKey(key) {
+            updated[key] = value
+        }
+        bottle.settings.environmentVariables = updated
     }
 
     /// Appends DLL overrides to the bottle, deduplicating by DLL name (variant value wins).
     @MainActor
-    private static func applyDLLOverrides(_ overrides: [DLLOverrideEntry], to bottle: Bottle) {
+    static func applyDLLOverrides(_ overrides: [DLLOverrideEntry], to bottle: Bottle) {
         var existingByName: [String: Int] = [:]
         for (index, entry) in bottle.settings.dllOverrides.enumerated() {
             existingByName[entry.dllName] = index
@@ -391,7 +455,7 @@ public enum GameConfigApplicator {
     }
 
     /// Returns a human-readable description of an EnhancedSync value.
-    private static func describeEnhancedSync(_ sync: EnhancedSync) -> String {
+    static func describeEnhancedSync(_ sync: EnhancedSync) -> String {
         switch sync {
         case .none:
             "None"

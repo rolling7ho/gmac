@@ -60,15 +60,24 @@ public enum GraphicsAPIDetector {
 
     /// The backend Automatic should use for `api`.
     ///
-    /// - Parameter d3dMetalAvailable: Whether Apple's D3DMetal is deployed.
+    /// - Parameters:
+    ///   - api: The newest graphics API imported by the game's executables.
+    ///   - d3dMetalAvailable: Whether Apple's D3DMetal is deployed.
+    ///   - dxmtAvailable: Whether the runtime bundles a native DXMT payload.
     /// - Returns: `nil` when the bottle's recommended backend is already right.
-    public static func backend(for api: GraphicsAPI, d3dMetalAvailable: Bool) -> GraphicsBackend? {
+    public static func backend(
+        for api: GraphicsAPI,
+        d3dMetalAvailable: Bool,
+        dxmtAvailable: Bool = false
+    ) -> GraphicsBackend? {
         switch api {
         case .d3d12:
             // Without D3DMetal, Wine's own d3d12 (vkd3d over MoltenVK) needs Wine's dxgi.
             d3dMetalAvailable ? .d3dMetal : .wined3d
         case .d3d11, .d3d10:
-            nil
+            // When D3DMetal is absent and native DXMT is installed, select DXMT directly
+            // for DirectX 10/11 titles instead of falling back to DXVK.
+            (!d3dMetalAvailable && dxmtAvailable) ? .dxmt : nil
         case .d3d9, .vulkan, .openGL:
             // DXMT and D3DMetal have no D3D9, and this runtime's DXVK has none either.
             // Wine's own path renders these without a replaced dxgi in the way.

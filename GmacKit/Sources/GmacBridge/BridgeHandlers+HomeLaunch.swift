@@ -218,7 +218,12 @@ extension BridgeRouter {
     @MainActor
     private func startProgramUntilSpawned(program: Program, args: [String], bottle: Bottle) async throws {
         let env = program.generateEnvironment()
-        let overrides = program.settings.overrides
+        let plan = LaunchResolver.plan(programURL: program.url, userOverrides: program.settings.overrides)
+        let autoOverrides = LauncherType.detect(from: program.url) == nil
+            ? SteamLauncher.automaticBackend(for: plan.overrides, executables: [program.url], bottle: bottle)
+            : plan.overrides
+        let overrides: ProgramOverrides? = autoOverrides.isEmpty ? program.settings.overrides : autoOverrides
+        let mergedArgs = plan.launchArguments + args
         let programSettings = program.settings
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             let gate = LaunchSpawnGate(continuation)
@@ -226,11 +231,13 @@ extension BridgeRouter {
                 do {
                     _ = try await Wine.runProgram(
                         at: program.url,
-                        args: args,
+                        args: mergedArgs,
                         bottle: bottle,
                         environment: env,
                         programOverrides: overrides,
                         programSettings: programSettings,
+                        gameProfileEnvironment: plan.gameProfileEnvironment,
+                        descendantLaunchers: plan.startsLaunchers,
                         onStarted: {
                             gate.resume(.success(()))
                         }

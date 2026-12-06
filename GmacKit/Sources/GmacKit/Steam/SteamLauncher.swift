@@ -124,28 +124,6 @@ public enum SteamLauncher {
         }
     }
 
-    /// The plan's overrides, with a translation layer picked for the game's
-    /// graphics API when the bottle is on Automatic and nothing chose one.
-    ///
-    /// Like CrossOver's Auto: a DirectX 12 game gets D3DMetal, a DirectX 9,
-    /// OpenGL or Vulkan one Wine's own renderer, and DirectX 11 the bottle's
-    /// recommended layer.
-    @MainActor
-    static func automaticBackend(for plan: LaunchPlan, installURL: URL?, bottle: Bottle) -> ProgramOverrides {
-        var overrides = plan.overrides
-        guard overrides.graphicsBackend == nil, bottle.settings.graphicsBackend == .recommended,
-              let installURL
-        else { return overrides }
-        let listed = Set(plan.gameExecutables.map { $0.lowercased() })
-        let all = SteamLibrary.executableURLs(under: installURL)
-        let scanned = listed.isEmpty ? all : all.filter { listed.contains($0.lastPathComponent.lowercased()) }
-        guard let api = GraphicsAPIDetector.detect(executables: scanned.isEmpty ? all : scanned),
-              let backend = GraphicsAPIDetector.backend(for: api, d3dMetalAvailable: GPTKImporter.isDeployed())
-        else { return overrides }
-        overrides.graphicsBackend = backend
-        return overrides
-    }
-
     /// The executables and overrides of each installed game that needs its
     /// own: a GameDB preset, the user's overrides, or a layer Automatic picks
     /// for its graphics API. Games the bottle's setting already suits are left
