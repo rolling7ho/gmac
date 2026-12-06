@@ -235,6 +235,13 @@ extension Wine {
                 let dxvkCacheDir = dxvkStateCacheDirectory(for: bottle)
                 result["DXVK_STATE_CACHE_PATH"] = "Z:\(dxvkCacheDir.path(percentEncoded: false))"
             }
+            if result["DXMT_SHADER_CACHE_PATH"] == nil {
+                // DXMT's ShaderCache, BinaryArchive, and Metal framework cache require a POSIX path starting with '/'.
+                // Populate unconditionally when caching is enabled so launcher child processes using GmacD3D12 or DXMT
+                // inherit the bottle cache directory even when the bottle default backend is D3DMetal.
+                let dxmtCacheDir = dxmtShaderCacheDirectory(for: bottle)
+                result["DXMT_SHADER_CACHE_PATH"] = dxmtCacheDir.path(percentEncoded: false)
+            }
             if programOverrides?.graphicsBackend == .dxvk, result["DXVK_STATE_CACHE"] == nil {
                 result["DXVK_STATE_CACHE"] = "1"
             }
@@ -245,11 +252,6 @@ extension Wine {
         if effectiveShaderCache, result["DXMT_SHADER_CACHE"] == "1" || programUsesDXMT {
             if result["DXMT_SHADER_CACHE"] == nil || programOverrides?.shaderCacheEnabled == true {
                 result["DXMT_SHADER_CACHE"] = "1"
-            }
-            if result["DXMT_SHADER_CACHE_PATH"] == nil {
-                // DXMT's ShaderCache requires a POSIX path starting with '/' (not 'Z:/...').
-                let dxmtCacheDir = dxmtShaderCacheDirectory(for: bottle)
-                result["DXMT_SHADER_CACHE_PATH"] = dxmtCacheDir.path(percentEncoded: false)
             }
         }
 

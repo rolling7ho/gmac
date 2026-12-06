@@ -28,7 +28,7 @@ for bits in 64 32; do
         SETUP_PIDS+=($!)
     fi
 done
-for pid in "${SETUP_PIDS[@]}"; do
+for pid in ${SETUP_PIDS[@]+"${SETUP_PIDS[@]}"}; do
     wait "$pid"
 done
 
