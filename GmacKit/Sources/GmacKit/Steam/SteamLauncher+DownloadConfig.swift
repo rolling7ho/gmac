@@ -26,20 +26,40 @@ public extension SteamLauncher {
         ""
     ].joined(separator: "\n")
 
-    /// Writes `steam_dev.cfg` to optimize CDN download throughput under Wine when absent.
+    private static let managedDownloadConfigNoIPv6 = [
+        "@nClientDownloadEnableHTTP2PlatformWindows 0",
+        "@fDownloadRateImprovementToAddAnotherConnection 1.0",
+        "@cMaxInitialDownloadSources 15",
+        "@nClientEnableIPv6ForHTTPPlatformWindows 0",
+        "@bDisableDualStackDownloads 1",
+        ""
+    ].joined(separator: "\n")
+
+    /// Writes `steam_dev.cfg` to optimize CDN download throughput under Wine when absent,
+    /// and updates Gmac-managed IPv6 flags without overwriting user-customized files.
     ///
     /// Disables HTTP/2 download transport (known to bottleneck under Wine/WinHTTP) and
-    /// allows Steam to ramp immediately up to 15 parallel CDN connections without
-    /// overwriting any user-customized `steam_dev.cfg`.
-    static func ensureDownloadConfig(steamRoot: URL) {
+    /// allows Steam to ramp immediately up to 15 parallel CDN connections. When
+    /// `disableIPv6` is `true`, disables IPv6 HTTP transport and dual-stack downloads
+    /// to avoid stalls on networks that blackhole IPv6.
+    static func ensureDownloadConfig(steamRoot: URL, disableIPv6: Bool = false) {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: steamRoot.path(percentEncoded: false)) else {
             return
         }
+        let targetConfig = disableIPv6 ? managedDownloadConfigNoIPv6 : managedDownloadConfig
         let configURL = steamRoot.appending(path: "steam_dev.cfg")
-        guard !fileManager.fileExists(atPath: configURL.path(percentEncoded: false)) else {
+        let configPath = configURL.path(percentEncoded: false)
+        if !fileManager.fileExists(atPath: configPath) {
+            try? Data(targetConfig.utf8).write(to: configURL, options: .atomic)
             return
         }
-        try? Data(managedDownloadConfig.utf8).write(to: configURL, options: .atomic)
+        guard let existing = try? String(contentsOf: configURL, encoding: .utf8),
+              existing == managedDownloadConfig || existing == managedDownloadConfigNoIPv6,
+              existing != targetConfig
+        else {
+            return
+        }
+        try? Data(targetConfig.utf8).write(to: configURL, options: .atomic)
     }
 }

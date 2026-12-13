@@ -214,4 +214,24 @@ public extension Wine {
             )
         }
     }
+
+    /// Force-terminates processes matching each Windows executable image name via
+    /// `taskkill.exe /IM <name> /F`.
+    @MainActor
+    static func forceKillProcesses(named imageNames: [String], bottle: Bottle) async {
+        for imageName in imageNames where !imageName.isEmpty {
+            do {
+                _ = try await runWineWithBottle(
+                    ["taskkill.exe", "/IM", imageName, "/F"],
+                    bottle: bottle,
+                    createsLogFile: false
+                )
+                processLogger.info("Sent force kill to Windows image '\(imageName)'")
+            } catch {
+                processLogger.debug(
+                    "Force kill for '\(imageName)' finished with error: \(error.localizedDescription)"
+                )
+            }
+        }
+    }
 }

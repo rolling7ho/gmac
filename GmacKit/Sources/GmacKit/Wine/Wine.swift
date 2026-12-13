@@ -598,12 +598,13 @@ public class Wine {
     private static func reconcileLaunchPrerequisites(
         for url: URL,
         bottle: Bottle,
-        launcher: LauncherType?
+        launcher: LauncherType?,
+        disableSteamIPv6: Bool = false
     ) {
         WineUserProfile.reconcile(bottleURL: bottle.url)
         if launcher == .steam {
             let steamRoot = SteamLibrary.detectInstall(bottleURL: bottle.url) ?? url.deletingLastPathComponent()
-            SteamLauncher.ensureDownloadConfig(steamRoot: steamRoot)
+            SteamLauncher.ensureDownloadConfig(steamRoot: steamRoot, disableIPv6: disableSteamIPv6)
         }
     }
 
@@ -691,6 +692,16 @@ public class Wine {
             || (overridesApplyToDescendants && launcher != nil) || launcherRequiresDXVK
     }
 
+    private static func resolveDisableSteamIPv6(
+        launcher: LauncherType?,
+        override disableSteamIPv6: Bool?
+    ) async -> Bool {
+        if let disableSteamIPv6 {
+            return disableSteamIPv6
+        }
+        return launcher == .steam ? await HostIPv6Probe.isIPv6BlackholedAsync() : false
+    }
+
     @MainActor
     static func prepareProgramLaunch(
         at url: URL, args: [String] = [], bottle: Bottle, environment: [String: String] = [:],
@@ -701,11 +712,13 @@ public class Wine {
         descendantLaunchers: [LauncherType] = [],
         recommendedBackend: GraphicsBackend = GraphicsBackendResolver.resolve(),
         builtinD3D12IsD3DMetal: Bool = GPTKImporter.isDeployed(),
+        disableSteamIPv6: Bool? = nil,
         overrideWriter: DLLOverrideWriter = { try await syncDLLOverrides(bottle: $0, scopes: $1) },
         importer: RegistryImporter? = nil
     ) async throws -> PreparedLaunch {
         reconcileIdleWineserverSync(for: bottle, programOverrides: programOverrides)
         let launcher = LauncherType.detect(from: url)
+        let disableIPv6 = await resolveDisableSteamIPv6(launcher: launcher, override: disableSteamIPv6)
         let steeredLauncher = overridesApplyToDescendants ? nil : launcher
         var programOverrides = programOverrides
         let effectiveBackend = resolveEffectiveBackend(
@@ -722,8 +735,7 @@ public class Wine {
             bottle: bottle, gameExecutables: fasterSets.games, fasterExecutables: fasterSets.faster,
             sharpExecutables: fasterSets.sharp, importer: importer
         )
-
-        reconcileLaunchPrerequisites(for: url, bottle: bottle, launcher: launcher)
+        reconcileLaunchPrerequisites(for: url, bottle: bottle, launcher: launcher, disableSteamIPv6: disableIPv6)
         try prepareBackendPrefix(effectiveBackend, bottle: bottle)
         syncGmacD3D12(bottle: bottle, launched: url, backend: effectiveBackend)
 
@@ -734,13 +746,10 @@ public class Wine {
             backend: steeredLauncher == nil ? effectiveBackend : gamesBackend,
             metalFXOverride: steeredLauncher == nil ? programOverrides?.metalFX : nil
         )
-
         if needsDXVKDeployment(
             effectiveBackend: effectiveBackend, programOverrides: programOverrides,
             overridesApplyToDescendants: overridesApplyToDescendants, launcher: launcher, bottle: bottle
-        ) {
-            try enableDXVK(bottle: bottle)
-        }
+        ) { try enableDXVK(bottle: bottle) }
 
         var wineEnvironment = constructWineEnvironment(
             for: bottle, environment: environment, programOverrides: programOverrides,
@@ -754,17 +763,18 @@ public class Wine {
             recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
             writer: overrideWriter
         )
-        return PreparedLaunch(
-            environment: wineEnvironment,
-            arguments: launchArguments(for: url, args: args, programOverrides: programOverrides)
+        let launchArgs = launchArguments(
+            for: url, args: args, programOverrides: programOverrides, disableSteamIPv6: disableIPv6
         )
+        return PreparedLaunch(environment: wineEnvironment, arguments: launchArgs)
     }
 
     /// The `wine64` arguments for a launch, with an optional per-program virtual desktop.
     static func launchArguments(
-        for url: URL, args: [String], programOverrides: ProgramOverrides?
+        for url: URL, args: [String], programOverrides: ProgramOverrides?,
+        disableSteamIPv6: Bool = false
     ) -> [String] {
-        let args = SteamLauncher.clientArguments(for: url, args: args)
+        let args = SteamLauncher.clientArguments(for: url, args: args, disableIPv6: disableSteamIPv6)
         guard let overrides = programOverrides,
               let vdEnabled = overrides.virtualDesktopEnabled, vdEnabled
         else {

@@ -23,18 +23,26 @@ extension Wine {
     /// wineserver may not yet have flushed `user.reg` to disk.
     @MainActor static var recentImportedScopes: [URL: [String: (overrides: [String: String], at: Date)]] = [:]
 
+    /// Clears the short-lived memoized override scope cache for `bottleURL`.
+    @MainActor
+    public static func invalidateRecentImportedScopes(for bottleURL: URL) {
+        recentImportedScopes.removeValue(forKey: bottleURL)
+        recentImportedScopes.removeValue(forKey: bottleURL.standardizedFileURL)
+    }
+
     @MainActor
     static func recordImportedScopes(
         _ parsed: [(key: String, overrides: [String: String])],
         bottle: Bottle
     ) {
         let now = Date()
-        var bottleScopes = recentImportedScopes[bottle.url] ?? [:]
+        let key = bottle.url.standardizedFileURL
+        var bottleScopes = recentImportedScopes[key] ?? [:]
         for scope in parsed {
             let expected = normalizedOverrides(scope.overrides)
             bottleScopes[scope.key.lowercased()] = (expected, now)
         }
-        recentImportedScopes[bottle.url] = bottleScopes
+        recentImportedScopes[key] = bottleScopes
     }
 
     /// Whether the registry already holds `document`, so a launch can skip the
@@ -50,10 +58,11 @@ extension Wine {
         _ document: String, scopes: [(key: String, overrides: [String: String])], bottle: Bottle
     ) -> Bool {
         let now = Date()
-        let recent = (recentImportedScopes[bottle.url] ?? [:]).filter {
+        let key = bottle.url.standardizedFileURL
+        let recent = (recentImportedScopes[key] ?? [:]).filter {
             now.timeIntervalSince($0.value.at) < 60
         }
-        recentImportedScopes[bottle.url] = recent.isEmpty ? nil : recent
+        recentImportedScopes[key] = recent.isEmpty ? nil : recent
 
         var current: [String: [String: String]]?
         return scopes.allSatisfy { scope in

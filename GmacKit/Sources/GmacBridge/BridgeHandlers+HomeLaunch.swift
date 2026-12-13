@@ -38,7 +38,7 @@ extension BridgeRouter {
         }
 
         let steamHostPIDs = await SteamLauncher.hostSteamProcessIDs().steam
-        let steamAlreadyUp = !steamHostPIDs.isEmpty
+        let steamAlreadyUp = await SteamLauncher.isClientRunning(bottle: bottle, hostSteamPIDs: steamHostPIDs)
         emitLaunchProgress(
             requestID: requestID,
             stage: steamAlreadyUp ? "launching_game" : "starting_steam",
@@ -136,7 +136,10 @@ extension BridgeRouter {
         }
 
         SteamLaunchTracker.shared.markLaunching(bottlePath: bottleKey)
-        SteamLauncher.ensureDownloadConfig(steamRoot: program.url.deletingLastPathComponent())
+        let disableIPv6 = await HostIPv6Probe.isIPv6BlackholedAsync()
+        SteamLauncher.ensureDownloadConfig(
+            steamRoot: program.url.deletingLastPathComponent(), disableIPv6: disableIPv6
+        )
         let wineActive = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url) == true
         emitLaunchProgress(
             requestID: requestID,
