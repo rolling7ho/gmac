@@ -90,8 +90,11 @@ extension BridgeRouter {
         }
         for bottle in bottles {
             await MainActor.run {
-                Wine.killBottle(bottle: bottle)
+                let canonical = Self.canonicalBottlePath(bottle.url)
+                SteamLaunchTracker.shared.clearLaunching(bottlePath: canonical)
+                SteamLaunchTracker.shared.clearPrewarmed(bottlePath: canonical)
             }
+            await Wine.stopBottleGracefully(bottle: bottle)
         }
 
         await Task.detached(priority: .utility) {
@@ -223,12 +226,15 @@ extension BridgeRouter {
     }
 
     @MainActor
-    func killAllBottles() -> JSONValue {
+    func killAllBottles() async -> JSONValue {
         var bottlesList = BottleData()
         let bottles = bottlesList.loadBottles().filter(\.isAvailable)
         var stoppedCount = 0
         for bottle in bottles {
-            Wine.killBottle(bottle: bottle)
+            let canonical = Self.canonicalBottlePath(bottle.url)
+            SteamLaunchTracker.shared.clearLaunching(bottlePath: canonical)
+            SteamLaunchTracker.shared.clearPrewarmed(bottlePath: canonical)
+            await Wine.stopBottleGracefully(bottle: bottle)
             stoppedCount += 1
         }
         return .object(["stoppedCount": .int(stoppedCount)])

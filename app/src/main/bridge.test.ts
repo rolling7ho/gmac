@@ -6,8 +6,10 @@ import { describe, it } from 'node:test'
 import { GmacBridgeClient, LONG_RUNNING_METHODS } from './bridge.ts'
 
 describe('GmacBridgeClient protocol and lifecycle invariants', () => {
-  it('classifies audio.test as long-running', () => {
+  it('classifies long-running RPC methods including bottle teardown', () => {
     assert.equal(LONG_RUNNING_METHODS.has('audio.test'), true)
+    assert.equal(LONG_RUNNING_METHODS.has('bottles.killBottle'), true)
+    assert.equal(LONG_RUNNING_METHODS.has('bottles.killAll'), true)
   })
 
   it('rejects cleanly on immediate exit/EPIPE without crashing and prevents respawn after dispose', async () => {

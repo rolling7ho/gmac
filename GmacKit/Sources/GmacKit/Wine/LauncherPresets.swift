@@ -316,6 +316,28 @@ public enum LauncherType: String, Codable, CaseIterable, Sendable, Identifiable 
         }
     }
 
+    /// Background Windows service executables started alongside this launcher
+    /// that may linger after the launcher UI exits.
+    public var backgroundServiceExecutables: [String] {
+        switch self {
+        case .rockstar:
+            ["RockstarService.exe"]
+        case .steam, .epicGames, .eaApp, .battleNet, .ubisoft, .paradox:
+            []
+        }
+    }
+
+    /// Launcher executables that flush state such as cloud saves on exit and
+    /// should be granted a bounded grace period before forced termination.
+    public var gracefulExitExecutables: [String] {
+        switch self {
+        case .rockstar:
+            ["Launcher.exe"]
+        case .steam, .epicGames, .eaApp, .battleNet, .ubisoft, .paradox:
+            []
+        }
+    }
+
     /// Whether `url` is an executable of any launcher's
     /// ``openGLRendererExecutables``.
     static func rendersOnOpenGL(_ url: URL) -> Bool {

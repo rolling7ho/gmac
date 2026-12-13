@@ -100,14 +100,13 @@ public enum SteamLauncher {
         return Task {
             try await Wine.prepareBottlePrefix(bottle: bottle)
             await Wine.syncAudioRegistry(bottle: bottle)
-            if !clientIsRunning {
-                let running = await hostSteamPIDs()
-                await startClientIfNeeded(
-                    isRunning: { await isClientRunning(bottle: bottle, hostSteamPIDs: running) },
-                    start: { startClient(steamExe: steamExe, bottle: bottle) },
-                    hasStarted: { await !hostSteamPIDs().subtracting(running).isEmpty }
-                )
-            }
+            await prepareClientAndLaunchersForGame(
+                steamRoot: steamRoot,
+                steamExe: steamExe,
+                bottle: bottle,
+                clientIsRunning: clientIsRunning,
+                chainedLaunchers: plan.startsLaunchers
+            )
             return try await Wine.runProgram(
                 at: steamExe, args: mergedArgs, bottle: bottle,
                 programOverrides: overrides,
@@ -160,7 +159,8 @@ public enum SteamLauncher {
     static func clientArguments(
         for url: URL,
         args: [String],
-        fastBootstrap: Bool? = nil
+        fastBootstrap: Bool? = nil,
+        disableIPv6: Bool = false
     ) -> [String] {
         guard url.lastPathComponent.lowercased() == "steam.exe", !args.contains("-shutdown") else {
             return args
@@ -172,6 +172,9 @@ public enum SteamLauncher {
         }
         if !lowerArgs.contains("-no-cef-sandbox"), !lowerArgs.contains("-cef-disable-sandbox") {
             prefix.append("-no-cef-sandbox")
+        }
+        if disableIPv6, !lowerArgs.contains("-noipv6") {
+            prefix.append("-noipv6")
         }
 
         let skipBootstrap = fastBootstrap ?? canSkipBootstrap(steamRoot: url.deletingLastPathComponent())

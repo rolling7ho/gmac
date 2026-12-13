@@ -17,6 +17,8 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 25_000
 const LONG_REQUEST_TIMEOUT_MS = 180_000
 export const LONG_RUNNING_METHODS = new Set([
   'home.launch',
+  'bottles.killBottle',
+  'bottles.killAll',
   'engine.install',
   'gptk.install',
   'toolkit.install',

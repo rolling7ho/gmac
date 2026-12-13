@@ -55,9 +55,12 @@ extension BridgeRouter {
     }
 
     @MainActor
-    func killSingleBottle(params: [String: JSONValue]) throws -> JSONValue {
+    func killSingleBottle(params: [String: JSONValue]) async throws -> JSONValue {
         let bottle = try resolveBottleForConfig(path: params["path"]?.stringValue)
-        Wine.killBottle(bottle: bottle)
+        let canonical = Self.canonicalBottlePath(bottle.url)
+        SteamLaunchTracker.shared.clearLaunching(bottlePath: canonical)
+        SteamLaunchTracker.shared.clearPrewarmed(bottlePath: canonical)
+        await Wine.stopBottleGracefully(bottle: bottle)
         return .object(["killed": .bool(true)])
     }
 
