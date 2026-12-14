@@ -30,6 +30,11 @@ extension BridgeRouter {
             SteamInstaller.steamBottle(in: bottles) ?? bottles.first
         }
         guard let bottle = targetBottle else {
+            if HostIPv6Probe.cachedIsIPv6Blackholed() == nil {
+                Task.detached(priority: .utility) {
+                    _ = await HostIPv6Probe.isIPv6BlackholedAsync()
+                }
+            }
             return .object(["prewarmed": .bool(false), "reason": .string("no_bottle")])
         }
 
@@ -39,16 +44,25 @@ extension BridgeRouter {
               !tracker.isPrewarming(bottlePath: canonical),
               HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url) != true
         else {
+            if HostIPv6Probe.cachedIsIPv6Blackholed() == nil {
+                Task.detached(priority: .utility) {
+                    _ = await HostIPv6Probe.isIPv6BlackholedAsync()
+                }
+            }
             return .object(["prewarmed": .bool(false), "reason": .string("already_active")])
         }
 
         let bottleURL = bottle.url
-        let prewarmEnv = Wine.prewarmEnvironment(for: bottle)
+        let disableIPv6 = await HostIPv6Probe.isIPv6BlackholedAsync()
+        let prewarmEnv = Wine.prewarmEnvironment(for: bottle, disableIPv6: disableIPv6)
         let task = Task.detached(priority: .utility) {
             Wine.prewarmPrefix(at: bottleURL, environment: prewarmEnv)
         }
         tracker.beginPrewarm(bottlePath: canonical, task: task)
         let succeeded = await task.value
+        if succeeded {
+            Wine.recordWineserverIPv6State(for: bottleURL, disabled: disableIPv6)
+        }
         let userExes = HostProcessInspector.runningUserWineExeCount(inBottleAt: bottleURL, maxAge: 0)
         tracker.endPrewarm(
             bottlePath: canonical,

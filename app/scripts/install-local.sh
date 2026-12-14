@@ -24,7 +24,7 @@ copy_tree() {
   cp -cR "$1" "$2" 2>/dev/null || cp -R "$1" "$2"
 }
 
-echo "Building release GmacBridge, GmacCmd, and Electron bundle in parallel..."
+echo "Building release GmacBridge, GmacCmd, Electron bundle, and IPv6 shim in parallel..."
 (
   swift build -c release --package-path "$REPO_ROOT/GmacKit" --product gmac-bridge
   swift build -c release --package-path "$REPO_ROOT/GmacKit" --product GmacCmd
@@ -38,9 +38,13 @@ SWIFT_PID=$!
 ) &
 NODE_PID=$!
 
+"$REPO_ROOT/scripts/build-noipv6-shim.sh" "$REPO_ROOT/build/noipv6-shim/libgmac-noipv6.dylib" &
+SHIM_PID=$!
+
 BUILD_FAIL=0
 wait "$SWIFT_PID" || BUILD_FAIL=1
 wait "$NODE_PID" || BUILD_FAIL=1
+wait "$SHIM_PID" || BUILD_FAIL=1
 if [ "$BUILD_FAIL" -ne 0 ]; then
   exit 1
 fi
@@ -81,6 +85,13 @@ chmod +x "$TMP_APP/Contents/Resources/GmacCmd"
 if [ -d "$BRIDGE_DIR/GmacKit_GmacKit.bundle" ]; then
   copy_tree "$BRIDGE_DIR/GmacKit_GmacKit.bundle" "$TMP_APP/Contents/Resources/GmacKit_GmacKit.bundle"
 fi
+
+NOIPV6_SHIM="$REPO_ROOT/build/noipv6-shim/libgmac-noipv6.dylib"
+if [ ! -f "$NOIPV6_SHIM" ]; then
+  echo "libgmac-noipv6.dylib not found at $NOIPV6_SHIM" >&2
+  exit 1
+fi
+cp "$NOIPV6_SHIM" "$TMP_APP/Contents/Resources/libgmac-noipv6.dylib"
 
 # Gmac's DirectX 12 layer, staged by scripts/build-gmac-d3d12.sh. Without it
 # the games that would use it run on D3DMetal.
