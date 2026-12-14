@@ -178,14 +178,14 @@ public extension Wine {
 
         if policy.requestSteamShutdown,
            await actions.hasRunningWineserver(),
-           (await actions.runningUserExes()).contains("steam.exe") {
+           await actions.runningUserExes().contains("steam.exe") {
             actions.requestSteamShutdown()
             let clock = ContinuousClock()
             let steamDeadline = clock.now.advanced(by: steamGraceTimeout)
             while clock.now < steamDeadline {
                 try? await Task.sleep(for: pollInterval)
                 guard await actions.hasRunningWineserver() else { break }
-                if !(await actions.runningUserExes()).contains("steam.exe") {
+                if await !actions.runningUserExes().contains("steam.exe") {
                     break
                 }
             }

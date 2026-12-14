@@ -310,7 +310,8 @@ public enum GPUDetection {
         defer { IOObjectRelease(service) }
         guard let prop = IORegistryEntryCreateCFProperty(
             service, "gpu-core-count" as CFString, kCFAllocatorDefault, 0
-        )?.takeRetainedValue() else {
+        )?.takeRetainedValue()
+        else {
             return nil
         }
         if let number = prop as? NSNumber {
