@@ -193,7 +193,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
   const lastSteamRefreshRef = useRef(0)
   const lastSummaryRefreshRef = useRef(0)
   const liveStatusInFlightRef = useRef(false)
-  const isWindowActiveRef = useRef(!document.hidden)
+  const isWindowActiveRef = useRef(!document.hidden && document.hasFocus())
   const steamBottlePathRef = useRef<string | null>(null)
   const isMountedRef = useRef(true)
 
@@ -358,7 +358,13 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         stopSteamPolling()
         return
       }
-      if (document.hidden) {
+      if (Date.now() - startedAt >= 90_000) {
+        stopSteamPolling()
+        setLaunchingId((current) => (current === config.id ? null : current))
+        setLaunchProgress((current) => (current?.id === config.id ? null : current))
+        return
+      }
+      if (document.hidden || !isWindowActiveRef.current) {
         return
       }
       void window.gmac
@@ -1043,12 +1049,32 @@ export function Home({ onOpenOnboarding }: HomeProps) {
     if (isMockMode || !window.gmac) {
       return
     }
-    void refreshLiveStatus()
-    const pollTimer = window.setInterval(() => {
-      if (!document.hidden && isWindowActiveRef.current) {
-        void refreshLiveStatus()
+    let pollTimer: number | null = null
+    const stopPollTimer = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer)
+        pollTimer = null
       }
-    }, 3000)
+    }
+    const syncPollTimer = () => {
+      if (document.hidden || !isWindowActiveRef.current) {
+        stopPollTimer()
+        return
+      }
+      if (pollTimer === null) {
+        pollTimer = window.setInterval(() => {
+          if (!document.hidden && isWindowActiveRef.current) {
+            void refreshLiveStatus()
+          } else {
+            stopPollTimer()
+          }
+        }, 3000)
+      }
+    }
+    if (!document.hidden && isWindowActiveRef.current) {
+      void refreshLiveStatus()
+    }
+    syncPollTimer()
     const refreshOnReturn = () => {
       if (document.hidden || !isWindowActiveRef.current) {
         return
@@ -1059,25 +1085,37 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         void refreshHomeSummary()
       }
     }
-    const handleVisibilityOrFocus = () => {
-      if (!document.hidden) {
-        isWindowActiveRef.current = true
-      }
+    const handleFocus = () => {
+      isWindowActiveRef.current = true
+      syncPollTimer()
       refreshOnReturn()
+    }
+    const handleBlur = () => {
+      isWindowActiveRef.current = false
+      syncPollTimer()
+    }
+    const handleVisibilityChange = () => {
+      syncPollTimer()
+      if (!document.hidden && isWindowActiveRef.current) {
+        refreshOnReturn()
+      }
     }
     const unsubscribeActivity = window.gmac.onWindowActivity?.((active) => {
       isWindowActiveRef.current = active
+      syncPollTimer()
       if (active) {
         refreshOnReturn()
       }
     })
-    window.addEventListener('focus', handleVisibilityOrFocus)
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+    window.addEventListener('focus', handleFocus)
+    window.addEventListener('blur', handleBlur)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      window.clearInterval(pollTimer)
+      stopPollTimer()
       unsubscribeActivity?.()
-      window.removeEventListener('focus', handleVisibilityOrFocus)
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
+      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('blur', handleBlur)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [isMockMode])
   const allGames = useMemo(

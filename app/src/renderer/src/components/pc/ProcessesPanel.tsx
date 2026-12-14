@@ -16,7 +16,7 @@ export function ProcessesPanel({ bottlePath, bottleName, isManagedPc }: Processe
   const [isKillingBottle, setIsKillingBottle] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const inFlightRef = useRef(false)
-  const isWindowActiveRef = useRef(!document.hidden)
+  const isWindowActiveRef = useRef(!document.hidden && document.hasFocus())
 
   const refreshProcesses = useCallback(async () => {
     if (!isManagedPc || !window.gmac || inFlightRef.current) {
@@ -40,21 +40,63 @@ export function ProcessesPanel({ bottlePath, bottleName, isManagedPc }: Processe
   }, [bottlePath, isManagedPc])
 
   useEffect(() => {
+    let timer: number | null = null
+    const stopTimer = () => {
+      if (timer !== null) {
+        window.clearInterval(timer)
+        timer = null
+      }
+    }
+    const syncTimer = () => {
+      if (document.hidden || !isWindowActiveRef.current) {
+        stopTimer()
+        return
+      }
+      if (timer === null) {
+        timer = window.setInterval(() => {
+          if (!document.hidden && isWindowActiveRef.current) {
+            void refreshProcesses()
+          } else {
+            stopTimer()
+          }
+        }, 3000)
+      }
+    }
     void refreshProcesses()
-    const timer = window.setInterval(() => {
+    syncTimer()
+    const handleFocus = () => {
+      isWindowActiveRef.current = true
+      syncTimer()
+      if (!document.hidden) {
+        void refreshProcesses()
+      }
+    }
+    const handleBlur = () => {
+      isWindowActiveRef.current = false
+      syncTimer()
+    }
+    const handleVisibilityChange = () => {
+      syncTimer()
       if (!document.hidden && isWindowActiveRef.current) {
         void refreshProcesses()
       }
-    }, 3000)
+    }
     const unsubscribeActivity = window.gmac?.onWindowActivity?.((active) => {
       isWindowActiveRef.current = active
+      syncTimer()
       if (active && !document.hidden) {
         void refreshProcesses()
       }
     })
+    window.addEventListener('focus', handleFocus)
+    window.addEventListener('blur', handleBlur)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      window.clearInterval(timer)
+      stopTimer()
       unsubscribeActivity?.()
+      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('blur', handleBlur)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [refreshProcesses])
 

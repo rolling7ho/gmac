@@ -114,7 +114,7 @@ public class Wine {
     /// Run a process on a executable file given by the `executableURL`
     private static func runProcess(
         name: String? = nil, args: [String], environment: [String: String], executableURL: URL, directory: URL? = nil,
-        fileHandle: FileHandle?, qualityOfService: QualityOfService = .userInitiated
+        fileHandle: FileHandle?, qualityOfService: QualityOfService = .userInitiated, emitOutput: Bool = true
     ) throws -> AsyncStream<ProcessOutput> {
         let process = Process()
         process.executableURL = executableURL
@@ -125,7 +125,7 @@ public class Wine {
         process.qualityOfService = qualityOfService
 
         return try process.runStream(
-            name: name ?? args.joined(separator: " "), fileHandle: fileHandle
+            name: name ?? args.joined(separator: " "), fileHandle: fileHandle, emitOutput: emitOutput
         )
     }
 
@@ -458,7 +458,7 @@ public class Wine {
             stream = try runProcess(
                 name: entry.programName, args: launch.arguments,
                 environment: launch.environment, executableURL: wineBinary,
-                fileHandle: fileHandle, qualityOfService: .userInteractive
+                fileHandle: fileHandle, qualityOfService: .userInteractive, emitOutput: onOutput != nil
             )
         } catch {
             try? fileHandle.closeWineLog()
@@ -1262,22 +1262,27 @@ public class Wine {
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        let semaphore = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in
+            semaphore.signal()
+        }
         do {
             try process.run()
         } catch {
+            process.terminationHandler = nil
             return nil
         }
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning, Date() < deadline {
-            Thread.sleep(forTimeInterval: terminateOnTimeout ? 0.05 : 0.02)
-        }
-        if process.isRunning {
-            if terminateOnTimeout {
-                process.terminate()
-                return nil
+        if semaphore.wait(timeout: .now() + timeout) == .timedOut {
+            process.terminationHandler = nil
+            if process.isRunning {
+                if terminateOnTimeout {
+                    process.terminate()
+                    return nil
+                }
+                return 0
             }
-            return 0
         }
+        process.waitUntilExit()
         return process.terminationStatus
     }
 

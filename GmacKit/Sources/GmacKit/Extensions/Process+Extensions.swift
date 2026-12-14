@@ -33,52 +33,67 @@ public enum ProcessOutput: Hashable, Sendable {
 }
 
 public extension Process {
-    /// Run the process returning a stream output
-    func runStream(name: String, fileHandle: FileHandle?) throws -> AsyncStream<ProcessOutput> {
-        let stream = makeStream(name: name, fileHandle: fileHandle)
+    /// Run the process returning a stream output.
+    ///
+    /// Pass `emitOutput: false` when callers only observe lifecycle events (`.started` and
+    /// `.terminated`), avoiding per-chunk UTF-8 decoding and stream yields while still draining
+    /// pipes and writing to `fileHandle` up to the log size cap.
+    func runStream(
+        name: String,
+        fileHandle: FileHandle?,
+        emitOutput: Bool = true
+    ) throws -> AsyncStream<ProcessOutput> {
+        let stream = makeStream(name: name, fileHandle: fileHandle, emitOutput: emitOutput)
         self.logProcessInfo(name: name)
         fileHandle?.writeInfo(for: self)
         try run()
         return stream
     }
 
-    private func makeStream(name: String, fileHandle: FileHandle?) -> AsyncStream<ProcessOutput> {
+    private func makeStream(
+        name: String,
+        fileHandle: FileHandle?,
+        emitOutput: Bool
+    ) -> AsyncStream<ProcessOutput> {
         let pipe = Pipe()
         let errorPipe = Pipe()
         let outputLock = NSLock()
+        let logCapFlag = LogCapFlag()
         standardOutput = pipe
         standardError = errorPipe
 
         return AsyncStream<ProcessOutput> { continuation in
             continuation.yield(.started)
 
+            let context = TerminationContext(
+                name: name,
+                pipe: pipe,
+                errorPipe: errorPipe,
+                outputLock: outputLock,
+                logCapFlag: logCapFlag,
+                emitOutput: emitOutput,
+                continuation: continuation,
+                fileHandle: fileHandle
+            )
+
             continuation.onTermination = self.makeStreamTerminationCallback()
 
             pipe.fileHandleForReading.readabilityHandler = self.makeReadabilityHandler(
                 kind: .stdout,
-                outputLock: outputLock,
-                continuation: continuation,
-                fileHandle: fileHandle
+                context: context
             )
 
             errorPipe.fileHandleForReading.readabilityHandler = self.makeReadabilityHandler(
                 kind: .stderr,
-                outputLock: outputLock,
-                continuation: continuation,
-                fileHandle: fileHandle
+                context: context
             )
 
-            terminationHandler = self.makeProcessTerminationHandler(
-                context: TerminationContext(
-                    name: name,
-                    pipe: pipe,
-                    errorPipe: errorPipe,
-                    outputLock: outputLock,
-                    continuation: continuation,
-                    fileHandle: fileHandle
-                )
-            )
+            terminationHandler = self.makeProcessTerminationHandler(context: context)
         }
+    }
+
+    private final class LogCapFlag: @unchecked Sendable {
+        var isCapped = false
     }
 
     private enum StreamKind {
@@ -91,6 +106,8 @@ public extension Process {
         let pipe: Pipe
         let errorPipe: Pipe
         let outputLock: NSLock
+        let logCapFlag: LogCapFlag
+        let emitOutput: Bool
         let continuation: AsyncStream<ProcessOutput>.Continuation
         let fileHandle: FileHandle?
     }
@@ -106,9 +123,7 @@ public extension Process {
 
     private func makeReadabilityHandler(
         kind: StreamKind,
-        outputLock: NSLock,
-        continuation: AsyncStream<ProcessOutput>.Continuation,
-        fileHandle: FileHandle?
+        context: TerminationContext
     ) -> @Sendable (FileHandle) -> Void {
         { pipeHandle in
             // The read itself must happen under the lock: if bytes were consumed
@@ -116,8 +131,21 @@ public extension Process {
             // could drain an empty pipe, finish the stream, and the pending yield
             // would land on a finished continuation, losing the final output of a
             // fast-exiting process.
-            outputLock.lock()
-            defer { outputLock.unlock() }
+            context.outputLock.lock()
+            defer { context.outputLock.unlock() }
+            if !context.emitOutput {
+                let data = pipeHandle.availableData
+                guard !data.isEmpty else {
+                    pipeHandle.readabilityHandler = nil
+                    return
+                }
+                if !context.logCapFlag.isCapped,
+                   let fileHandle = context.fileHandle,
+                   fileHandle.writeWineLog(data: data) {
+                    context.logCapFlag.isCapped = true
+                }
+                return
+            }
             switch pipeHandle.nextOutput() {
             case .endOfFile:
                 // The pipe's write end closed while this handler is still installed
@@ -133,7 +161,12 @@ public extension Process {
                 // installed for the remaining output.
                 return
             case let .text(line):
-                self.emit(line: line, kind: kind, continuation: continuation, fileHandle: fileHandle)
+                self.emit(
+                    line: line,
+                    kind: kind,
+                    continuation: context.continuation,
+                    fileHandle: context.fileHandle
+                )
             }
         }
     }
@@ -153,14 +186,12 @@ public extension Process {
                 try self.drainToLog(
                     context.pipe.fileHandleForReading,
                     kind: .stdout,
-                    continuation: context.continuation,
-                    fileHandle: context.fileHandle
+                    context: context
                 )
                 try self.drainToLog(
                     context.errorPipe.fileHandleForReading,
                     kind: .stderr,
-                    continuation: context.continuation,
-                    fileHandle: context.fileHandle
+                    context: context
                 )
                 try context.fileHandle?.closeWineLog()
             } catch {
@@ -176,19 +207,28 @@ public extension Process {
     private func drainToLog(
         _ handle: FileHandle,
         kind: StreamKind,
-        continuation: AsyncStream<ProcessOutput>.Continuation,
-        fileHandle: FileHandle?
+        context: TerminationContext
     ) throws {
         // `readabilityHandler` may stop firing before the last bytes are consumed.
         // Only what is already buffered: the process has exited, so it wrote
         // nothing more, but the Wine server and services the first process in
         // a bottle boots inherit its pipes. Reading to the end waited for them
         // to close theirs, about three seconds on every cold launch.
-        guard let remaining = handle.readBuffered(),
-              let text = String(data: remaining, encoding: .utf8),
+        guard let remaining = handle.readBuffered(), !remaining.isEmpty else {
+            return
+        }
+        if !context.emitOutput {
+            if !context.logCapFlag.isCapped,
+               let fileHandle = context.fileHandle,
+               fileHandle.writeWineLog(data: remaining) {
+                context.logCapFlag.isCapped = true
+            }
+            return
+        }
+        guard let text = String(data: remaining, encoding: .utf8),
               !text.isEmpty
         else { return }
-        emit(line: text, kind: kind, continuation: continuation, fileHandle: fileHandle)
+        emit(line: text, kind: kind, continuation: context.continuation, fileHandle: context.fileHandle)
     }
 
     private func emit(
