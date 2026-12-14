@@ -16,7 +16,10 @@ A free, native macOS application for running Windows games and PC launchers on A
 </div>
 
 <p align="center">
-  <img src="./images/library.png" width="760" alt="The Gmac library showing installed Windows games">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./images/library-dark.png">
+    <img src="./images/library.png" width="760" alt="The Gmac library showing installed Windows games">
+  </picture>
 </p>
 
 Gmac provisions an isolated Windows environment (a Wine prefix, called a PC in the interface and a bottle in internal paths) on your Mac, installs Steam or other Windows game launchers into it, and presents your games in a unified library. Default settings apply automatically, and per-PC and per-program overrides exist for titles that require tuning.
@@ -44,7 +47,10 @@ Gmac is a fork of [Whisky](https://github.com/whisky-app/whisky), via [frankea's
 - **Simple reset.** Deleting a PC stops any processes running inside it and moves the PC directory to the Trash.
 
 <p align="center">
-  <img src="./images/statistics.png" width="560" alt="Gmac home dashboard showing playtime statistics and recently played games">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./images/statistics-dark.png">
+    <img src="./images/statistics.png" width="760" alt="Gmac overview dashboard showing featured game, runtime summary, and installed games">
+  </picture>
 </p>
 
 ## Requirements
