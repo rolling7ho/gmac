@@ -34,7 +34,7 @@ public enum HostIPv6Probe {
         ("2001:4860:4860::8888", 443)
     ]
 
-    private static let cacheTTL: TimeInterval = 60
+    private static let cacheTTL: TimeInterval = 300
     private static let cache = ProbeCache()
 
     /// Inspects active non-loopback interfaces via `getifaddrs`.
@@ -117,6 +117,13 @@ public enum HostIPv6Probe {
         }
 
         return awaitAnyReachableSocket(&activeSockets, timeoutMilliseconds: timeoutMilliseconds)
+    }
+
+    /// Returns the cached IPv6 blackhole result for the current network stack
+    /// without performing network I/O, or `nil` when no fresh cache entry exists.
+    public static func cachedIsIPv6Blackholed() -> Bool? {
+        let stack = inspectNetworkStack()
+        return cache.value(for: stack.fingerprint, maxAge: cacheTTL)
     }
 
     /// Returns whether the current host network is dual-stack with blackholed external IPv6.

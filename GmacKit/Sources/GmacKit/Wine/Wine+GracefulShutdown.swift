@@ -120,6 +120,7 @@ public extension Wine {
             invalidateCaches: {
                 Self.invalidateRecentGamingImport(for: bottle.url)
                 Self.invalidateRecentImportedScopes(for: bottle.url)
+                Self.clearWineserverIPv6State(for: bottle.url)
             }
         )
         await stopBottleGracefully(

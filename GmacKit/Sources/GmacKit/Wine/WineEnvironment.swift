@@ -44,8 +44,8 @@ extension Wine {
 
     /// Returns the resolved Wine environment for `bottle` with debug logging silenced for background pre-warming.
     @MainActor
-    public static func prewarmEnvironment(for bottle: Bottle) -> [String: String] {
-        var env = constructWineEnvironment(for: bottle)
+    public static func prewarmEnvironment(for bottle: Bottle, disableIPv6: Bool = false) -> [String: String] {
+        var env = constructWineEnvironment(for: bottle, disableIPv6: disableIPv6)
         env["WINEDEBUG"] = "-all"
         return env
     }
@@ -72,6 +72,9 @@ extension Wine {
     ///     D3DMetal's, which decides whether the DXVK and DXMT presets turn it
     ///     off. Defaults to whether the GPTK payload is deployed, read once so
     ///     every layer of this launch agrees.
+    ///   - disableIPv6: Whether to inject the Wine IPv6 interposition shim into
+    ///     `DYLD_INSERT_LIBRARIES` for processes started with this environment.
+    ///   - ipv6ShimURL: Optional override for the shim path; defaults to ``WineIPv6Shim/libraryURL(...)``.
     /// - Returns: The fully resolved environment dictionary for passing to a Wine process.
     @MainActor
     public static func constructWineEnvironment(
@@ -81,7 +84,9 @@ extension Wine {
         programSettings: ProgramSettings? = nil,
         gameProfileEnvironment: [String: String] = [:],
         recommendedBackend: GraphicsBackend? = nil,
-        builtinD3D12IsD3DMetal: Bool = GPTKImporter.isDeployed()
+        builtinD3D12IsD3DMetal: Bool = GPTKImporter.isDeployed(),
+        disableIPv6: Bool = false,
+        ipv6ShimURL: URL? = nil
     ) -> [String: String] {
         var builder = EnvironmentBuilder()
         var dllResolver = DLLOverrideResolver(managed: [], bottleCustom: [], programCustom: [])
@@ -261,6 +266,10 @@ extension Wine {
         let (overrideString, _) = dllResolver.resolve()
         if !overrideString.isEmpty {
             result["WINEDLLOVERRIDES"] = overrideString
+        }
+
+        if disableIPv6 {
+            WineIPv6Shim.apply(to: &result, shimURL: ipv6ShimURL ?? WineIPv6Shim.libraryURL())
         }
 
         // Launch logging: safe summary of bottle, active layers, and whitelisted keys

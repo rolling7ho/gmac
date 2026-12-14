@@ -80,6 +80,24 @@ private let logger = Logger(subsystem: Bundle.gmacBundleIdentifier, category: "W
 /// - ``generateRunCommand(at:bottle:args:environment:)``
 /// - ``generateTerminalEnvironmentCommand(bottle:)``
 public class Wine {
+    @MainActor
+    private static var activeWineserverIPv6Disabled: [URL: Bool] = [:]
+
+    @MainActor
+    public static func recordWineserverIPv6State(for bottleURL: URL, disabled: Bool) {
+        activeWineserverIPv6Disabled[bottleURL.standardizedFileURL] = disabled
+    }
+
+    @MainActor
+    public static func clearWineserverIPv6State(for bottleURL: URL) {
+        activeWineserverIPv6Disabled.removeValue(forKey: bottleURL.standardizedFileURL)
+    }
+
+    @MainActor
+    static func recordedWineserverIPv6State(for bottleURL: URL) -> Bool? {
+        activeWineserverIPv6Disabled[bottleURL.standardizedFileURL]
+    }
+
     /// URL to the installed DXVK folder containing Direct3D-to-Vulkan translation libraries.
     private static let dxvkFolder: URL = GmacWineInstaller.libraryFolder.appending(path: "DXVK")
     /// URL to the installed DXMT payload containing Direct3D-11-to-Metal translation libraries.
@@ -154,7 +172,14 @@ public class Wine {
         fileHandle.writeInfo(for: bottle)
 
         WineUserProfile.reconcile(bottleURL: bottle.url)
-        let wineEnvironment = constructWineEnvironment(for: bottle, environment: environment)
+        let hadServer = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true
+        let disableIPv6 = HostIPv6Probe.cachedIsIPv6Blackholed() == true
+        let wineEnvironment = constructWineEnvironment(
+            for: bottle, environment: environment, disableIPv6: disableIPv6
+        )
+        if !hadServer {
+            recordWineserverIPv6State(for: bottle.url, disabled: disableIPv6)
+        }
 
         do {
             return try runProcess(
@@ -187,7 +212,10 @@ public class Wine {
         fileHandle.writeApplicationInfo()
         fileHandle.writeInfo(for: bottle)
 
-        let wineserverEnvironment = constructWineEnvironment(for: bottle, environment: environment)
+        let disableIPv6 = HostIPv6Probe.cachedIsIPv6Blackholed() == true
+        let wineserverEnvironment = constructWineEnvironment(
+            for: bottle, environment: environment, disableIPv6: disableIPv6
+        )
 
         do {
             return try runProcess(
@@ -419,6 +447,12 @@ public class Wine {
         bottle: Bottle, onOutput: (@MainActor (ProcessOutput) -> Void)?,
         onStarted: (@Sendable () -> Void)? = nil
     ) async throws -> Int32 {
+        let shimApplied = launch.environment["DYLD_INSERT_LIBRARIES"]?
+            .contains(WineIPv6Shim.libraryFileName) == true
+        if recordedWineserverIPv6State(for: bottle.url) == nil {
+            recordWineserverIPv6State(for: bottle.url, disabled: shimApplied)
+        }
+
         let stream: AsyncStream<ProcessOutput>
         do {
             stream = try runProcess(
@@ -609,12 +643,19 @@ public class Wine {
     }
 
     @MainActor
-    private static func reconcileIdleWineserverSync(
+    private static func reconcileIdleWineserver(
         for bottle: Bottle,
-        programOverrides: ProgramOverrides?
+        programOverrides: ProgramOverrides?,
+        disableIPv6: Bool
     ) {
-        guard let requestedSync = programOverrides?.enhancedSync,
-              requestedSync != bottle.settings.enhancedSync,
+        let syncMismatch = if let requestedSync = programOverrides?.enhancedSync {
+            requestedSync != bottle.settings.enhancedSync
+        } else {
+            false
+        }
+        let recordedIPv6 = recordedWineserverIPv6State(for: bottle.url)
+        let ipv6Mismatch = disableIPv6 ? (recordedIPv6 != true) : (recordedIPv6 == true)
+        guard syncMismatch || ipv6Mismatch,
               HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true,
               HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0
         else {
@@ -692,14 +733,11 @@ public class Wine {
             || (overridesApplyToDescendants && launcher != nil) || launcherRequiresDXVK
     }
 
-    private static func resolveDisableSteamIPv6(
-        launcher: LauncherType?,
-        override disableSteamIPv6: Bool?
-    ) async -> Bool {
-        if let disableSteamIPv6 {
-            return disableSteamIPv6
+    private static func resolveDisableIPv6(override disableIPv6: Bool?) async -> Bool {
+        if let disableIPv6 {
+            return disableIPv6
         }
-        return launcher == .steam ? await HostIPv6Probe.isIPv6BlackholedAsync() : false
+        return await HostIPv6Probe.isIPv6BlackholedAsync()
     }
 
     @MainActor
@@ -712,13 +750,14 @@ public class Wine {
         descendantLaunchers: [LauncherType] = [],
         recommendedBackend: GraphicsBackend = GraphicsBackendResolver.resolve(),
         builtinD3D12IsD3DMetal: Bool = GPTKImporter.isDeployed(),
-        disableSteamIPv6: Bool? = nil,
+        disableIPv6: Bool? = nil,
+        ipv6ShimURL: URL? = nil,
         overrideWriter: DLLOverrideWriter = { try await syncDLLOverrides(bottle: $0, scopes: $1) },
         importer: RegistryImporter? = nil
     ) async throws -> PreparedLaunch {
-        reconcileIdleWineserverSync(for: bottle, programOverrides: programOverrides)
+        let disableIPv6 = await resolveDisableIPv6(override: disableIPv6)
+        reconcileIdleWineserver(for: bottle, programOverrides: programOverrides, disableIPv6: disableIPv6)
         let launcher = LauncherType.detect(from: url)
-        let disableIPv6 = await resolveDisableSteamIPv6(launcher: launcher, override: disableSteamIPv6)
         let steeredLauncher = overridesApplyToDescendants ? nil : launcher
         var programOverrides = programOverrides
         let effectiveBackend = resolveEffectiveBackend(
@@ -754,7 +793,8 @@ public class Wine {
         var wineEnvironment = constructWineEnvironment(
             for: bottle, environment: environment, programOverrides: programOverrides,
             programSettings: programSettings, gameProfileEnvironment: gameProfileEnvironment,
-            recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal
+            recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
+            disableIPv6: disableIPv6, ipv6ShimURL: ipv6ShimURL
         )
         try await applyDLLOverrides(
             for: url, bottle: bottle, wineEnvironment: &wineEnvironment,
@@ -1004,7 +1044,14 @@ public class Wine {
         fileHandle?.writeApplicationInfo()
         fileHandle?.writeInfo(for: bottle)
         WineUserProfile.reconcile(bottleURL: bottle.url)
-        let wineEnvironment = constructWineEnvironment(for: bottle, environment: environment)
+        let hadServer = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true
+        let disableIPv6 = HostIPv6Probe.cachedIsIPv6Blackholed() == true
+        let wineEnvironment = constructWineEnvironment(
+            for: bottle, environment: environment, disableIPv6: disableIPv6
+        )
+        if !hadServer {
+            recordWineserverIPv6State(for: bottle.url, disabled: disableIPv6)
+        }
 
         let stream: AsyncStream<ProcessOutput>
         do {
@@ -1116,6 +1163,7 @@ public class Wine {
     /// - Note: This is intentionally non-blocking. Errors are logged but not propagated.
     @MainActor
     public static func killBottle(bottle: Bottle) {
+        clearWineserverIPv6State(for: bottle.url)
         Task {
             do {
                 _ = try await runWineserver(["-k"], bottle: bottle)
@@ -1133,6 +1181,7 @@ public class Wine {
     /// on quit whatever the kill-on-quit setting said.
     @MainActor
     public static func killBottleAndWait(bottle: Bottle, timeout: TimeInterval = 5) {
+        clearWineserverIPv6State(for: bottle.url)
         let process = Process()
         process.executableURL = wineserverBinary
         process.arguments = ["-k"]
