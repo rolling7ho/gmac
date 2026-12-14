@@ -35,12 +35,12 @@ const PcContextMenu = lazy(() =>
   import('./PcModals').then((m) => ({ default: m.PcContextMenu }))
 )
 
-export const DEFAULT_SIDEBAR_WIDTH = 232
-export const MIN_SIDEBAR_WIDTH = 180
-export const MAX_SIDEBAR_WIDTH = 340
+export const DEFAULT_SIDEBAR_WIDTH = 236
+export const MIN_SIDEBAR_WIDTH = 196
+export const MAX_SIDEBAR_WIDTH = 320
 export const COLLAPSE_THRESHOLD = 148
-export const SIDEBAR_EXPAND_EASING = '380ms cubic-bezier(0.19, 1, 0.22, 1)'
-export const SIDEBAR_COLLAPSE_EASING = '320ms cubic-bezier(0.22, 1, 0.36, 1)'
+export const SIDEBAR_EXPAND_EASING = '340ms cubic-bezier(0.32, 0.72, 0, 1)'
+export const SIDEBAR_COLLAPSE_EASING = '280ms cubic-bezier(0.32, 0.72, 0, 1)'
 
 export type { SidebarDestination }
 
@@ -295,8 +295,8 @@ export const Sidebar = memo(function Sidebar({
                 : `opacity 260ms ease-out 55ms, transform ${SIDEBAR_EXPAND_EASING}`
           }}
         >
-          <div className="app-drag flex items-center px-3.5 pt-10 pb-3">
-            <GmacWordmark className="h-[22px] w-auto shrink-0" />
+          <div className={`${isCollapsed ? '' : 'app-drag '}flex h-12 shrink-0 items-center pr-3.5 pl-[82px]`}>
+            <GmacWordmark className="h-[18px] w-auto shrink-0 text-[var(--ink)]" />
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5">
@@ -472,14 +472,14 @@ export const Sidebar = memo(function Sidebar({
                     >
                       {showBeforeIndicator && (
                         <div className="pointer-events-none absolute -top-[1px] right-2 left-2 z-10 flex items-center">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#713131]" />
-                          <span className="h-[2px] flex-1 rounded-full bg-[#713131]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                          <span className="h-[2px] flex-1 rounded-full bg-[var(--accent)]" />
                         </div>
                       )}
 
                       {isRenaming ? (
                         <div
-                          className={`${NAV_BUTTON_BASE} bg-[#713131]/[0.07] text-[#713131]`}
+                          className={`${NAV_BUTTON_BASE} bg-[var(--accent-soft)] text-[var(--accent-ink)]`}
                         >
                           <PcGlyph icon={pc.icon} className="h-[16px] w-[16px] shrink-0" />
                           <input
@@ -508,15 +508,14 @@ export const Sidebar = memo(function Sidebar({
                             {spaceRunning ? (
                               <span
                                 title={`Running (${procCount} active ${procCount === 1 ? 'process' : 'processes'})`}
-                                className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 tabular-nums"
-                              >
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                {procCount > 0 ? procCount : 'ON'}
-                              </span>
+                                className="gm-live-dot h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: 'var(--ok)' }}
+                              />
                             ) : spaceLaunching ? (
                               <span
                                 title="Starting..."
-                                className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                                className="gm-live-dot h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: 'var(--warn)' }}
                               />
                             ) : null}
                           </button>
@@ -526,7 +525,7 @@ export const Sidebar = memo(function Sidebar({
                               onClick={() => void onStopSpace(pc.path)}
                               aria-label={`Stop ${pc.name}`}
                               title={`Stop ${pc.name}`}
-                              className="app-no-drag hidden h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#5e5454] transition-colors group-hover/space:inline-flex hover:bg-red-500/10 hover:text-red-700"
+                              className="app-no-drag hidden h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--muted)] transition-colors group-hover/space:inline-flex hover:bg-[var(--danger-bg)] hover:text-[var(--danger)]"
                             >
                               <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="currentColor" aria-hidden="true">
                                 <rect x="2.5" y="2.5" width="7" height="7" rx="1" />
@@ -538,8 +537,8 @@ export const Sidebar = memo(function Sidebar({
 
                       {showAfterIndicator && (
                         <div className="pointer-events-none absolute right-2 -bottom-[1px] left-2 z-10 flex items-center">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#713131]" />
-                          <span className="h-[2px] flex-1 rounded-full bg-[#713131]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                          <span className="h-[2px] flex-1 rounded-full bg-[var(--accent)]" />
                         </div>
                       )}
                     </div>
@@ -550,7 +549,7 @@ export const Sidebar = memo(function Sidebar({
               <button
                 type="button"
                 onClick={onOpenCreatePc}
-                className="app-no-drag cursor-pointer rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-[#5e5454]/85 transition-colors hover:bg-[#161212]/[0.05] hover:text-[#713131]"
+                className="app-no-drag cursor-pointer rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[12.5px] text-[var(--muted)] transition-colors hover:bg-[var(--g-hover)] hover:text-[var(--accent-ink)]"
               >
                 Create your first Space
               </button>
@@ -592,41 +591,27 @@ export const Sidebar = memo(function Sidebar({
             </button>
           </div>
 
-          <div className="border-t border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2 text-[11.5px] text-[var(--muted)]">
+          <div className="border-t border-[var(--line)] px-3.5 py-2.5 text-[11px] text-[var(--muted)]">
             {liveStatus && liveStatus.totalRunningSpaces > 0 ? (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 font-medium" style={{ color: 'var(--ok)' }}>
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: 'var(--ok)' }} />
-                    <span className="truncate tabular-nums">
-                      {liveStatus.totalRunningSpaces} running &middot; {liveStatus.totalActiveProcesses} procs
-                    </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium" style={{ color: 'var(--ok)' }}>
+                  <span className="gm-live-dot h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: 'var(--ok)' }} />
+                  <span className="truncate tabular-nums">
+                    {liveStatus.totalRunningSpaces} active
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => void onStopAllSpaces()}
-                    className="app-no-drag shrink-0 cursor-pointer font-medium hover:underline"
-                    style={{ color: 'var(--danger)' }}
-                  >
-                    Stop all
-                  </button>
-                </div>
-                <div className="flex items-center justify-between text-[10.5px] text-[var(--muted)]/80">
-                  <span className="font-mono tabular-nums" aria-label={`Version ${versionLabel}`}>
-                    {versionLabel}
-                  </span>
-                </div>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void onStopAllSpaces()}
+                  className="app-no-drag shrink-0 cursor-pointer font-medium hover:underline"
+                  style={{ color: 'var(--danger)' }}
+                >
+                  Stop all
+                </button>
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[var(--muted)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--muted)]/50" />
-                  <span>Idle &middot; 0 active</span>
-                </span>
-                <span
-                  className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--muted)]/80"
-                  aria-label={`Version ${versionLabel}`}
-                >
+                <span className="font-mono tabular-nums text-[var(--muted)]/75" aria-label={`Version ${versionLabel}`}>
                   {versionLabel}
                 </span>
               </div>
@@ -648,7 +633,7 @@ export const Sidebar = memo(function Sidebar({
         >
           <div
             className={`mx-auto h-full w-[2px] transition-colors duration-150 ${
-              isResizing ? 'bg-[#713131]' : 'bg-transparent group-hover:bg-[#713131]'
+              isResizing ? 'bg-[var(--accent)]' : 'bg-transparent group-hover:bg-[var(--accent)]'
             }`}
           />
         </div>

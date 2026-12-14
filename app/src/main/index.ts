@@ -164,12 +164,12 @@ function createMainWindow(iconPath: string | undefined, initialScreen: AppScreen
     minHeight: 560,
     show: false,
     title: 'Gmac',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#121010' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0c0c0e' : '#f5f5f7',
     ...(iconPath ? { icon: iconPath } : {}),
     ...(isMac
       ? {
           titleBarStyle: 'hiddenInset' as const,
-          trafficLightPosition: { x: 16, y: 16 }
+          trafficLightPosition: { x: 16, y: 18 }
         }
       : {}),
     webPreferences: {

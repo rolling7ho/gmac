@@ -10,13 +10,13 @@ import { LauncherBrandImage } from '../icons/LauncherLogos'
 import { GameControllerIcon, SpinnerIcon } from '../icons/OnboardingIcons'
 import { PcGlyph } from '../icons/PcIcons'
 import {
-  ChevronDownIcon,
   FolderOpenIcon,
   PencilIcon,
   PlayTriangleIcon,
   SearchIcon,
   TrashIcon
 } from '../icons/SidebarIcons'
+import { DisclosureSection, SettingSwitchRow, TabBar } from '../shared/UiPrimitives'
 import { AudioConfigCard } from './AudioConfigCard'
 import { DllOverridesEditor } from './DllOverridesEditor'
 import { PinsPanel } from './PinsPanel'
@@ -121,39 +121,6 @@ function formatBackendLabel(backend: string): string {
   }
 }
 
-interface ConfigSwitchRowProps {
-  label: string
-  description: string
-  checked: boolean
-  onToggle: () => void
-}
-
-function ConfigSwitchRow({ label, description, checked, onToggle }: ConfigSwitchRowProps) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-      <div className="min-w-0">
-        <div className="text-[13.5px] font-medium text-[var(--ink)]">{label}</div>
-        <div className="mt-0.5 text-[12px] text-[var(--muted)]">{description}</div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={onToggle}
-        className={`app-no-drag relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-          checked ? 'bg-[var(--accent)]' : 'bg-[var(--line-strong)]'
-        }`}
-      >
-        <span
-          className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ${
-            checked ? 'translate-x-5' : 'translate-x-0'
-          }`}
-        />
-      </button>
-    </div>
-  )
-}
-
 export function PcPage({
   pc,
   games,
@@ -179,11 +146,12 @@ export function PcPage({
   const [renameDraft, setRenameDraft] = useState(pc.name)
   const [copiedPath, setCopiedPath] = useState(false)
   const [savedNoticeVisible, setSavedNoticeVisible] = useState(false)
-  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
 
   const renameInputRef = useRef<HTMLInputElement>(null)
+  const moreMenuRef = useRef<HTMLDivElement>(null)
   const savedTimerRef = useRef<number | null>(null)
   const copyTimerRef = useRef<number | null>(null)
   const noticeTimerRef = useRef<number | null>(null)
@@ -234,6 +202,28 @@ export function PcPage({
       renameInputRef.current?.select()
     })
   }, [isRenaming])
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) {
+      return
+    }
+    const handlePointerDown = (event: globalThis.PointerEvent) => {
+      if (!moreMenuRef.current?.contains(event.target as Node)) {
+        setIsMoreMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMoreMenuOpen(false)
+      }
+    }
+    window.addEventListener('pointerdown', handlePointerDown)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isMoreMenuOpen])
 
   useEffect(() => {
     return () => {
@@ -441,7 +431,7 @@ export function PcPage({
             onOpenGame(game.id)
           }
         }}
-        className="app-no-drag gm-card-link group relative aspect-video overflow-hidden bg-[#1C1414]"
+        className="app-no-drag gm-card-link group relative aspect-video overflow-hidden bg-[#141418]"
       >
         {game.artworkDataUrl ? (
           <img
@@ -453,7 +443,7 @@ export function PcPage({
             className="gm-media-zoom pointer-events-none absolute inset-0 h-full w-full object-cover"
           />
         ) : (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#2B1B1B] to-[#4A2525] text-white/30">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#19191f] to-[#28191b] text-white/30">
             <GameControllerIcon className="h-9 w-9" />
           </div>
         )}
@@ -510,10 +500,20 @@ export function PcPage({
   const isSpaceRunning = liveSpace?.isRunning ?? false
   const isSpaceLaunching = liveSpace?.isLaunching ?? false
   const spaceProcCount = liveSpace?.activeProcessCount ?? 0
+  const advancedCustomizedCount =
+    (config.windowsVersion !== 'Windows 10' ? 1 : 0) +
+    (config.enhancedSync !== 'msync' ? 1 : 0) +
+    (!config.avxEnabled ? 1 : 0) +
+    (!config.dxrEnabled ? 1 : 0) +
+    (!config.shaderCacheEnabled ? 1 : 0) +
+    (config.dxvk ? 1 : 0) +
+    (config.dpi !== 96 ? 1 : 0) +
+    (config.controllerCompatMode ? 1 : 0) +
+    (config.dllOverrides.length > 0 ? 1 : 0)
 
   return (
     <div className="flex-1 overflow-y-auto bg-[var(--g-page)]">
-      <div className="mx-auto w-full max-w-[1040px] px-6 pt-5 pb-12">
+      <div className="mx-auto w-full max-w-[1040px] px-6 pt-6 pb-14">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5">
             <button
@@ -522,7 +522,7 @@ export function PcPage({
               onClick={() => onRequestChangeIcon(pc)}
               aria-label={`Change icon for ${pc.name}`}
               title={isManagedPc ? 'Change icon' : pc.name}
-              className={`app-no-drag flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--g-surface)] text-[var(--accent-ink)] ${
+              className={`app-no-drag flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--line)] bg-[var(--g-surface)] text-[var(--accent-ink)] shadow-[var(--shadow-card)] ${
                 isManagedPc ? 'cursor-pointer transition-colors hover:bg-[var(--g-hover)]' : ''
               }`}
             >
@@ -550,23 +550,19 @@ export function PcPage({
                 </form>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="gm-display truncate text-[26px] leading-tight text-[var(--ink)]">
+                  <h1 className="gm-display truncate text-[26px] leading-tight font-semibold text-[var(--ink)]">
                     {pc.name}
                   </h1>
                   {isSpaceRunning ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--ok-border)] bg-[var(--ok-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--ok)] tabular-nums">
-                      <span className="h-2 w-2 rounded-full bg-[var(--ok)]" />
-                      Running · {spaceProcCount} {spaceProcCount === 1 ? 'process' : 'processes'}
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ok-border)] bg-[var(--ok-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--ok)] tabular-nums">
+                      <span className="gm-live-dot h-2 w-2 rounded-full bg-[var(--ok)]" />
+                      Running · {spaceProcCount} {spaceProcCount === 1 ? 'proc' : 'procs'}
                     </span>
                   ) : isSpaceLaunching ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--warn-border)] bg-[var(--warn-soft)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--warn)]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warn-border)] bg-[var(--warn-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--warn)]">
                       Launching...
                     </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--g-surface)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--muted)]">
-                      Idle
-                    </span>
-                  )}
+                  ) : null}
                   {isManagedPc && (
                     <button
                       type="button"
@@ -581,15 +577,15 @@ export function PcPage({
               )}
 
               <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
-                <span className="rounded border border-[var(--line)] bg-[var(--g-surface)] px-2 py-0.5 font-medium text-[var(--ink-2)]">
-                  {config.windowsVersion}
-                </span>
-                <span className="rounded border border-[var(--line)] bg-[var(--g-surface)] px-2 py-0.5 font-medium text-[var(--ink-2)]">
-                  {formatBackendLabel(config.graphicsBackend)}
-                </span>
+                <span>{config.windowsVersion}</span>
+                <span>&middot;</span>
+                <span>{formatBackendLabel(config.graphicsBackend)}</span>
+                <span>&middot;</span>
                 <span className="tabular-nums">
                   {pcGames.length} {pcGames.length === 1 ? 'game' : 'games'}
                 </span>
+                <span>&middot;</span>
+                <span className="tabular-nums">{formatTotalPlaytime(totalPlaytimeSeconds)} played</span>
                 {liveSpace && liveSpace.activeProcesses.length > 0 && (
                   <span className="truncate font-mono text-[11px] text-[var(--ink-2)]">
                     · {liveSpace.activeProcesses.join(', ')}
@@ -604,7 +600,7 @@ export function PcPage({
               <button
                 type="button"
                 onClick={() => void onStopSpace(pc.path)}
-                className="app-no-drag gm-btn-danger px-3 py-1.5 text-[12.5px]"
+                className="app-no-drag gm-btn-danger rounded-full px-3.5 py-1.5 text-[12.5px]"
               >
                 Stop Space
               </button>
@@ -613,7 +609,7 @@ export function PcPage({
               type="button"
               disabled={!pc.isAvailable || launchingId !== null}
               onClick={() => void handleRunProgramClick()}
-              className="app-no-drag gm-btn-primary px-3.5 py-1.5 text-[12.5px]"
+              className="app-no-drag gm-btn-primary rounded-full px-4 py-1.5 text-[12.5px]"
             >
               {launchingId === `run:${pc.path}` ? (
                 <SpinnerIcon className="h-3.5 w-3.5" />
@@ -625,32 +621,106 @@ export function PcPage({
             <button
               type="button"
               onClick={() => void handleShowInFinder(pc.path)}
-              className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
+              className="app-no-drag gm-btn-secondary rounded-full px-3.5 py-1.5 text-[12.5px]"
             >
               <FolderOpenIcon className="h-3.5 w-3.5" />
               <span>Open Folder</span>
             </button>
 
-            {isManagedPc && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onRequestChangeIcon(pc)}
-                  className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                aria-label="More Space actions"
+                aria-haspopup="menu"
+                aria-expanded={isMoreMenuOpen}
+                onClick={() => setIsMoreMenuOpen((open) => !open)}
+                className="app-no-drag gm-btn-secondary h-8 w-8 rounded-full p-0"
+              >
+                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+                  <circle cx="3.5" cy="8" r="1.25" />
+                  <circle cx="8" cy="8" r="1.25" />
+                  <circle cx="12.5" cy="8" r="1.25" />
+                </svg>
+              </button>
+
+              {isMoreMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="More Space actions"
+                  className="app-no-drag animate-context-in absolute right-0 z-40 mt-1.5 w-52 origin-top-right rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-1 shadow-[0_14px_36px_rgba(0,0,0,0.22)]"
                 >
-                  Change Icon
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${pc.name}`}
-                  onClick={() => onRequestDeletePc(pc)}
-                  className="app-no-drag gm-btn-danger px-3 py-1.5 text-[12.5px]"
-                >
-                  <TrashIcon className="h-3.5 w-3.5" />
-                  <span>Delete</span>
-                </button>
-              </>
-            )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false)
+                      void handleShowInFinder(`${pc.path}/drive_c`)
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[12.5px] text-[var(--ink)] transition-colors hover:bg-[var(--g-hover)]"
+                  >
+                    <FolderOpenIcon className="h-3.5 w-3.5 text-[var(--muted)]" />
+                    <span>Open C: Drive</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false)
+                      void handleCopyPath()
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[12.5px] text-[var(--ink)] transition-colors hover:bg-[var(--g-hover)]"
+                  >
+                    <span className="inline-block w-3.5 text-center font-mono text-[11px] text-[var(--muted)]">
+                      #
+                    </span>
+                    <span>{copiedPath ? 'Path Copied' : 'Copy Container Path'}</span>
+                  </button>
+                  {isManagedPc && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false)
+                          onRequestChangeIcon(pc)
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[12.5px] text-[var(--ink)] transition-colors hover:bg-[var(--g-hover)]"
+                      >
+                        <PencilIcon className="h-3.5 w-3.5 text-[var(--muted)]" />
+                        <span>Change Icon...</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false)
+                          void handleResetPcConfig()
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[12.5px] text-[var(--ink)] transition-colors hover:bg-[var(--g-hover)]"
+                      >
+                        <span className="inline-block w-3.5 text-center text-[12px] text-[var(--muted)]">
+                          ↺
+                        </span>
+                        <span>Reset Configuration</span>
+                      </button>
+                      <div className="my-1 h-px bg-[var(--line)]" role="separator" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false)
+                          onRequestDeletePc(pc)
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--r-sm)] px-2.5 py-1.5 text-left text-[12.5px] text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
+                      >
+                        <TrashIcon className="h-3.5 w-3.5" />
+                        <span>Delete Space...</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -666,7 +736,7 @@ export function PcPage({
         {actionNotice && (
           <div
             role="status"
-            className="gm-card-alt mt-4 px-4 py-2 text-[12.5px] text-[var(--ink-2)]"
+            className="gm-pill-enter gm-card-alt mt-4 px-4 py-2 text-[12.5px] text-[var(--ink-2)]"
           >
             {actionNotice}
           </div>
@@ -681,79 +751,46 @@ export function PcPage({
           </div>
         )}
 
-        <nav
-          aria-label="Space sections"
-          className="mt-5 flex flex-wrap items-center gap-6 border-b border-[var(--line)]"
-        >
-          {(
+        <TabBar
+          ariaLabel="Space sections"
+          className="mt-6"
+          tabs={
             [
               { id: 'overview', label: 'Overview' },
-              { id: 'configuration', label: 'Configuration' },
+              { id: 'games', label: 'Games', badge: pcGames.length },
+              { id: 'configuration', label: 'Settings' }
+            ] as const
+          }
+          secondaryTabs={
+            [
+              { id: 'pins', label: 'Pins' },
               {
                 id: 'processes',
-                label: spaceProcCount > 0 ? `Processes (${spaceProcCount})` : 'Processes'
+                label: 'Processes',
+                badge: spaceProcCount > 0 ? spaceProcCount : undefined
               },
-              { id: 'winetricks', label: 'Winetricks' },
-              { id: 'pins', label: 'Pins' },
-              { id: 'games', label: `Games (${pcGames.length})` }
+              { id: 'winetricks', label: 'Winetricks' }
             ] as const
-          ).map((tab) => {
-            const selected = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`app-no-drag relative cursor-pointer pb-3 text-[13px] transition-colors ${
-                  selected
-                    ? 'font-semibold text-[var(--accent-ink)]'
-                    : 'font-medium text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {tab.label}
-                {selected && (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--accent)]" />
-                )}
-              </button>
-            )
-          })}
-        </nav>
+          }
+          activeTab={activeTab}
+          onSelect={setActiveTab}
+        />
 
+        <div key={activeTab} className="gm-tab-enter">
         {activeTab === 'overview' && (
-          <div className="mt-5 space-y-6">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="gm-card min-w-0 px-4 py-3.5">
-                <div className="gm-label">Games installed</div>
-                <div className="mt-1.5 truncate text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)] tabular-nums">
-                  {pcGames.length}
-                </div>
-              </div>
-
-              <div className="gm-card min-w-0 px-4 py-3.5">
-                <div className="gm-label">Total playtime</div>
-                <div className="mt-1.5 truncate text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)] tabular-nums">
-                  {formatTotalPlaytime(totalPlaytimeSeconds)}
-                </div>
-              </div>
-
-              <div className="gm-card min-w-0 px-4 py-3.5">
-                <div className="gm-label">Graphics backend</div>
-                <div className="mt-1.5 truncate text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)] xl:text-[18px]">
-                  {formatBackendLabel(config.graphicsBackend)}
-                </div>
-              </div>
-            </div>
-
+          <div className="mt-6 space-y-7">
             <section aria-label="Installed games in this Space">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-[14px] font-semibold text-[var(--ink)]">Installed games</h2>
+              <div className="mb-3.5 flex items-center justify-between">
+                <h2 className="gm-display text-[17px] font-semibold text-[var(--ink)]">
+                  Installed games
+                </h2>
                 {pcGames.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setActiveTab('games')}
                     className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[var(--accent-ink)] hover:underline"
                   >
-                    See all
+                    See all ({pcGames.length})
                   </button>
                 )}
               </div>
@@ -771,8 +808,10 @@ export function PcPage({
 
             {pcLaunchers.length > 0 && (
               <section aria-label="Installed launchers in this Space">
-                <h2 className="mb-3 text-[14px] font-semibold text-[var(--ink)]">Launchers</h2>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                <h2 className="gm-display mb-3.5 text-[17px] font-semibold text-[var(--ink)]">
+                  Launchers
+                </h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {pcLaunchers.map((launcher) => {
                     const isBusy = launchingId === `launcher:${launcher.id}`
                     return (
@@ -781,7 +820,7 @@ export function PcPage({
                         type="button"
                         disabled={launchingId !== null}
                         onClick={() => onOpenLauncher(launcher)}
-                        className="app-no-drag gm-card-link group flex items-center gap-3 p-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                        className="app-no-drag gm-card-link group flex items-center gap-3 p-3.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {isBusy ? (
                           <SpinnerIcon className="h-6 w-6 shrink-0 text-[var(--accent-ink)]" />
@@ -811,57 +850,6 @@ export function PcPage({
                 </div>
               </section>
             )}
-
-            <section aria-label="Advanced Windows tools" className="gm-card p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-[13.5px] font-semibold text-[var(--ink)]">Advanced tools</h2>
-                  <p className="mt-0.5 text-[12px] text-[var(--muted)]">
-                    Inspect the Windows C: drive, container folder, and runtime overrides.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-expanded={showAdvanced}
-                  onClick={() => setShowAdvanced((open) => !open)}
-                  className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
-                >
-                  <span>{showAdvanced ? 'Hide' : 'Show'}</span>
-                  <ChevronDownIcon
-                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                      showAdvanced ? 'rotate-180' : 'rotate-0'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {showAdvanced && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleShowInFinder(`${pc.path}/drive_c`)}
-                    className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
-                  >
-                    <FolderOpenIcon className="h-3.5 w-3.5" />
-                    <span>Open C: Drive</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPath()}
-                    className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
-                  >
-                    {copiedPath ? 'Path Copied' : 'Copy Container Path'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleResetPcConfig()}
-                    className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px] text-[var(--muted)]"
-                  >
-                    Reset Space Configuration
-                  </button>
-                </div>
-              )}
-            </section>
           </div>
         )}
 
@@ -870,93 +858,21 @@ export function PcPage({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-[15px] font-semibold text-[var(--ink)]">
-                  Space configuration
+                  Space settings
                 </h2>
                 <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">
-                  Runtime defaults applied to programs launched from {pc.name}.
+                  Defaults applied to games and apps inside {pc.name}.
                 </p>
               </div>
               {savedNoticeVisible && (
-                <span className="rounded-full bg-[var(--ok-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ok)]">
+                <span className="gm-pill-enter rounded-full bg-[var(--ok-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ok)]">
                   Saved
                 </span>
               )}
             </div>
 
             <div className="gm-card p-5">
-              <h3 className="gm-label">Windows &amp; Sync</h3>
-              <div className="mt-3.5 space-y-3.5">
-                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                  <div>
-                    <label
-                      htmlFor="pc-windows-version"
-                      className="text-[13.5px] font-medium text-[var(--ink)]"
-                    >
-                      Windows Version
-                    </label>
-                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
-                      Target Windows compatibility profile reported to installers.
-                    </div>
-                  </div>
-                  <select
-                    id="pc-windows-version"
-                    value={config.windowsVersion}
-                    onChange={(event) =>
-                      void updateConfig({
-                        windowsVersion: event.target.value as PcConfigState['windowsVersion']
-                      })
-                    }
-                    className="app-no-drag gm-select"
-                  >
-                    <option value="Windows 11">Windows 11</option>
-                    <option value="Windows 10">Windows 10</option>
-                    <option value="Windows 8.1">Windows 8.1</option>
-                    <option value="Windows 7">Windows 7</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                  <div>
-                    <div className="text-[13.5px] font-medium text-[var(--ink)]">Enhanced Sync</div>
-                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
-                      Synchronization backend for multi-threaded games.
-                    </div>
-                  </div>
-                  <div className="gm-segmented">
-                    {(
-                      [
-                        { id: 'msync', label: 'MSync' },
-                        { id: 'esync', label: 'ESync' },
-                        { id: 'off', label: 'Off' }
-                      ] as const
-                    ).map((mode) => (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        aria-pressed={config.enhancedSync === mode.id}
-                        onClick={() => void updateConfig({ enhancedSync: mode.id })}
-                        data-active={config.enhancedSync === mode.id}
-                        className="app-no-drag gm-segmented-btn"
-                      >
-                        {mode.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="border-t border-[var(--line)] pt-3">
-                  <ConfigSwitchRow
-                    label="AVX Instruction Support"
-                    description="Expose AVX extensions through Rosetta 2 for newer titles."
-                    checked={config.avxEnabled}
-                    onToggle={() => void updateConfig({ avxEnabled: !config.avxEnabled })}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="gm-card p-5">
-              <h3 className="gm-label">Graphics &amp; Metal</h3>
+              <h3 className="gm-label">Graphics &amp; Display</h3>
               <div className="mt-3.5 space-y-3.5">
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
@@ -967,7 +883,7 @@ export function PcPage({
                       Default Graphics Backend
                     </label>
                     <div className="mt-0.5 text-[12px] text-[var(--muted)]">
-                      Translation layer applied unless overridden per game.
+                      DirectX translation layer applied unless overridden per game.
                     </div>
                   </div>
                   <select
@@ -989,157 +905,49 @@ export function PcPage({
                 </div>
 
                 <div className="divide-y divide-[var(--line)] border-t border-[var(--line)] pt-3">
-                  <ConfigSwitchRow
+                  <SettingSwitchRow
                     label="Metal Performance HUD"
                     description="Show live GPU frame-time metrics across apps in this Space."
                     checked={config.metalHud}
                     onToggle={() => void updateConfig({ metalHud: !config.metalHud })}
                   />
-                  <ConfigSwitchRow
-                    label="DXR Ray Tracing"
-                    description="Enable hardware ray tracing translation on Apple Silicon GPUs."
-                    checked={config.dxrEnabled}
-                    onToggle={() => void updateConfig({ dxrEnabled: !config.dxrEnabled })}
+                  <SettingSwitchRow
+                    label="Retina Mode"
+                    description="Render Windows apps at native high-DPI macOS scaling."
+                    checked={config.retinaMode}
+                    onToggle={() => void updateConfig({ retinaMode: !config.retinaMode })}
                   />
-                  <ConfigSwitchRow
-                    label="Shader Cache"
-                    description="Store compiled shaders inside this container to shorten load times."
-                    checked={config.shaderCacheEnabled}
-                    onToggle={() => void updateConfig({ shaderCacheEnabled: !config.shaderCacheEnabled })}
-                  />
-                  <ConfigSwitchRow
-                    label="Enable DXVK Translation"
-                    description="Route Direct3D 10/11 calls through DXVK + MoltenVK instead of DXMT."
-                    checked={config.dxvk}
-                    onToggle={() => void updateConfig({ dxvk: !config.dxvk })}
-                  />
-                  {config.dxvk && (
-                    <div className="space-y-3 py-3">
-                      <ConfigSwitchRow
-                        label="DXVK Async Shaders"
-                        description="Compile shaders asynchronously to minimize in-game stutter."
-                        checked={config.dxvkAsync}
-                        onToggle={() => void updateConfig({ dxvkAsync: !config.dxvkAsync })}
-                      />
-                      <div className="flex items-center justify-between gap-4 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
+                  <div className="pt-3">
+                    <SettingSwitchRow
+                      label="Virtual Desktop"
+                      description="Contain fullscreen games inside a resizable macOS window."
+                      checked={config.virtualDesktop}
+                      onToggle={() => void updateConfig({ virtualDesktop: !config.virtualDesktop })}
+                    />
+                    {config.virtualDesktop && (
+                      <div className="gm-pill-enter mt-2.5 flex items-center justify-between gap-4 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
                         <span className="text-[12.5px] font-medium text-[var(--ink-2)]">
-                          DXVK HUD
+                          Desktop Resolution
                         </span>
                         <select
-                          aria-label="DXVK HUD overlay"
-                          value={config.dxvkHud}
+                          aria-label="Virtual desktop resolution"
+                          value={config.virtualDesktopResolution}
                           onChange={(event) =>
                             void updateConfig({
-                              dxvkHud: event.target.value as PcConfigState['dxvkHud']
+                              virtualDesktopResolution: event.target
+                                .value as PcConfigState['virtualDesktopResolution']
                             })
                           }
                           className="app-no-drag gm-select py-1 text-[12px]"
                         >
-                          <option value="off">Off</option>
-                          <option value="fps">FPS Only</option>
-                          <option value="partial">Partial</option>
-                          <option value="full">Full Diagnostics</option>
+                          <option value="1920x1080">1920 x 1080</option>
+                          <option value="2560x1440">2560 x 1440</option>
+                          <option value="3840x2160">3840 x 2160</option>
                         </select>
                       </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="gm-card p-5">
-              <h3 className="gm-label">Display &amp; Input</h3>
-              <div className="mt-3 divide-y divide-[var(--line)]">
-                <ConfigSwitchRow
-                  label="Retina Mode"
-                  description="Render Windows apps at native high-DPI macOS scaling."
-                  checked={config.retinaMode}
-                  onToggle={() => void updateConfig({ retinaMode: !config.retinaMode })}
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-4 py-3">
-                  <div>
-                    <label
-                      htmlFor="pc-dpi-input"
-                      className="text-[13.5px] font-medium text-[var(--ink)]"
-                    >
-                      Windows DPI Scaling
-                    </label>
-                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
-                      Adjust LogPixels scaling for small fonts or ultra-high-res screens (96 standard).
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="range"
-                      min={72}
-                      max={384}
-                      step={24}
-                      aria-label="Windows DPI slider"
-                      value={config.dpi}
-                      onChange={(event) => scheduleDpiUpdate(Number(event.target.value))}
-                      onMouseUp={flushPendingDpi}
-                      onTouchEnd={flushPendingDpi}
-                      onBlur={flushPendingDpi}
-                      className="app-no-drag w-28 accent-[var(--accent)]"
-                    />
-                    <input
-                      id="pc-dpi-input"
-                      type="number"
-                      min={72}
-                      max={480}
-                      value={config.dpi}
-                      onChange={(event) => {
-                        const val = Number(event.target.value)
-                        if (Number.isFinite(val) && val >= 72 && val <= 480) {
-                          scheduleDpiUpdate(val)
-                        }
-                      }}
-                      onBlur={flushPendingDpi}
-                      className="app-no-drag gm-input w-16 px-2 py-1 text-center text-[12.5px] font-medium tabular-nums"
-                    />
+                    )}
                   </div>
                 </div>
-
-                <div className="py-3">
-                  <ConfigSwitchRow
-                    label="Virtual Desktop"
-                    description="Contain fullscreen games inside a resizable macOS window."
-                    checked={config.virtualDesktop}
-                    onToggle={() => void updateConfig({ virtualDesktop: !config.virtualDesktop })}
-                  />
-                  {config.virtualDesktop && (
-                    <div className="mt-2.5 flex items-center justify-between gap-4 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
-                      <span className="text-[12.5px] font-medium text-[var(--ink-2)]">
-                        Desktop Resolution
-                      </span>
-                      <select
-                        aria-label="Virtual desktop resolution"
-                        value={config.virtualDesktopResolution}
-                        onChange={(event) =>
-                          void updateConfig({
-                            virtualDesktopResolution: event.target
-                              .value as PcConfigState['virtualDesktopResolution']
-                          })
-                        }
-                        className="app-no-drag gm-select py-1 text-[12px]"
-                      >
-                        <option value="1920x1080">1920 x 1080</option>
-                        <option value="2560x1440">2560 x 1440</option>
-                        <option value="3840x2160">3840 x 2160</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
-
-                <ConfigSwitchRow
-                  label="Controller Compatibility Mode"
-                  description="Prefer fallback XInput mapping for older Windows games."
-                  checked={config.controllerCompatMode}
-                  onToggle={() =>
-                    void updateConfig({ controllerCompatMode: !config.controllerCompatMode })
-                  }
-                />
               </div>
             </div>
 
@@ -1158,54 +966,254 @@ export function PcPage({
               }}
             />
 
-            <DllOverridesEditor
-              entries={config.dllOverrides}
-              onChange={(dllOverrides) => void updateConfig({ dllOverrides })}
-            />
+            <DisclosureSection
+              title="Advanced Wine and container settings"
+              description="Windows version, sync backend, DXVK, DPI scaling, DLL overrides, and container path."
+              badge={
+                advancedCustomizedCount > 0 ? `${advancedCustomizedCount} customized` : undefined
+              }
+            >
+              <div className="space-y-6">
+                <div>
+                  <h4 className="gm-label">Windows &amp; Sync</h4>
+                  <div className="mt-3 space-y-3.5">
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                      <div>
+                        <label
+                          htmlFor="pc-windows-version"
+                          className="text-[13.5px] font-medium text-[var(--ink)]"
+                        >
+                          Windows Version
+                        </label>
+                        <div className="mt-0.5 text-[12px] text-[var(--muted)]">
+                          Target Windows compatibility profile reported to installers.
+                        </div>
+                      </div>
+                      <select
+                        id="pc-windows-version"
+                        value={config.windowsVersion}
+                        onChange={(event) =>
+                          void updateConfig({
+                            windowsVersion: event.target.value as PcConfigState['windowsVersion']
+                          })
+                        }
+                        className="app-no-drag gm-select"
+                      >
+                        <option value="Windows 11">Windows 11</option>
+                        <option value="Windows 10">Windows 10</option>
+                        <option value="Windows 8.1">Windows 8.1</option>
+                        <option value="Windows 7">Windows 7</option>
+                      </select>
+                    </div>
 
-            <div className="gm-card p-5">
-              <h3 className="gm-label">Container Location</h3>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--ink-2)]">
-                  {pc.path}
-                </span>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleShowInFinder(pc.path)}
-                    className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
-                  >
-                    <FolderOpenIcon className="h-3.5 w-3.5" />
-                    <span>Show in Finder</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPath()}
-                    className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
-                  >
-                    {copiedPath ? 'Copied' : 'Copy Path'}
-                  </button>
-                </div>
-              </div>
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                      <div>
+                        <div className="text-[13.5px] font-medium text-[var(--ink)]">
+                          Enhanced Sync
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-[var(--muted)]">
+                          Synchronization backend for multi-threaded games.
+                        </div>
+                      </div>
+                      <div className="gm-segmented">
+                        {(
+                          [
+                            { id: 'msync', label: 'MSync' },
+                            { id: 'esync', label: 'ESync' },
+                            { id: 'off', label: 'Off' }
+                          ] as const
+                        ).map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            aria-pressed={config.enhancedSync === mode.id}
+                            onClick={() => void updateConfig({ enhancedSync: mode.id })}
+                            data-active={config.enhancedSync === mode.id}
+                            className="app-no-drag gm-segmented-btn"
+                          >
+                            {mode.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-              {isManagedPc && (
-                <div className="mt-4 flex items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
-                  <div>
-                    <div className="text-[13.5px] font-medium text-[var(--ink)]">Delete Space</div>
-                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
-                      Permanently remove this container and its installed files from disk.
+                    <div className="divide-y divide-[var(--line)] border-t border-[var(--line)] pt-3">
+                      <SettingSwitchRow
+                        label="AVX Instruction Support"
+                        description="Expose AVX extensions through Rosetta 2 for newer titles."
+                        checked={config.avxEnabled}
+                        onToggle={() => void updateConfig({ avxEnabled: !config.avxEnabled })}
+                      />
+                      <SettingSwitchRow
+                        label="DXR Ray Tracing"
+                        description="Enable hardware ray tracing translation on Apple Silicon GPUs."
+                        checked={config.dxrEnabled}
+                        onToggle={() => void updateConfig({ dxrEnabled: !config.dxrEnabled })}
+                      />
+                      <SettingSwitchRow
+                        label="Shader Cache"
+                        description="Store compiled shaders inside this container to shorten load times."
+                        checked={config.shaderCacheEnabled}
+                        onToggle={() =>
+                          void updateConfig({ shaderCacheEnabled: !config.shaderCacheEnabled })
+                        }
+                      />
+                      <SettingSwitchRow
+                        label="Enable DXVK Translation"
+                        description="Route Direct3D 10/11 calls through DXVK + MoltenVK instead of DXMT."
+                        checked={config.dxvk}
+                        onToggle={() => void updateConfig({ dxvk: !config.dxvk })}
+                      />
+                      {config.dxvk && (
+                        <div className="gm-pill-enter space-y-3 py-3">
+                          <SettingSwitchRow
+                            label="DXVK Async Shaders"
+                            description="Compile shaders asynchronously to minimize in-game stutter."
+                            checked={config.dxvkAsync}
+                            onToggle={() => void updateConfig({ dxvkAsync: !config.dxvkAsync })}
+                          />
+                          <div className="flex items-center justify-between gap-4 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
+                            <span className="text-[12.5px] font-medium text-[var(--ink-2)]">
+                              DXVK HUD
+                            </span>
+                            <select
+                              aria-label="DXVK HUD overlay"
+                              value={config.dxvkHud}
+                              onChange={(event) =>
+                                void updateConfig({
+                                  dxvkHud: event.target.value as PcConfigState['dxvkHud']
+                                })
+                              }
+                              className="app-no-drag gm-select py-1 text-[12px]"
+                            >
+                              <option value="off">Off</option>
+                              <option value="fps">FPS Only</option>
+                              <option value="partial">Partial</option>
+                              <option value="full">Full Diagnostics</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+                        <div>
+                          <label
+                            htmlFor="pc-dpi-input"
+                            className="text-[13.5px] font-medium text-[var(--ink)]"
+                          >
+                            Windows DPI Scaling
+                          </label>
+                          <div className="mt-0.5 text-[12px] text-[var(--muted)]">
+                            Adjust LogPixels scaling for small fonts or ultra-high-res screens (96 standard).
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="range"
+                            min={72}
+                            max={384}
+                            step={24}
+                            aria-label="Windows DPI slider"
+                            value={config.dpi}
+                            onChange={(event) => scheduleDpiUpdate(Number(event.target.value))}
+                            onMouseUp={flushPendingDpi}
+                            onTouchEnd={flushPendingDpi}
+                            onBlur={flushPendingDpi}
+                            className="app-no-drag w-28 accent-[var(--accent)]"
+                          />
+                          <input
+                            id="pc-dpi-input"
+                            type="number"
+                            min={72}
+                            max={480}
+                            value={config.dpi}
+                            onChange={(event) => {
+                              const val = Number(event.target.value)
+                              if (Number.isFinite(val) && val >= 72 && val <= 480) {
+                                scheduleDpiUpdate(val)
+                              }
+                            }}
+                            onBlur={flushPendingDpi}
+                            className="app-no-drag gm-input w-16 px-2 py-1 text-center text-[12.5px] font-medium tabular-nums"
+                          />
+                        </div>
+                      </div>
+
+                      <SettingSwitchRow
+                        label="Controller Compatibility Mode"
+                        description="Prefer fallback XInput mapping for older Windows games."
+                        checked={config.controllerCompatMode}
+                        onToggle={() =>
+                          void updateConfig({ controllerCompatMode: !config.controllerCompatMode })
+                        }
+                      />
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onRequestDeletePc(pc)}
-                    className="app-no-drag gm-btn-danger shrink-0 px-3.5 py-1.5 text-[12.5px]"
-                  >
-                    Delete Space
-                  </button>
                 </div>
-              )}
-            </div>
+
+                <div className="border-t border-[var(--line)] pt-5">
+                  <DllOverridesEditor
+                    entries={config.dllOverrides}
+                    onChange={(dllOverrides) => void updateConfig({ dllOverrides })}
+                  />
+                </div>
+
+                <div className="border-t border-[var(--line)] pt-5">
+                  <h4 className="gm-label">Container Location</h4>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-[var(--ink-2)]">
+                      {pc.path}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleShowInFinder(pc.path)}
+                        className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
+                      >
+                        <FolderOpenIcon className="h-3.5 w-3.5" />
+                        <span>Show in Finder</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyPath()}
+                        className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
+                      >
+                        {copiedPath ? 'Copied' : 'Copy Path'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isManagedPc && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
+                      <div>
+                        <div className="text-[13.5px] font-medium text-[var(--ink)]">
+                          Reset or Delete Space
+                        </div>
+                        <div className="mt-0.5 text-[12px] text-[var(--muted)]">
+                          Restore Space defaults or permanently remove this container from disk.
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleResetPcConfig()}
+                          className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
+                        >
+                          Reset Defaults
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRequestDeletePc(pc)}
+                          className="app-no-drag gm-btn-danger shrink-0 px-3.5 py-1.5 text-[12.5px]"
+                        >
+                          Delete Space
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </DisclosureSection>
           </div>
         )}
 
@@ -1255,6 +1263,7 @@ export function PcPage({
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   )

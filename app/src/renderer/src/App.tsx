@@ -50,7 +50,7 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-white">
+    <div className="relative h-screen w-full overflow-hidden bg-[var(--g-page)]">
       {screen === 'home' ? (
         <div className="h-full w-full">
           <Home onOpenOnboarding={handleOpenOnboarding} />

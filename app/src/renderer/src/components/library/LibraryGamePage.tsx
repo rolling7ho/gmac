@@ -3,6 +3,7 @@ import type { HomeGameItem, SpaceLiveStatus } from '../../../../shared/ipc'
 import { SpinnerIcon } from '../icons/OnboardingIcons'
 import { HeartIcon, PcIcon, PlayTriangleIcon, SettingsGearIcon } from '../icons/SidebarIcons'
 import { isGameLikelyRunning } from '../../utils/liveStatus'
+import { DisclosureSection, SettingSwitchRow, TabBar } from '../shared/UiPrimitives'
 import { GameDbPresetCard } from './GameDbPresetCard'
 
 interface LibraryGamePageProps {
@@ -112,39 +113,6 @@ function formatLastPlayed(iso: string | null): string {
     day: 'numeric',
     year: 'numeric'
   }).format(new Date(timestamp))
-}
-
-interface SettingToggleRowProps {
-  label: string
-  description: string
-  checked: boolean
-  onToggle: () => void
-}
-
-function SettingToggleRow({ label, description, checked, onToggle }: SettingToggleRowProps) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-      <div className="min-w-0">
-        <div className="text-[13.5px] font-medium text-[var(--ink)]">{label}</div>
-        <div className="mt-0.5 text-[12px] text-[var(--muted)]">{description}</div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={onToggle}
-        className={`app-no-drag relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-          checked ? 'bg-[var(--accent)]' : 'bg-[var(--line-strong)]'
-        }`}
-      >
-        <span
-          className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-150 ${
-            checked ? 'translate-x-5' : 'translate-x-0'
-          }`}
-        />
-      </button>
-    </div>
-  )
 }
 
 export function LibraryGamePage({
@@ -297,27 +265,42 @@ export function LibraryGamePage({
   }
 
   const gameRunning = isGameLikelyRunning(game, liveSpace, allGames)
+  const advancedCustomizedCount =
+    (settings.launchArguments.trim() ? 1 : 0) +
+    (settings.locale !== 'auto' ? 1 : 0) +
+    (settings.enhancedSync !== 'inherit' ? 1 : 0) +
+    (!settings.metal4Enabled ? 1 : 0) +
+    (!settings.shaderCacheEnabled ? 1 : 0) +
+    (settings.controllerCompatMode ? 1 : 0)
 
   return (
     <div className="flex-1 overflow-y-auto bg-[var(--g-page)]">
-      <div className="relative flex min-h-[192px] w-full flex-col justify-end overflow-hidden border-b border-[var(--line)] bg-[#141212]">
+      <div className="relative flex min-h-[224px] w-full flex-col justify-end overflow-hidden border-b border-[var(--line)] bg-[#141418]">
         {game.artworkDataUrl ? (
           <>
             <img
               src={game.artworkDataUrl}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-80"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-85"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#121010]/95 via-[#121010]/45 to-[#121010]/25" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c0c0e]/95 via-[#0c0c0e]/45 to-[#0c0c0e]/20" />
           </>
         ) : (
-          <div className="pointer-events-none absolute inset-0 bg-[#1f1919]" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#19191f] to-[#28191b]" />
         )}
 
-        <div className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-wrap items-end justify-between gap-4 px-6 py-6">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-wrap items-end justify-between gap-4 px-6 py-7">
           <div className="min-w-0">
-            <h1 className="gm-display truncate text-[26px] leading-tight font-semibold text-white">
+            {game.logoDataUrl && (
+              <img
+                src={game.logoDataUrl}
+                alt=""
+                aria-hidden="true"
+                className="mb-2.5 max-h-11 max-w-[220px] object-contain object-left drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
+              />
+            )}
+            <h1 className="gm-display truncate text-[28px] leading-tight font-semibold text-white">
               {game.name}
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[12.5px] text-white/80">
@@ -328,14 +311,14 @@ export function LibraryGamePage({
           </div>
           {gameRunning && (
             <span
-              className="inline-flex items-center gap-1.5 rounded-[var(--r-xs)] border px-2.5 py-1 text-[12px] font-medium"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium backdrop-blur-sm"
               style={{
                 backgroundColor: 'rgba(10, 26, 20, 0.85)',
                 borderColor: 'rgba(110, 231, 183, 0.35)',
                 color: '#6ee7b7'
               }}
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="gm-live-dot h-2 w-2 rounded-full bg-emerald-400" />
               Running
             </span>
           )}
@@ -350,7 +333,7 @@ export function LibraryGamePage({
                 <button
                   type="button"
                   onClick={() => void onStopSpace(game.bottlePath)}
-                  className="app-no-drag gm-btn-danger px-5 py-1.5 text-[13px]"
+                  className="app-no-drag gm-btn-danger rounded-full px-5 py-1.5 text-[13px]"
                 >
                   Stop
                 </button>
@@ -359,7 +342,7 @@ export function LibraryGamePage({
                   type="button"
                   disabled={isLaunching}
                   onClick={() => onPlay(game)}
-                  className="app-no-drag gm-btn-primary px-5 py-1.5 text-[13px]"
+                  className="app-no-drag gm-btn-primary rounded-full px-5 py-1.5 text-[13px]"
                 >
                   {isLaunching ? (
                     <SpinnerIcon className="h-3.5 w-3.5" />
@@ -377,7 +360,7 @@ export function LibraryGamePage({
                       void window.gmac?.showInFinder(game.programPath)
                     }
                   }}
-                  className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12.5px]"
+                  className="app-no-drag gm-btn-secondary rounded-full px-3.5 py-1.5 text-[12.5px]"
                 >
                   Reveal in Finder
                 </button>
@@ -419,7 +402,7 @@ export function LibraryGamePage({
               title="Game settings"
               aria-pressed={activeTab === 'settings'}
               onClick={() => setActiveTab((tab) => (tab === 'settings' ? 'overview' : 'settings'))}
-              className="app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--r-sm)] border transition-colors"
+              className="app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors"
               style={
                 activeTab === 'settings'
                   ? {
@@ -442,7 +425,7 @@ export function LibraryGamePage({
               aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               aria-pressed={isFavorite}
               onClick={onToggleFavorite}
-              className="app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[var(--r-sm)] border transition-colors"
+              className="app-no-drag inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors"
               style={
                 isFavorite
                   ? {
@@ -463,7 +446,7 @@ export function LibraryGamePage({
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[1040px] px-6 pt-4 pb-12">
+      <div className="mx-auto w-full max-w-[1040px] px-6 pt-5 pb-14">
         {(errorMessage || saveError) && (
           <div
             role="alert"
@@ -473,39 +456,20 @@ export function LibraryGamePage({
           </div>
         )}
 
-        <nav
-          aria-label="Game sections"
-          className="mt-1 flex items-center gap-6 border-b border-[var(--line)]"
-        >
-          {(
+        <TabBar
+          ariaLabel="Game sections"
+          tabs={
             [
               { id: 'overview', label: 'Overview' },
               { id: 'settings', label: 'Settings' },
-              { id: 'pc', label: 'Space Details' }
+              { id: 'pc', label: 'Space' }
             ] as const
-          ).map((tab) => {
-            const selected = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`app-no-drag relative cursor-pointer pb-3 text-[13px] transition-colors ${
-                  selected
-                    ? 'font-semibold text-[var(--accent-ink)]'
-                    : 'font-medium text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {tab.label}
-                {selected && (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--accent)]" />
-                )}
-              </button>
-            )
-          })}
-        </nav>
+          }
+          activeTab={activeTab}
+          onSelect={setActiveTab}
+        />
 
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div key={activeTab} className="gm-tab-enter mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="space-y-6 md:col-span-2">
             {activeTab === 'overview' && (
               <div>
@@ -532,7 +496,7 @@ export function LibraryGamePage({
             )}
 
             {activeTab === 'settings' && (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[15px] font-semibold text-[var(--ink)]">Game settings</h2>
@@ -540,27 +504,27 @@ export function LibraryGamePage({
                       Override Space defaults when launching {game.name}.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-2.5">
                     {savedNoticeVisible && (
-                      <span className="rounded-md bg-[var(--ok-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--ok)]">
+                      <span className="gm-pill-enter rounded-full bg-[var(--ok-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--ok)]">
                         Saved
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => void resetSettings()}
-                      className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
+                      className="app-no-drag gm-btn-secondary shrink-0 whitespace-nowrap px-3 py-1 text-[12px]"
                     >
-                      Reset to Space Defaults
+                      Reset to Defaults
                     </button>
                   </div>
                 </div>
 
                 <div className="gm-card p-5">
-                  <h3 className="gm-label">Graphics &amp; Rendering</h3>
-                  <div className="mt-3 space-y-3.5">
-                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                      <div>
+                  <h3 className="gm-label">Essentials</h3>
+                  <div className="mt-3.5 space-y-3.5">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1">
                         <label
                           htmlFor="game-graphics-backend"
                           className="text-[13.5px] font-medium text-[var(--ink)]"
@@ -579,7 +543,7 @@ export function LibraryGamePage({
                             graphicsBackend: event.target.value as GameGraphicsBackend
                           })
                         }
-                        className="app-no-drag gm-select"
+                        className="app-no-drag gm-select shrink-0"
                       >
                         <option value="inherit">Inherit from Space</option>
                         <option value="recommended">Automatic</option>
@@ -591,35 +555,58 @@ export function LibraryGamePage({
                     </div>
 
                     <div className="divide-y divide-[var(--line)] border-t border-[var(--line)] pt-3">
-                      <SettingToggleRow
-                        label="Metal 4 (DirectX 12)"
-                        description="Use Metal 4 command encoding for D3D12 titles when supported."
-                        checked={settings.metal4Enabled}
-                        onToggle={() =>
-                          void updateSettings({ metal4Enabled: !settings.metal4Enabled })
-                        }
-                      />
-                      <SettingToggleRow
-                        label="Shader Cache"
-                        description="Keep compiled shaders on disk to reduce in-game stutter."
-                        checked={settings.shaderCacheEnabled}
-                        onToggle={() =>
-                          void updateSettings({ shaderCacheEnabled: !settings.shaderCacheEnabled })
-                        }
-                      />
-                      <SettingToggleRow
+                      <SettingSwitchRow
                         label="Metal Performance HUD"
                         description="Show live FPS and GPU timing overlay while playing."
                         checked={settings.metalHud}
                         onToggle={() => void updateSettings({ metalHud: !settings.metalHud })}
                       />
+                      <div className="pt-3">
+                        <SettingSwitchRow
+                          label="Virtual Desktop"
+                          description="Run this game inside a fixed-size Windows desktop window."
+                          checked={settings.virtualDesktop}
+                          onToggle={() =>
+                            void updateSettings({ virtualDesktop: !settings.virtualDesktop })
+                          }
+                        />
+                        {settings.virtualDesktop && (
+                          <div className="gm-pill-enter mt-2.5 flex items-center justify-between gap-4 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
+                            <span className="text-[12.5px] font-medium text-[var(--ink-2)]">
+                              Desktop Resolution
+                            </span>
+                            <select
+                              aria-label="Desktop resolution"
+                              value={settings.virtualDesktopResolution}
+                              onChange={(event) =>
+                                void updateSettings({
+                                  virtualDesktopResolution: event.target
+                                    .value as GameSettingsState['virtualDesktopResolution']
+                                })
+                              }
+                              className="app-no-drag gm-select py-1 text-[12px]"
+                            >
+                              <option value="1920x1080">1920 x 1080</option>
+                              <option value="2560x1440">2560 x 1440</option>
+                              <option value="3840x2160">3840 x 2160</option>
+                            </select>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="gm-card p-5">
-                  <h3 className="gm-label">Launch Options &amp; Environment</h3>
-                  <div className="mt-3.5 space-y-3.5">
+                <DisclosureSection
+                  title="Advanced launch and compatibility options"
+                  description="Command-line flags, Windows locale, sync backend, Metal 4, shader caching, and controller fallback."
+                  badge={
+                    advancedCustomizedCount > 0
+                      ? `${advancedCustomizedCount} customized`
+                      : undefined
+                  }
+                >
+                  <div className="space-y-4">
                     <div>
                       <label
                         htmlFor="game-launch-args"
@@ -660,7 +647,7 @@ export function LibraryGamePage({
                       />
                     </div>
 
-                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-2 border-t border-[var(--line)] pt-3.5 sm:flex-row sm:items-center">
                       <div>
                         <label
                           htmlFor="game-locale"
@@ -686,7 +673,7 @@ export function LibraryGamePage({
                       </select>
                     </div>
 
-                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-2 border-t border-[var(--line)] pt-3.5 sm:flex-row sm:items-center">
                       <div>
                         <div className="text-[13.5px] font-medium text-[var(--ink)]">
                           Enhanced Sync
@@ -717,47 +704,25 @@ export function LibraryGamePage({
                         ))}
                       </div>
                     </div>
-                  </div>
-                </div>
 
-                <div className="gm-card p-5">
-                  <h3 className="gm-label">Display &amp; Controller</h3>
-                  <div className="mt-3 divide-y divide-[var(--line)]">
-                    <div className="pb-3">
-                      <SettingToggleRow
-                        label="Virtual Desktop"
-                        description="Run this game inside a fixed-size Windows desktop window."
-                        checked={settings.virtualDesktop}
+                    <div className="divide-y divide-[var(--line)] border-t border-[var(--line)] pt-3">
+                      <SettingSwitchRow
+                        label="Metal 4 (DirectX 12)"
+                        description="Use Metal 4 command encoding for D3D12 titles when supported."
+                        checked={settings.metal4Enabled}
                         onToggle={() =>
-                          void updateSettings({ virtualDesktop: !settings.virtualDesktop })
+                          void updateSettings({ metal4Enabled: !settings.metal4Enabled })
                         }
                       />
-                      {settings.virtualDesktop && (
-                        <div className="mt-2.5 flex items-center justify-between gap-4 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] px-3 py-2">
-                          <span className="text-[12.5px] font-medium text-[var(--ink-2)]">
-                            Desktop Resolution
-                          </span>
-                          <select
-                            aria-label="Desktop resolution"
-                            value={settings.virtualDesktopResolution}
-                            onChange={(event) =>
-                              void updateSettings({
-                                virtualDesktopResolution: event.target
-                                  .value as GameSettingsState['virtualDesktopResolution']
-                              })
-                            }
-                            className="app-no-drag gm-select py-1 text-[12px]"
-                          >
-                            <option value="1920x1080">1920 x 1080</option>
-                            <option value="2560x1440">2560 x 1440</option>
-                            <option value="3840x2160">3840 x 2160</option>
-                          </select>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-3">
-                      <SettingToggleRow
+                      <SettingSwitchRow
+                        label="Shader Cache"
+                        description="Keep compiled shaders on disk to reduce in-game stutter."
+                        checked={settings.shaderCacheEnabled}
+                        onToggle={() =>
+                          void updateSettings({ shaderCacheEnabled: !settings.shaderCacheEnabled })
+                        }
+                      />
+                      <SettingSwitchRow
                         label="Controller Compatibility Mode"
                         description="Force legacy XInput mapping if native controller buttons behave unexpectedly."
                         checked={settings.controllerCompatMode}
@@ -769,7 +734,7 @@ export function LibraryGamePage({
                       />
                     </div>
                   </div>
-                </div>
+                </DisclosureSection>
               </div>
             )}
 

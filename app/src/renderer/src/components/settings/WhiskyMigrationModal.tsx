@@ -44,11 +44,11 @@ export function WhiskyMigrationModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="whisky-migration-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+      className="gm-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[5px]"
       onClick={onClose}
     >
       <div
-        className="app-no-drag w-full max-w-md rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-6 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
+        className="app-no-drag gm-modal-panel w-full max-w-md rounded-[var(--r-xl)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-6 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="whisky-migration-title" className="text-[17px] font-bold text-[var(--ink)]">

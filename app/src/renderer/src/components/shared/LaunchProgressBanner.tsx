@@ -104,7 +104,7 @@ export function LaunchProgressBanner({
     <div
       role="status"
       aria-live="polite"
-      className="app-no-drag gm-card mx-5 mt-3 px-4 py-3"
+      className="app-no-drag gm-pill-enter gm-card mx-6 mt-3 px-4 py-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -164,9 +164,9 @@ export function LaunchProgressBanner({
         </div>
       </div>
 
-      <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded bg-[var(--line)]">
+      <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--line)]">
         <div
-          className="h-full transition-all duration-300 ease-out"
+          className="h-full rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-spring)]"
           style={{
             width: `${Math.max(8, Math.min(100, launch.progressPct))}%`,
             backgroundColor: launch.completed ? 'var(--ok)' : 'var(--accent)'

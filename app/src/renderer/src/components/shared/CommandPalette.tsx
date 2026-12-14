@@ -116,7 +116,7 @@ export function CommandPalette({ isOpen, items, onClose, onSelect }: CommandPale
 
   return (
     <div
-      className="app-no-drag fixed inset-0 z-50 flex items-start justify-center bg-black/35 px-4 pt-[12vh] backdrop-blur-[3px]"
+      className="app-no-drag gm-modal-backdrop fixed inset-0 z-50 flex items-start justify-center bg-black/35 px-4 pt-[12vh] backdrop-blur-[5px]"
       onClick={onClose}
       onKeyDown={handleKeyDown}
     >
@@ -124,10 +124,10 @@ export function CommandPalette({ isOpen, items, onClose, onSelect }: CommandPale
         role="dialog"
         aria-modal="true"
         aria-label="Command Palette"
-        className="w-full max-w-[560px] overflow-hidden rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] shadow-[0_20px_50px_rgba(0,0,0,0.28)]"
+        className="gm-modal-panel w-full max-w-[560px] overflow-hidden rounded-[var(--r-xl)] border border-[var(--line-strong)] bg-[var(--g-elevated)] shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-[var(--line)] px-4 py-3">
+        <div className="flex items-center gap-2.5 border-b border-[var(--line)] px-4 py-3.5">
           <SearchIcon className="h-4 w-4 shrink-0 text-[var(--muted)]" />
           <input
             ref={inputRef}
@@ -145,7 +145,7 @@ export function CommandPalette({ isOpen, items, onClose, onSelect }: CommandPale
           ref={listRef}
           role="listbox"
           aria-label="Command results"
-          className="max-h-[360px] overflow-y-auto p-1.5"
+          className="max-h-[360px] overflow-y-auto p-2"
         >
           {groupedEntries.length === 0 ? (
             <div className="px-4 py-8 text-center text-[13px] text-[var(--muted)]">
@@ -209,6 +209,21 @@ export function CommandPalette({ isOpen, items, onClose, onSelect }: CommandPale
               </div>
             ))
           )}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-[var(--line)] bg-[var(--g-surface-alt)] px-4 py-2 text-[11px] text-[var(--muted)]">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="gm-kbd">↑</kbd>
+              <kbd className="gm-kbd">↓</kbd>
+              <span>Navigate</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="gm-kbd">↵</kbd>
+              <span>Open</span>
+            </span>
+          </div>
+          <span className="tabular-nums">{flatOrderedItems.length} results</span>
         </div>
       </div>
     </div>

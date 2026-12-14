@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Redesigned the Electron desktop user interface with a default-first, advanced-second information architecture and refined light and dark visual tokens (`app/src/renderer/src/index.css`, `app/src/main/index.ts`, `app/src/renderer/src/components/shared/UiPrimitives.tsx`):
+  - Added smooth hardware-accelerated view, tab, modal, pill, and animated `DisclosureSection` transitions with `prefers-reduced-motion` and `html.window-inactive` support.
+  - Streamlined the top toolbar (`Home.tsx`) and sidebar (`Sidebar.tsx`) with a translucent 48 px title bar, icon-only refresh and theme controls, conditional live activity indicators, and a calm Home overview featuring a Continue Playing hero card and collapsible uninstalled launchers (`HomeDashboard.tsx`).
+  - Defaulted the Library view (`LibraryView.tsx`) to Grid mode, consolidated Game (`LibraryGamePage.tsx`), Space (`PcPage.tsx`), and App Settings (`SettingsPage.tsx`) into consumer-first essentials paired with collapsible advanced disclosures and visual System/Light/Dark appearance cards, and unified tab navigation across `ToolsPage.tsx`.
+
+### Fixed
+- Fixed the sidebar toggle button failing to respond to pointer clicks on macOS by moving it out of a `fixed` layer overlapping sibling `app-drag` regions and placing it directly inside the `app-no-drag` header control cluster (`Home.tsx`).
+
+### Changed
 - Reduced runtime CPU, GPU compositor, wakeup, and battery overhead during gameplay without altering resolution, frame rate limits, or active launcher performance:
   - Paused live-status, launch-progress, and process-panel polling timers when the Gmac window is hidden or unfocused, and paused all descendant CSS animations under `html.window-inactive`.
   - Lowered `home.liveStatus` inspection to `.utility` QoS with `HostProcessInspector.defaultTTL` snapshot reuse, skipped UTF-8 decoding and `AsyncStream` output yields for detached Wine launches while keeping log capture and pipe draining active, and replaced the prewarm polling sleep loop with `DispatchSemaphore`.

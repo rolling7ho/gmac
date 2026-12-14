@@ -1,4 +1,4 @@
-import type { HomeGameItem, HomeSummary } from '../../../../shared/ipc'
+import type { BottleSummary, HomeGameItem, HomeSummary } from '../../../../shared/ipc'
 import baldursGate3HeaderUrl from '../../assets/mock/baldurs-gate-3-header.jpg'
 import baldursGate3LogoUrl from '../../assets/mock/baldurs-gate-3-logo.png'
 import baldursGate3PortraitUrl from '../../assets/mock/baldurs-gate-3-portrait.jpg'
@@ -134,6 +134,33 @@ export const MOCK_GAMES: HomeGameItem[] = [
     artworkDataUrl: hollowKnightHeaderUrl,
     portraitArtworkDataUrl: hollowKnightPortraitUrl,
     logoDataUrl: hollowKnightLogoUrl
+  }
+]
+
+export const MOCK_BOTTLES: BottleSummary[] = [
+  {
+    name: 'Night City Rig',
+    path: '/mock/bottles/night-city',
+    windowsVersion: 'Windows 11',
+    graphicsBackend: 'd3dMetal',
+    isAvailable: true,
+    icon: 'gpu'
+  },
+  {
+    name: 'Steam',
+    path: '/mock/bottles/steam',
+    windowsVersion: 'Windows 10',
+    graphicsBackend: 'recommended',
+    isAvailable: true,
+    icon: 'steam'
+  },
+  {
+    name: 'Indie Vault',
+    path: '/mock/bottles/indie-vault',
+    windowsVersion: 'Windows 10',
+    graphicsBackend: 'dxmt',
+    isAvailable: true,
+    icon: 'controller'
   }
 ]
 

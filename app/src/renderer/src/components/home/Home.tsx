@@ -39,7 +39,6 @@ import {
 } from '../../utils/navigationHistory'
 import { ArrowLeftIcon } from '../icons/ArrowLeftIcon'
 import { ArrowRightIcon } from '../icons/ArrowRightIcon'
-import { SpinnerIcon } from '../icons/OnboardingIcons'
 import type { PcIconId } from '../icons/PcIcons'
 import { SearchIcon, SidebarToggleIcon } from '../icons/SidebarIcons'
 import {
@@ -47,8 +46,6 @@ import {
   DEFAULT_SIDEBAR_WIDTH,
   MAX_SIDEBAR_WIDTH,
   MIN_SIDEBAR_WIDTH,
-  SIDEBAR_COLLAPSE_EASING,
-  SIDEBAR_EXPAND_EASING,
   Sidebar,
   type SidebarDestination
 } from '../sidebar/Sidebar'
@@ -82,8 +79,6 @@ const ToolsPage = lazy(() =>
 interface HomeProps {
   onOpenOnboarding?: () => void
 }
-
-const COLLAPSED_TOGGLE_X = 90
 
 function resolveInitialMockMode(): boolean {
   return new URLSearchParams(window.location.search).get('mock') === '1'
@@ -1025,6 +1020,8 @@ export function Home({ onOpenOnboarding }: HomeProps) {
     void import('./mockHomeData').then((m) => {
       if (!cancelled) {
         setMockHomeSummary(m.MOCK_HOME_SUMMARY)
+        setPcs(m.MOCK_BOTTLES)
+        setIsHomeLoading(false)
       }
     })
     return () => {
@@ -1162,8 +1159,12 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         })()
       : null
   const resolvedPc = managedPc ?? fallbackPc
-  const toggleX = isSidebarCollapsed ? COLLAPSED_TOGGLE_X : sidebarWidth - 39
-  const toggleTiming = isSidebarCollapsed ? SIDEBAR_COLLAPSE_EASING : SIDEBAR_EXPAND_EASING
+  const destinationKey =
+    activeDestination.kind === 'game'
+      ? `game:${activeDestination.gameId}`
+      : activeDestination.kind === 'pc'
+        ? `pc:${activeDestination.path}`
+        : activeDestination.kind
   const liveStatusIndex = useMemo(
     () => buildLiveStatusIndex(liveStatus, allGames),
     [liveStatus, allGames]
@@ -1232,27 +1233,6 @@ export function Home({ onOpenOnboarding }: HomeProps) {
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
-      <button
-        type="button"
-        onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-        aria-label={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
-        aria-expanded={!isSidebarCollapsed}
-        title={isSidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'}
-        style={{
-          transform: `translate3d(${toggleX}px, 0, 0)`,
-          willChange: isResizing ? 'auto' : 'transform',
-          transition: isResizing
-            ? 'none'
-            : `transform ${toggleTiming}, background-color 150ms, color 150ms`
-        }}
-        className={`app-no-drag group fixed top-[8px] left-0 z-30 inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-[var(--r-xs)] text-[var(--muted)] transition-colors hover:text-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-ink)] ${
-          isSidebarCollapsed
-            ? 'border border-[var(--line-strong)] bg-[var(--g-surface)] hover:bg-[var(--g-surface-alt)]'
-            : 'hover:bg-[var(--g-hover)]'
-        }`}
-      >
-        <SidebarToggleIcon className="h-[18px] w-[18px]" />
-      </button>
 
       <Sidebar
         activeDestination={activeDestination}
@@ -1281,12 +1261,22 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         className="flex min-w-0 flex-1 flex-col bg-[var(--g-page)] focus:outline-none"
       >
         <header
-          className={`app-drag flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--g-page)] pr-5 ${
-            isSidebarCollapsed ? 'pl-[128px]' : 'pl-5'
+          className={`app-drag flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] bg-[var(--g-glass)] pr-5 backdrop-blur-md transition-[padding-left] duration-300 ease-[var(--ease-ios)] ${
+            isSidebarCollapsed ? 'pl-[84px]' : 'pl-4'
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="app-no-drag flex shrink-0 items-center gap-0.5">
+            <div className="app-no-drag flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+                aria-label={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+                aria-expanded={!isSidebarCollapsed}
+                title={isSidebarCollapsed ? 'Show Sidebar (⌘\\)' : 'Hide Sidebar (⌘\\)'}
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--r-xs)] text-[var(--ink-2)] transition-colors hover:bg-[var(--g-hover)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-ink)]"
+              >
+                <SidebarToggleIcon className="h-[17px] w-[17px]" />
+              </button>
               <button
                 type="button"
                 disabled={!backEnabled}
@@ -1310,8 +1300,8 @@ export function Home({ onOpenOnboarding }: HomeProps) {
             </div>
 
             <nav aria-label="Breadcrumb" className="app-no-drag flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-[var(--ink-2)]">
-              {activeDestination.kind === 'home' && <span className="truncate text-[var(--ink)]">Overview</span>}
-              {activeDestination.kind === 'library' && <span className="truncate text-[var(--ink)]">Library</span>}
+              {activeDestination.kind === 'home' && <span className="truncate font-semibold text-[var(--ink)]">Home</span>}
+              {activeDestination.kind === 'library' && <span className="truncate font-semibold text-[var(--ink)]">Library</span>}
               {activeDestination.kind === 'game' && (
                 <>
                   <button
@@ -1324,7 +1314,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
                   {activeGame && (
                     <>
                       <span className="text-[var(--muted)]/60">/</span>
-                      <span className="truncate text-[var(--ink)]">{activeGame.name}</span>
+                      <span className="truncate font-semibold text-[var(--ink)]">{activeGame.name}</span>
                     </>
                   )}
                 </>
@@ -1341,77 +1331,85 @@ export function Home({ onOpenOnboarding }: HomeProps) {
                   {resolvedPc && (
                     <>
                       <span className="text-[var(--muted)]/60">/</span>
-                      <span className="truncate text-[var(--ink)]">{resolvedPc.name}</span>
+                      <span className="truncate font-semibold text-[var(--ink)]">{resolvedPc.name}</span>
                     </>
                   )}
                 </>
               )}
-              {activeDestination.kind === 'tools' && <span className="truncate text-[var(--ink)]">Tools and support</span>}
-              {activeDestination.kind === 'settings' && <span className="truncate text-[var(--ink)]">Settings</span>}
+              {activeDestination.kind === 'tools' && <span className="truncate font-semibold text-[var(--ink)]">Tools &amp; Support</span>}
+              {activeDestination.kind === 'settings' && <span className="truncate font-semibold text-[var(--ink)]">Settings</span>}
             </nav>
           </div>
 
           <div className="app-no-drag flex shrink-0 items-center gap-2">
+            {totalRunningSpaces > 0 && (
+              <div className="gm-pill-enter flex items-center gap-1.5">
+                <div
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--ok-bg)',
+                    borderColor: 'var(--ok-border)',
+                    color: 'var(--ok)'
+                  }}
+                >
+                  <span className="gm-live-dot h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--ok)' }} aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {totalRunningSpaces} running &middot; {totalActiveProcesses}{' '}
+                    {totalActiveProcesses === 1 ? 'proc' : 'procs'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={isStoppingAll}
+                  onClick={() => void handleStopAllSpaces()}
+                  className="gm-btn-danger rounded-full px-2.5 py-1 text-[11.5px]"
+                >
+                  {isStoppingAll ? 'Stopping...' : 'Stop all'}
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
               aria-label="Open command palette"
-              title="Command Palette (⌘K)"
-              className="gm-btn-secondary px-2.5 py-1 text-[12px]"
+              title="Search & Commands (⌘K)"
+              className="gm-btn-secondary h-7 px-2.5 text-[12px]"
             >
               <SearchIcon className="h-3.5 w-3.5 text-[var(--muted)]" />
               <span className="hidden text-[var(--muted)] sm:inline">Search</span>
               <kbd className="gm-kbd">⌘K</kbd>
             </button>
 
-            {totalRunningSpaces > 0 ? (
-              <div
-                className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border px-2.5 py-1 text-[12px] font-medium"
-                style={{
-                  backgroundColor: 'var(--ok-bg)',
-                  borderColor: 'var(--ok-border)',
-                  color: 'var(--ok)'
-                }}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--ok)' }} aria-hidden="true" />
-                <span className="tabular-nums">
-                  {totalRunningSpaces} running &middot; {totalActiveProcesses}{' '}
-                  {totalActiveProcesses === 1 ? 'proc' : 'procs'}
-                </span>
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--muted)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--muted)]/50" aria-hidden="true" />
-                <span>Idle</span>
-              </div>
-            )}
-            {totalRunningSpaces > 0 && (
-              <button
-                type="button"
-                disabled={isStoppingAll}
-                onClick={() => void handleStopAllSpaces()}
-                className="gm-btn-danger px-2.5 py-1 text-[12px]"
-              >
-                {isStoppingAll ? 'Stopping...' : 'Stop all'}
-              </button>
-            )}
             <button
               type="button"
               disabled={isRefreshing}
               onClick={() => void handleManualRefresh()}
               aria-label="Refresh"
               title="Refresh (⌘R)"
-              className="gm-btn-secondary px-2.5 py-1 text-[12px]"
+              className="gm-btn-secondary h-7 w-7 p-0 text-[var(--ink-2)]"
             >
-              {isRefreshing && <SpinnerIcon className="h-3 w-3" />}
-              <span>{isRefreshing ? 'Syncing' : 'Refresh'}</span>
+              <svg
+                viewBox="0 0 24 24"
+                className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
             </button>
+
             <button
               type="button"
               onClick={handleToggleTheme}
               aria-label={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
               title={isDarkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="gm-btn-secondary h-7 w-7 p-0"
+              className="gm-btn-secondary h-7 w-7 p-0 text-[var(--ink-2)]"
             >
               {isDarkTheme ? (
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1443,6 +1441,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
           }}
           onStop={() => void handleStopActiveLaunch()}
         />
+        <div key={destinationKey} className="gm-view-enter flex min-h-0 flex-1 flex-col">
         {activeDestination.kind === 'home' ? (
           <HomeDashboard
             summary={displayedSummary}
@@ -1563,6 +1562,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
             )}
           </Suspense>
         )}
+        </div>
       </div>
 
       {isCreateModalOpen && (

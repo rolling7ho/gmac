@@ -372,7 +372,7 @@ export function CreatePcModal({
 
   return (
     <div
-      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
+      className="app-no-drag gm-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 backdrop-blur-[5px]"
       onClick={() => {
         if (!isCreating) {
           onClose()
@@ -383,7 +383,7 @@ export function CreatePcModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-pc-title"
-        className="w-full max-w-[440px] rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
+        className="gm-modal-panel w-full max-w-[440px] rounded-[var(--r-xl)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
         <h2
@@ -501,14 +501,14 @@ export function ChangePcIconModal({ pc, onClose, onSelectIcon }: ChangePcIconMod
 
   return (
     <div
-      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
+      className="app-no-drag gm-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 backdrop-blur-[5px]"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-icon-title"
-        className="w-full max-w-sm rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
+        className="gm-modal-panel w-full max-w-sm rounded-[var(--r-xl)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="change-icon-title" className="text-[17px] font-semibold text-[var(--ink)]">
@@ -616,7 +616,7 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
 
   return (
     <div
-      className="app-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[4px]"
+      className="app-no-drag gm-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 backdrop-blur-[5px]"
       onClick={() => {
         if (!isDeleting) {
           onClose()
@@ -627,7 +627,7 @@ export function DeletePcModal({ pc, onClose, onConfirmDelete }: DeletePcModalPro
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-pc-title"
-        className="w-full max-w-sm rounded-[var(--r-lg)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
+        className="gm-modal-panel w-full max-w-sm rounded-[var(--r-xl)] border border-[var(--line-strong)] bg-[var(--g-elevated)] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.3)]"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="delete-pc-title" className="text-[17px] font-semibold text-[var(--ink)]">

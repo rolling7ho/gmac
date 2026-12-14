@@ -53,7 +53,7 @@ function loadLayoutMode(): LibraryLayoutMode {
   } catch {
     // Ignore storage errors.
   }
-  return 'list'
+  return 'grid'
 }
 
 export const LibraryView = memo(function LibraryView({
@@ -113,20 +113,32 @@ export const LibraryView = memo(function LibraryView({
 
   return (
     <div className="flex-1 overflow-y-auto bg-[var(--g-page)]">
-      <div className="mx-auto w-full max-w-[1080px] px-6 pt-6 pb-12">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="gm-display text-[24px] font-semibold text-[var(--ink)]">Library</h1>
-            <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">
-              {games.length} {games.length === 1 ? 'game' : 'games'} across your Spaces
-            </p>
+      <div className="mx-auto w-full max-w-[1060px] px-6 pt-6 pb-14">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div className="flex items-baseline gap-3">
+            <h1 className="gm-display text-[26px] font-semibold text-[var(--ink)]">Library</h1>
+            <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
+              {games.length} {games.length === 1 ? 'game' : 'games'}
+            </span>
           </div>
+
+          <label className="relative flex items-center">
+            <SearchIcon className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--muted)]" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search games or Spaces..."
+              aria-label="Search games"
+              className="app-no-drag gm-input w-64 rounded-full py-1.5 pr-3.5 pl-8.5 text-[12.5px]"
+            />
+          </label>
         </div>
 
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 rounded-[var(--r-sm)] border px-4 py-2.5 text-[12.5px] font-medium"
+            className="mt-4 rounded-[var(--r-md)] border px-4 py-2.5 text-[12.5px] font-medium"
             style={{
               backgroundColor: 'var(--danger-bg)',
               borderColor: 'var(--danger-border)',
@@ -138,7 +150,7 @@ export const LibraryView = memo(function LibraryView({
         )}
 
         {games.length === 0 ? (
-          <div className="gm-card mt-5 flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
+          <div className="gm-card mt-5 flex flex-col items-start justify-between gap-4 rounded-[var(--r-xl)] p-6 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-[15px] font-semibold text-[var(--ink)]">
                 Your game library is empty
@@ -150,7 +162,7 @@ export const LibraryView = memo(function LibraryView({
             <button
               type="button"
               onClick={onOpenCreatePc}
-              className="app-no-drag gm-btn-primary shrink-0 px-4 py-2 text-[12.5px]"
+              className="app-no-drag gm-btn-primary shrink-0 rounded-full px-4 py-2 text-[12.5px]"
             >
               <PlusIcon className="h-3.5 w-3.5" />
               <span>Create a Space</span>
@@ -158,28 +170,8 @@ export const LibraryView = memo(function LibraryView({
           </div>
         ) : (
           <section aria-label="All games" className="mt-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <div role="group" aria-label="Sort games" className="gm-segmented">
-                  {(
-                    [
-                      { id: 'alphabetical', label: 'A–Z' },
-                      { id: 'recent', label: 'Recent' },
-                      { id: 'hours', label: 'Hours' }
-                    ] as const
-                  ).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={sortMode === option.id}
-                      onClick={() => handleSortChange(option.id)}
-                      className="app-no-drag gm-segmented-btn"
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-
                 <div role="group" aria-label="Filter games" className="gm-segmented">
                   {(
                     [
@@ -193,25 +185,6 @@ export const LibraryView = memo(function LibraryView({
                       type="button"
                       aria-pressed={filterMode === option.id}
                       onClick={() => setFilterMode(option.id)}
-                      className="app-no-drag gm-segmented-btn"
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div role="group" aria-label="View mode" className="gm-segmented">
-                  {(
-                    [
-                      { id: 'list', label: 'List' },
-                      { id: 'grid', label: 'Grid' }
-                    ] as const
-                  ).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={layoutMode === option.id}
-                      onClick={() => handleLayoutChange(option.id)}
                       className="app-no-drag gm-segmented-btn"
                     >
                       {option.label}
@@ -236,17 +209,59 @@ export const LibraryView = memo(function LibraryView({
                 )}
               </div>
 
-              <label className="relative flex items-center">
-                <SearchIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--muted)]" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search games or Spaces..."
-                  aria-label="Search games"
-                  className="app-no-drag gm-input w-56 py-1.5 pr-3 pl-8 text-[12.5px]"
-                />
-              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <div role="group" aria-label="Sort games" className="gm-segmented">
+                  {(
+                    [
+                      { id: 'alphabetical', label: 'A–Z' },
+                      { id: 'recent', label: 'Recent' },
+                      { id: 'hours', label: 'Hours' }
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={sortMode === option.id}
+                      onClick={() => handleSortChange(option.id)}
+                      className="app-no-drag gm-segmented-btn"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div role="group" aria-label="View mode" className="gm-segmented">
+                  <button
+                    type="button"
+                    aria-label="Grid view"
+                    title="Grid view"
+                    aria-pressed={layoutMode === 'grid'}
+                    onClick={() => handleLayoutChange('grid')}
+                    className="app-no-drag gm-segmented-btn inline-flex items-center justify-center px-2"
+                  >
+                    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                      <rect x="2" y="2" width="5" height="5" rx="1" />
+                      <rect x="9" y="2" width="5" height="5" rx="1" />
+                      <rect x="2" y="9" width="5" height="5" rx="1" />
+                      <rect x="9" y="9" width="5" height="5" rx="1" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="List view"
+                    title="List view"
+                    aria-pressed={layoutMode === 'list'}
+                    onClick={() => handleLayoutChange('list')}
+                    className="app-no-drag gm-segmented-btn inline-flex items-center justify-center px-2"
+                  >
+                    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                      <path d="M2.5 4h11" />
+                      <path d="M2.5 8h11" />
+                      <path d="M2.5 12h11" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
             </div>
 
             {filteredAndSortedGames.length === 0 ? (
@@ -404,11 +419,11 @@ export const LibraryView = memo(function LibraryView({
                       key={game.id}
                       className="gm-card-link group flex flex-col overflow-hidden"
                     >
-                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#181515]">
+                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#141418]">
                         <button
                           type="button"
                           onClick={() => onSelectGame(game.id)}
-                          className="app-no-drag h-full w-full cursor-pointer text-left"
+                          className="app-no-drag absolute inset-0 block h-full w-full cursor-pointer text-left"
                         >
                           {coverSrc ? (
                             <img
@@ -419,20 +434,21 @@ export const LibraryView = memo(function LibraryView({
                               className="gm-media-zoom h-full w-full object-cover"
                             />
                           ) : (
-                            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#231b1b] p-3 text-center text-white">
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#1c1c21] p-3 text-center text-white">
                               <GameControllerIcon className="h-7 w-7 text-white/40" />
                               <span className="line-clamp-2 text-[12.5px] font-semibold">
                                 {game.name}
                               </span>
                             </div>
                           )}
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/55 to-transparent" />
                         </button>
                         {gameRunning && (
                           <span
-                            className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[10.5px] font-semibold"
+                            className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold backdrop-blur-sm"
                             style={{ backgroundColor: 'rgba(10, 26, 20, 0.85)', color: '#6ee7b7' }}
                           >
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                            <span className="gm-live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
                             Running
                           </span>
                         )}
@@ -445,7 +461,7 @@ export const LibraryView = memo(function LibraryView({
                           }
                           aria-pressed={isFavorite}
                           onClick={() => onToggleFavorite(game.id)}
-                          className="app-no-drag absolute top-2.5 right-2.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[var(--r-xs)] border transition-colors"
+                          className="app-no-drag absolute top-2.5 right-2.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border backdrop-blur-sm transition-all"
                           style={
                             isFavorite
                               ? {
@@ -469,7 +485,7 @@ export const LibraryView = memo(function LibraryView({
                           <button
                             type="button"
                             onClick={() => onSelectGame(game.id)}
-                            className="app-no-drag block w-full cursor-pointer truncate text-left text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--accent-ink)]"
+                            className="app-no-drag block w-full cursor-pointer truncate text-left text-[13px] font-semibold text-[var(--ink)] transition-colors hover:text-[var(--accent-ink)]"
                           >
                             {game.name}
                           </button>
@@ -491,7 +507,7 @@ export const LibraryView = memo(function LibraryView({
                             type="button"
                             disabled={isLaunching}
                             onClick={() => onPlayGame(game)}
-                            className="app-no-drag gm-btn-primary w-full px-2.5 py-1.5 text-[12px]"
+                            className="app-no-drag gm-btn-secondary w-full px-2.5 py-1.5 text-[12px] hover:border-[var(--accent-border)] hover:text-[var(--accent-ink)]"
                           >
                             {isLaunching ? (
                               <SpinnerIcon className="h-3 w-3" />

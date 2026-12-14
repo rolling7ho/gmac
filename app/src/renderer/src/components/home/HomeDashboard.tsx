@@ -10,6 +10,7 @@ import { LauncherBrandImage } from '../icons/LauncherLogos'
 import { GameControllerIcon, SpinnerIcon } from '../icons/OnboardingIcons'
 import { PcGlyph } from '../icons/PcIcons'
 import { PlayTriangleIcon, PlusIcon } from '../icons/SidebarIcons'
+import { DisclosureSection } from '../shared/UiPrimitives'
 import {
   findLiveSpace,
   findLiveSpaceFromIndex,
@@ -63,13 +64,18 @@ export const HomeDashboard = memo(function HomeDashboard({
   const allGames = summary?.allGames ?? []
   const launchers = summary?.launchers ?? []
   const steamLauncher = launchers.find((entry) => entry.id === 'steam' && entry.installed) ?? null
+  const installedLaunchers = useMemo(() => launchers.filter((entry) => entry.installed), [launchers])
+  const availableLaunchers = useMemo(
+    () => launchers.filter((entry) => !entry.installed),
+    [launchers]
+  )
   const runningSpaces = liveStatus?.spaces.filter((space) => space.isRunning) ?? []
   const downloads = liveStatus?.downloads ?? []
   const totalRunningSpaces = liveStatus?.totalRunningSpaces ?? 0
-  const totalActiveProcesses = liveStatus?.totalActiveProcesses ?? 0
 
   const totalHoursText = `${((stats?.totalPlaytimeSeconds ?? 0) / 3_600).toFixed(1)}h`
   const twoWeekHoursText = `${((stats?.lastTwoWeeksSeconds ?? 0) / 3_600).toFixed(1)}h`
+  const gamesCount = stats?.gamesInstalled ?? allGames.length
 
   const featuredGame = summary?.continuePlaying ?? favoriteGames[0] ?? allGames[0] ?? null
   const featuredLiveSpace = featuredGame
@@ -98,13 +104,109 @@ export const HomeDashboard = memo(function HomeDashboard({
     ).slice(0, 8)
   }, [favoriteGames, allGames, featuredGame])
 
+  const gameCountByBottle = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const game of allGames) {
+      counts.set(game.bottlePath, (counts.get(game.bottlePath) ?? 0) + 1)
+    }
+    return counts
+  }, [allGames])
+
+  const renderLauncherCard = (launcher: HomeLauncherItem) => {
+    const actionId = `launcher:${launcher.id}`
+    const isBusy = launchingId === actionId
+    const spaceLive = launcher.bottlePath
+      ? (findLiveSpaceFromIndex(liveStatusIndex, launcher.bottlePath) ??
+          findLiveSpace(liveStatus, launcher.bottlePath))
+      : null
+    const isSteamRunning = launcher.id === 'steam' && Boolean(liveStatus?.steamRunning)
+    const exeName = launcher.executablePath
+      ? launcher.executablePath.split(/[/\\]/).pop()?.toLowerCase()
+      : null
+    const isLauncherRunning =
+      isSteamRunning ||
+      Boolean(exeName && spaceLive?.activeProcesses.some((p) => p.toLowerCase() === exeName))
+
+    return (
+      <div
+        key={launcher.id}
+        className="gm-card-link flex items-center justify-between gap-3 px-3.5 py-3"
+        style={isLauncherRunning ? { borderColor: 'var(--ok-border)' } : undefined}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <LauncherBrandImage
+            id={launcher.id}
+            className="h-8 w-8 shrink-0 rounded-[var(--r-sm)]"
+          />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-[13px] font-semibold text-[var(--ink)]">
+                {launcher.name}
+              </span>
+              {isLauncherRunning && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium"
+                  style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
+                >
+                  <span
+                    className="gm-live-dot h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: 'var(--ok)' }}
+                  />
+                  Running
+                </span>
+              )}
+            </div>
+            <div className="truncate text-[11.5px] text-[var(--muted)]">
+              {launcher.installed ? launcher.bottleName ?? 'Installed' : 'Ready to set up'}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() =>
+              launcher.installed ? onOpenLauncher(launcher) : onSetupLauncher(launcher)
+            }
+            className="app-no-drag gm-btn-secondary px-3 py-1 text-[12px]"
+          >
+            {isBusy && <SpinnerIcon className="h-3 w-3" />}
+            <span>
+              {isBusy
+                ? 'Opening'
+                : launcher.installed
+                  ? isLauncherRunning
+                    ? 'Show'
+                    : 'Open'
+                  : 'Set up'}
+            </span>
+          </button>
+          {isLauncherRunning && launcher.bottlePath && (
+            <button
+              type="button"
+              onClick={() => {
+                if (launcher.bottlePath) {
+                  void onStopSpace(launcher.bottlePath)
+                }
+              }}
+              className="app-no-drag gm-btn-danger px-2.5 py-1 text-[12px]"
+            >
+              Stop
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <main className="flex-1 overflow-y-auto bg-[var(--g-page)]">
-      <div className="mx-auto w-full max-w-[1080px] space-y-6 px-6 pt-6 pb-12">
+      <div className="mx-auto w-full max-w-[1060px] space-y-8 px-6 pt-6 pb-14">
         {errorMessage && (
           <div
             role="alert"
-            className="app-no-drag rounded-[var(--r-sm)] border px-4 py-2.5 text-[13px] font-medium"
+            className="app-no-drag rounded-[var(--r-md)] border px-4 py-2.5 text-[13px] font-medium"
             style={{
               backgroundColor: 'var(--danger-bg)',
               borderColor: 'var(--danger-border)',
@@ -115,169 +217,167 @@ export const HomeDashboard = memo(function HomeDashboard({
           </div>
         )}
 
-        {featuredGame && (
-          <section aria-label="Featured game">
-            <div className="gm-card group grid grid-cols-1 overflow-hidden lg:grid-cols-[1.2fr_1fr]">
-              <button
-                type="button"
-                onClick={() => onOpenGame(featuredGame.id)}
-                className="app-no-drag relative aspect-[16/9] w-full cursor-pointer overflow-hidden bg-[#181515] text-left lg:aspect-auto lg:min-h-[230px]"
-              >
-                {featuredArtwork ? (
-                  <img
-                    src={featuredArtwork}
-                    alt={featuredGame.name}
-                    className="gm-media-zoom h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-[#1c1818] text-white/30">
-                    <GameControllerIcon className="h-12 w-12" />
-                  </div>
-                )}
-                {featuredGame.logoDataUrl && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-5 pt-10 pb-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="gm-display text-[26px] font-semibold text-[var(--ink)]">Home</h1>
+          <p className="text-[12.5px] text-[var(--muted)] tabular-nums">
+            {isLoading && !stats ? (
+              'Scanning Spaces...'
+            ) : (
+              <>
+                {gamesCount} {gamesCount === 1 ? 'game' : 'games'} &middot; {pcs.length}{' '}
+                {pcs.length === 1 ? 'Space' : 'Spaces'} &middot; {totalHoursText} played
+                {stats && stats.lastTwoWeeksSeconds > 0 ? ` (${twoWeekHoursText} recent)` : ''}
+              </>
+            )}
+          </p>
+        </div>
+
+        {featuredGame ? (
+          <section aria-label="Continue playing">
+            <div className="gm-card group relative overflow-hidden rounded-[var(--r-xl)]">
+              <div className="grid grid-cols-1 md:grid-cols-[1.35fr_1fr]">
+                <button
+                  type="button"
+                  onClick={() => onOpenGame(featuredGame.id)}
+                  className="app-no-drag relative aspect-[16/9] w-full cursor-pointer overflow-hidden bg-[#141418] text-left md:aspect-auto md:min-h-[244px]"
+                >
+                  {featuredArtwork ? (
                     <img
-                      src={featuredGame.logoDataUrl}
-                      alt=""
-                      aria-hidden="true"
-                      className="max-h-10 max-w-[200px] object-contain object-left"
+                      src={featuredArtwork}
+                      alt={featuredGame.name}
+                      className="gm-media-zoom h-full w-full object-cover"
                     />
-                  </div>
-                )}
-              </button>
-
-              <div className="flex flex-col justify-between gap-5 p-6">
-                <div>
-                  <div className="flex items-center gap-2">
-                    {featuredRunning ? (
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-[var(--r-xs)] px-2 py-0.5 text-[11.5px] font-medium"
-                        style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
-                      >
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: 'var(--ok)' }}
-                        />
-                        Running now
-                      </span>
-                    ) : (
-                      <span className="gm-label">
-                        {summary?.continuePlaying?.id === featuredGame.id
-                          ? 'Continue playing'
-                          : 'Featured title'}
-                      </span>
-                    )}
-                  </div>
-
-                  <h1 className="gm-display mt-2 text-[24px] leading-tight font-semibold text-[var(--ink)]">
-                    {featuredGame.name}
-                  </h1>
-
-                  <p className="mt-2 text-[13px] text-[var(--muted)]">
-                    {featuredGame.bottleName} &middot;{' '}
-                    {formatPlaytimeCompact(featuredGame.totalPlaytimeSeconds)} played &middot; Last
-                    played {formatLastPlayedCompact(featuredGame.lastPlayedIso)}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {featuredRunning ? (
-                    <button
-                      type="button"
-                      onClick={() => void onStopSpace(featuredGame.bottlePath)}
-                      className="app-no-drag gm-btn-danger px-4 py-2 text-[13px]"
-                    >
-                      Stop
-                    </button>
                   ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1d1d22] to-[#2a1a1b] text-white/30">
+                      <GameControllerIcon className="h-12 w-12" />
+                    </div>
+                  )}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                  {featuredGame.logoDataUrl && (
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-5">
+                      <img
+                        src={featuredGame.logoDataUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="max-h-11 max-w-[220px] object-contain object-left drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
+                      />
+                    </div>
+                  )}
+                </button>
+
+                <div className="flex flex-col justify-between gap-6 p-6 lg:p-7">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      {featuredRunning ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium"
+                          style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
+                        >
+                          <span
+                            className="gm-live-dot h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: 'var(--ok)' }}
+                          />
+                          Running now
+                        </span>
+                      ) : (
+                        <span className="gm-label uppercase tracking-wider text-[11px]">
+                          {summary?.continuePlaying?.id === featuredGame.id
+                            ? 'Continue playing'
+                            : 'Featured title'}
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="gm-display mt-2.5 text-[26px] leading-tight font-semibold text-[var(--ink)]">
+                      {featuredGame.name}
+                    </h2>
+
+                    <p className="mt-2 text-[13px] text-[var(--muted)]">
+                      {featuredGame.bottleName} &middot;{' '}
+                      {formatPlaytimeCompact(featuredGame.totalPlaytimeSeconds)} played &middot;
+                      Last played {formatLastPlayedCompact(featuredGame.lastPlayedIso)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {featuredRunning ? (
+                      <button
+                        type="button"
+                        onClick={() => void onStopSpace(featuredGame.bottlePath)}
+                        className="app-no-drag gm-btn-danger rounded-full px-5 py-2 text-[13px]"
+                      >
+                        Stop
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={featuredLaunching}
+                        onClick={() => onPlayGame(featuredGame)}
+                        className="app-no-drag gm-btn-primary rounded-full px-5 py-2 text-[13px]"
+                      >
+                        {featuredLaunching ? (
+                          <SpinnerIcon className="h-3.5 w-3.5" />
+                        ) : (
+                          <PlayTriangleIcon className="h-3 w-3" />
+                        )}
+                        <span>{featuredLaunching ? 'Starting...' : 'Play'}</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      disabled={featuredLaunching}
-                      onClick={() => onPlayGame(featuredGame)}
-                      className="app-no-drag gm-btn-primary px-4 py-2 text-[13px]"
+                      onClick={() => onOpenGame(featuredGame.id)}
+                      className="app-no-drag gm-btn-secondary rounded-full px-4 py-2 text-[13px]"
                     >
-                      {featuredLaunching ? (
-                        <SpinnerIcon className="h-3.5 w-3.5" />
-                      ) : (
-                        <PlayTriangleIcon className="h-3 w-3" />
-                      )}
-                      <span>{featuredLaunching ? 'Starting...' : 'Play'}</span>
+                      Details
                     </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenGame(featuredGame.id)}
-                    className="app-no-drag gm-btn-secondary px-4 py-2 text-[13px]"
-                  >
-                    Open details
-                  </button>
+                  </div>
                 </div>
               </div>
             </div>
           </section>
+        ) : (
+          <section aria-label="Welcome" className="gm-card rounded-[var(--r-xl)] px-6 py-8">
+            <h2 className="gm-display text-[20px] font-semibold text-[var(--ink)]">
+              {isLoading ? 'Scanning your Spaces...' : 'Ready for your first Windows game'}
+            </h2>
+            <p className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-[var(--muted)]">
+              {isLoading
+                ? 'Checking installed launchers and Windows containers on this Mac.'
+                : 'Create a Space or install a storefront launcher below to start playing.'}
+            </p>
+            {!isLoading && (
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onOpenCreatePc}
+                  className="app-no-drag gm-btn-primary rounded-full px-4 py-2 text-[12.5px]"
+                >
+                  <PlusIcon className="h-3.5 w-3.5" />
+                  <span>Create Space</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenLibrary}
+                  className="app-no-drag gm-btn-secondary rounded-full px-4 py-2 text-[12.5px]"
+                >
+                  Browse Library
+                </button>
+              </div>
+            )}
+          </section>
         )}
 
-        <section
-          aria-label="Runtime summary"
-          className="gm-card grid grid-cols-2 divide-x divide-y divide-[var(--line)] sm:grid-cols-4 sm:divide-y-0"
-        >
-          <div className="px-5 py-4">
-            <div className="gm-label">Spaces</div>
-            <div className="gm-display mt-1.5 text-[24px] font-semibold text-[var(--ink)] tabular-nums">
-              {pcs.length}
-            </div>
-            <div className="mt-0.5 text-[12px] text-[var(--muted)]">Configured containers</div>
-          </div>
-
-          <div className="px-5 py-4">
-            <div className="gm-label">Active runtime</div>
-            <div
-              className="gm-display mt-1.5 flex items-center gap-2 text-[24px] font-semibold tabular-nums"
-              style={{ color: totalRunningSpaces > 0 ? 'var(--ok)' : 'var(--ink)' }}
-            >
-              {totalRunningSpaces > 0 && (
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: 'var(--ok)' }}
-                  aria-hidden="true"
-                />
-              )}
-              <span>{totalRunningSpaces}</span>
-            </div>
-            <div className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
-              {totalActiveProcesses} active {totalActiveProcesses === 1 ? 'process' : 'processes'}
-            </div>
-          </div>
-
-          <div className="px-5 py-4">
-            <div className="gm-label">Installed games</div>
-            <div className="gm-display mt-1.5 text-[24px] font-semibold text-[var(--ink)] tabular-nums">
-              {isLoading && !stats ? '--' : (stats?.gamesInstalled ?? allGames.length)}
-            </div>
-            <div className="mt-0.5 text-[12px] text-[var(--muted)]">Across all Spaces</div>
-          </div>
-
-          <div className="px-5 py-4">
-            <div className="gm-label">Playtime</div>
-            <div className="gm-display mt-1.5 text-[24px] font-semibold text-[var(--ink)] tabular-nums">
-              {isLoading && !stats ? '--' : totalHoursText}
-            </div>
-            <div className="mt-0.5 text-[12px] text-[var(--muted)] tabular-nums">
-              {twoWeekHoursText} past 2 weeks
-            </div>
-          </div>
-        </section>
-
         {(runningSpaces.length > 0 || downloads.length > 0) && (
-          <section aria-label="Live Activity and Downloads" className="gm-card space-y-3 p-4">
+          <section
+            aria-label="Live Activity and Downloads"
+            className="gm-pill-enter gm-card space-y-3 p-4"
+          >
             <div className="flex items-center justify-between">
-              <h2 className="text-[14px] font-semibold text-[var(--ink)]">
-                Live activity and downloads
-              </h2>
+              <h2 className="text-[14px] font-semibold text-[var(--ink)]">Live activity</h2>
               <span className="text-[12px] text-[var(--muted)] tabular-nums">
-                {runningSpaces.length > 0
-                  ? `${runningSpaces.length} active ${runningSpaces.length === 1 ? 'Space' : 'Spaces'}`
+                {totalRunningSpaces > 0
+                  ? `${totalRunningSpaces} active ${totalRunningSpaces === 1 ? 'Space' : 'Spaces'}`
                   : `${downloads.length} pending ${downloads.length === 1 ? 'download' : 'downloads'}`}
               </span>
             </div>
@@ -292,7 +392,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span
-                          className="h-2 w-2 shrink-0 rounded-full"
+                          className="gm-live-dot h-2 w-2 shrink-0 rounded-full"
                           style={{ backgroundColor: 'var(--ok)' }}
                         />
                         <button
@@ -303,14 +403,14 @@ export const HomeDashboard = memo(function HomeDashboard({
                           {space.name}
                         </button>
                         <span
-                          className="shrink-0 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
                           style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
                         >
                           {space.activeProcessCount}{' '}
                           {space.activeProcessCount === 1 ? 'proc' : 'procs'}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate font-mono text-[11.5px] text-[var(--muted)]">
+                      <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--muted)]">
                         {space.activeProcesses.length > 0
                           ? space.activeProcesses.join(', ')
                           : 'wineserver active'}
@@ -343,7 +443,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                             {download.name}
                           </span>
                           <span
-                            className="rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium"
+                            className="rounded-full px-2 py-0.5 text-[11px] font-medium"
                             style={
                               download.isPaused
                                 ? { backgroundColor: 'var(--warn-bg)', color: 'var(--warn)' }
@@ -372,9 +472,9 @@ export const HomeDashboard = memo(function HomeDashboard({
                           )}
                         </div>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-[var(--line)]">
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--line)]">
                         <div
-                          className="h-full"
+                          className="h-full rounded-full transition-[width] duration-300 ease-[var(--ease-spring)]"
                           style={{
                             width: `${Math.max(2, Math.min(100, pct))}%`,
                             backgroundColor: download.isPaused ? 'var(--warn)' : 'var(--accent)'
@@ -389,22 +489,22 @@ export const HomeDashboard = memo(function HomeDashboard({
           </section>
         )}
 
-        <section aria-label="Games">
-          <div className="flex items-center justify-between pb-3">
-            <h2 className="gm-display text-[16px] font-semibold text-[var(--ink)]">
-              {favoriteGames.length > 0 ? 'Pinned and recent games' : 'Games'}
-            </h2>
-            <button
-              type="button"
-              onClick={onOpenLibrary}
-              className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[var(--accent-ink)] hover:underline"
-            >
-              View all ({allGames.length})
-            </button>
-          </div>
+        {visibleGames.length > 0 && (
+          <section aria-label="Games">
+            <div className="flex items-center justify-between pb-3.5">
+              <h2 className="gm-display text-[17px] font-semibold text-[var(--ink)]">
+                {favoriteGames.length > 0 ? 'Pinned & recent' : 'Jump back in'}
+              </h2>
+              <button
+                type="button"
+                onClick={onOpenLibrary}
+                className="app-no-drag cursor-pointer text-[12.5px] font-medium text-[var(--accent-ink)] hover:underline"
+              >
+                All games ({allGames.length})
+              </button>
+            </div>
 
-          {visibleGames.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {visibleGames.map((game) => {
                 const thumb = game.artworkDataUrl ?? game.portraitArtworkDataUrl
                 const isLaunchingGame = launchingId === game.id
@@ -420,7 +520,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                     <button
                       type="button"
                       onClick={() => onOpenGame(game.id)}
-                      className="app-no-drag relative aspect-[16/10] w-full cursor-pointer overflow-hidden bg-[#181515] text-left"
+                      className="app-no-drag relative aspect-[16/10] w-full cursor-pointer overflow-hidden bg-[#141418] text-left"
                     >
                       {thumb ? (
                         <img
@@ -431,16 +531,16 @@ export const HomeDashboard = memo(function HomeDashboard({
                           className="gm-media-zoom h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-[#231b1b] text-white/35">
+                        <div className="flex h-full w-full items-center justify-center bg-[#1c1c21] text-white/35">
                           <GameControllerIcon className="h-7 w-7" />
                         </div>
                       )}
                       {gameRunning && (
                         <span
-                          className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[11px] font-medium"
+                          className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium backdrop-blur-sm"
                           style={{ backgroundColor: 'rgba(10, 26, 20, 0.85)', color: '#6ee7b7' }}
                         >
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          <span className="gm-live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
                           Running
                         </span>
                       )}
@@ -451,7 +551,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                         <button
                           type="button"
                           onClick={() => onOpenGame(game.id)}
-                          className="app-no-drag block w-full cursor-pointer truncate text-left text-[13.5px] font-semibold text-[var(--ink)] hover:text-[var(--accent-ink)]"
+                          className="app-no-drag block w-full cursor-pointer truncate text-left text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:text-[var(--accent-ink)]"
                         >
                           {game.name}
                         </button>
@@ -473,7 +573,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                           type="button"
                           disabled={isLaunchingGame}
                           onClick={() => onPlayGame(game)}
-                          className="app-no-drag gm-btn-primary w-full px-3 py-1.5 text-[12px]"
+                          className="app-no-drag gm-btn-secondary w-full px-3 py-1.5 text-[12px] hover:border-[var(--accent-border)] hover:text-[var(--accent-ink)]"
                         >
                           {isLaunchingGame ? (
                             <SpinnerIcon className="h-3 w-3" />
@@ -488,25 +588,44 @@ export const HomeDashboard = memo(function HomeDashboard({
                 )
               })}
             </div>
-          ) : (
-            <div className="gm-card px-5 py-6 text-[13px] text-[var(--muted)]">
-              {isLoading
-                ? 'Scanning Spaces for installed games...'
-                : 'No games detected yet. Install a game in a Space or pin an executable.'}
-            </div>
-          )}
-        </section>
+          </section>
+        )}
+
+        {launchers.length > 0 && (
+          <section aria-label="Launchers" className="space-y-3">
+            <h2 className="gm-display text-[17px] font-semibold text-[var(--ink)]">Launchers</h2>
+
+            {installedLaunchers.length > 0 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {installedLaunchers.map(renderLauncherCard)}
+              </div>
+            )}
+
+            {availableLaunchers.length > 0 && (
+              <DisclosureSection
+                title="Add another launcher"
+                description="Set up Epic Games, Battle.net, EA App, Rockstar, or Ubisoft in a dedicated Space."
+                badge={`${availableLaunchers.length} available`}
+                defaultOpen={installedLaunchers.length === 0}
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {availableLaunchers.map(renderLauncherCard)}
+                </div>
+              </DisclosureSection>
+            )}
+          </section>
+        )}
 
         <section aria-label="Spaces">
-          <div className="flex items-center justify-between pb-3">
-            <h2 className="gm-display text-[16px] font-semibold text-[var(--ink)]">Spaces</h2>
+          <div className="flex items-center justify-between pb-3.5">
+            <h2 className="gm-display text-[17px] font-semibold text-[var(--ink)]">Spaces</h2>
             <button
               type="button"
               onClick={onOpenCreatePc}
               className="app-no-drag gm-btn-secondary px-3 py-1.5 text-[12px]"
             >
               <PlusIcon className="h-3 w-3" />
-              <span>Create Space</span>
+              <span>New Space</span>
             </button>
           </div>
 
@@ -520,6 +639,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                   const isRunning = spaceLive?.isRunning ?? false
                   const isLaunching = spaceLive?.isLaunching ?? false
                   const procCount = spaceLive?.activeProcessCount ?? 0
+                  const spaceGames = gameCountByBottle.get(pc.path) ?? 0
 
                   return (
                     <div
@@ -527,7 +647,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                       className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--g-hover)]"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] text-[var(--ink-2)]">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-sm)] border border-[var(--line)] bg-[var(--g-surface-alt)] text-[var(--ink-2)]">
                           <PcGlyph icon={pc.icon} className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
@@ -541,30 +661,27 @@ export const HomeDashboard = memo(function HomeDashboard({
                             </button>
                             {isRunning ? (
                               <span
-                                className="inline-flex items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
                                 style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
                               >
                                 <span
-                                  className="h-1.5 w-1.5 rounded-full"
+                                  className="gm-live-dot h-1.5 w-1.5 rounded-full"
                                   style={{ backgroundColor: 'var(--ok)' }}
                                 />
-                                Running &middot; {procCount} {procCount === 1 ? 'proc' : 'procs'}
+                                Running &middot; {procCount}
                               </span>
                             ) : isLaunching ? (
                               <span
-                                className="inline-flex items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[11px] font-medium"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
                                 style={{ backgroundColor: 'var(--warn-bg)', color: 'var(--warn)' }}
                               >
                                 Starting...
                               </span>
-                            ) : (
-                              <span className="rounded-[var(--r-xs)] bg-[var(--g-surface-alt)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--muted)]">
-                                Idle
-                              </span>
-                            )}
+                            ) : null}
                           </div>
                           <div className="mt-0.5 truncate text-[12px] text-[var(--muted)]">
-                            {pc.windowsVersion} &middot; {pc.graphicsBackend}
+                            {spaceGames} {spaceGames === 1 ? 'game' : 'games'} &middot;{' '}
+                            {pc.windowsVersion}
                             {spaceLive && spaceLive.activeProcesses.length > 0
                               ? ` · ${spaceLive.activeProcesses.join(', ')}`
                               : ''}
@@ -576,7 +693,7 @@ export const HomeDashboard = memo(function HomeDashboard({
                         <button
                           type="button"
                           onClick={() => onOpenPc(pc.path)}
-                          className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
+                          className="app-no-drag gm-btn-secondary px-3 py-1 text-[12px]"
                         >
                           Open
                         </button>
@@ -611,7 +728,7 @@ export const HomeDashboard = memo(function HomeDashboard({
               <button
                 type="button"
                 onClick={onOpenCreatePc}
-                className="app-no-drag gm-btn-primary mt-3.5 px-3.5 py-1.5 text-[12.5px]"
+                className="app-no-drag gm-btn-primary mt-3.5 px-4 py-1.5 text-[12.5px]"
               >
                 <PlusIcon className="h-3.5 w-3.5" />
                 <span>Create Space</span>
@@ -619,113 +736,6 @@ export const HomeDashboard = memo(function HomeDashboard({
             </div>
           )}
         </section>
-
-        {launchers.length > 0 && (
-          <section aria-label="Launchers">
-            <h2 className="gm-display pb-3 text-[16px] font-semibold text-[var(--ink)]">Launchers</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {launchers.map((launcher) => {
-                const actionId = `launcher:${launcher.id}`
-                const isBusy = launchingId === actionId
-                const spaceLive = launcher.bottlePath
-                  ? (findLiveSpaceFromIndex(liveStatusIndex, launcher.bottlePath) ??
-                      findLiveSpace(liveStatus, launcher.bottlePath))
-                  : null
-                const isSteamRunning =
-                  launcher.id === 'steam' && Boolean(liveStatus?.steamRunning)
-                const exeName = launcher.executablePath
-                  ? launcher.executablePath.split(/[/\\]/).pop()?.toLowerCase()
-                  : null
-                const isLauncherRunning =
-                  isSteamRunning ||
-                  Boolean(
-                    exeName &&
-                      spaceLive?.activeProcesses.some((p) => p.toLowerCase() === exeName)
-                  )
-
-                return (
-                  <div
-                    key={launcher.id}
-                    className="gm-card-link flex items-center justify-between gap-3 px-3.5 py-3"
-                    style={
-                      isLauncherRunning
-                        ? { borderColor: 'var(--ok-border)' }
-                        : undefined
-                    }
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <LauncherBrandImage
-                        id={launcher.id}
-                        className="h-7 w-7 shrink-0 rounded-[var(--r-xs)]"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[13px] font-semibold text-[var(--ink)]">
-                            {launcher.name}
-                          </span>
-                          {isLauncherRunning && (
-                            <span
-                              className="inline-flex items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[10.5px] font-medium"
-                              style={{ backgroundColor: 'var(--ok-bg)', color: 'var(--ok)' }}
-                            >
-                              <span
-                                className="h-1.5 w-1.5 rounded-full"
-                                style={{ backgroundColor: 'var(--ok)' }}
-                              />
-                              Running
-                            </span>
-                          )}
-                        </div>
-                        <div className="truncate text-[11.5px] text-[var(--muted)]">
-                          {launcher.installed
-                            ? launcher.bottleName ?? 'Installed'
-                            : 'Not installed'}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          launcher.installed
-                            ? onOpenLauncher(launcher)
-                            : onSetupLauncher(launcher)
-                        }
-                        className="app-no-drag gm-btn-secondary px-2.5 py-1 text-[12px]"
-                      >
-                        {isBusy && <SpinnerIcon className="h-3 w-3" />}
-                        <span>
-                          {isBusy
-                            ? 'Opening'
-                            : launcher.installed
-                              ? isLauncherRunning
-                                ? 'Show'
-                                : 'Open'
-                              : 'Set up'}
-                        </span>
-                      </button>
-                      {isLauncherRunning && launcher.bottlePath && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (launcher.bottlePath) {
-                              void onStopSpace(launcher.bottlePath)
-                            }
-                          }}
-                          className="app-no-drag gm-btn-danger px-2 py-1 text-[12px]"
-                        >
-                          Stop
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        )}
       </div>
     </main>
   )
