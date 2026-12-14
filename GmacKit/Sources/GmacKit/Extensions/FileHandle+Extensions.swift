@@ -45,7 +45,8 @@ private final class WineLogCapRegistry: @unchecked Sendable {
 
     private init() {}
 
-    func write(_ data: Data, to handle: FileHandle) {
+    @discardableResult
+    func write(_ data: Data, to handle: FileHandle) -> Bool {
         let key = ObjectIdentifier(handle)
 
         lock.lock()
@@ -61,7 +62,7 @@ private final class WineLogCapRegistry: @unchecked Sendable {
         // Once truncation starts, discard further output without buffering.
         if state.didWriteTruncationMarker {
             // `state` isn't mutated in this branch, so writing it back to `states` would be redundant.
-            return
+            return true
         }
 
         let maxBytes = Wine.maxLogFileBytes
@@ -87,6 +88,7 @@ private final class WineLogCapRegistry: @unchecked Sendable {
         }
 
         states[key] = state
+        return state.didWriteTruncationMarker
     }
 
     func removeState(for handle: FileHandle) {
@@ -194,6 +196,14 @@ extension FileHandle {
         }
     }
 
+    /// Writes raw log bytes to a Gmac log file while enforcing the log size cap.
+    ///
+    /// Returns `true` once the per-file truncation cap has been reached.
+    @discardableResult
+    func writeWineLog(data: Data) -> Bool {
+        WineLogCapRegistry.shared.write(data, to: self)
+    }
+
     /// Writes a line to a Gmac log file while enforcing the log size cap.
     ///
     /// This method is thread-safe across concurrent stdout/stderr writers for the same file handle.
@@ -201,7 +211,7 @@ extension FileHandle {
     /// A single truncation marker is appended once when truncation begins.
     func writeWineLog(line: String) {
         guard let data = line.data(using: .utf8) else { return }
-        WineLogCapRegistry.shared.write(data, to: self)
+        writeWineLog(data: data)
     }
 
     /// Closes a Gmac log file handle and clears any associated in-memory cap state.

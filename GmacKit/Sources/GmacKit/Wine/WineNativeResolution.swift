@@ -99,6 +99,7 @@ extension Wine {
             + steamGPURecovery(bottle: bottle)
             + steamSmoothScrollDefault(bottle: bottle)
             + steamVideoDecodeDefault(bottle: bottle)
+            + launcherAppNapDefaults(bottle: bottle)
             + commandKeyDocument(bottle: bottle)
             + WineGameInput.document(bottle: bottle, resolvedExecutables: executables)
         guard !body.isEmpty else { return "" }
@@ -141,6 +142,7 @@ extension Wine {
             + steamGPURecovery(bottle: bottle)
             + steamSmoothScrollDefault(bottle: bottle)
             + steamVideoDecodeDefault(bottle: bottle)
+            + launcherAppNapDefaults(bottle: bottle)
             + commandKeyDocument(bottle: bottle)
             + WineGameInput.document(bottle: bottle, resolvedExecutables: executables)
         guard !document.isEmpty else { return }

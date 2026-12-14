@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SpinnerIcon } from '../icons/OnboardingIcons'
 
 export interface LaunchProgressState {
@@ -28,18 +28,63 @@ export function LaunchProgressBanner({
   onStop
 }: LaunchProgressBannerProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const isWindowActiveRef = useRef(!document.hidden && document.hasFocus())
 
   useEffect(() => {
     if (!launch || launch.completed) {
       return
     }
+    let timer: number | null = null
     const updateElapsed = () => {
       setElapsedSeconds(Math.max(0, Math.floor((Date.now() - launch.startedAt) / 1000)))
     }
-    updateElapsed()
-    const timer = window.setInterval(updateElapsed, 1000)
+    const stopTimer = () => {
+      if (timer !== null) {
+        window.clearInterval(timer)
+        timer = null
+      }
+    }
+    const syncTimer = () => {
+      if (document.hidden || !isWindowActiveRef.current) {
+        stopTimer()
+        return
+      }
+      updateElapsed()
+      if (timer === null) {
+        timer = window.setInterval(() => {
+          if (!document.hidden && isWindowActiveRef.current) {
+            updateElapsed()
+          } else {
+            stopTimer()
+          }
+        }, 1000)
+      }
+    }
+    const handleFocus = () => {
+      isWindowActiveRef.current = true
+      syncTimer()
+    }
+    const handleBlur = () => {
+      isWindowActiveRef.current = false
+      syncTimer()
+    }
+    const handleVisibilityChange = () => {
+      syncTimer()
+    }
+    const unsubscribeActivity = window.gmac?.onWindowActivity?.((active) => {
+      isWindowActiveRef.current = active
+      syncTimer()
+    })
+    syncTimer()
+    window.addEventListener('focus', handleFocus)
+    window.addEventListener('blur', handleBlur)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
-      window.clearInterval(timer)
+      stopTimer()
+      unsubscribeActivity?.()
+      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('blur', handleBlur)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [launch?.id, launch?.startedAt, launch?.completed])
 

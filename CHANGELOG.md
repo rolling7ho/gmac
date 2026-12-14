@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Reduced runtime CPU, GPU compositor, wakeup, and battery overhead during gameplay without altering resolution, frame rate limits, or active launcher performance:
+  - Paused live-status, launch-progress, and process-panel polling timers when the Gmac window is hidden or unfocused, and paused all descendant CSS animations under `html.window-inactive`.
+  - Lowered `home.liveStatus` inspection to `.utility` QoS with `HostProcessInspector.defaultTTL` snapshot reuse, skipped UTF-8 decoding and `AsyncStream` output yields for detached Wine launches while keeping log capture and pipe draining active, and replaced the prewarm polling sleep loop with `DispatchSemaphore`.
+  - Removed `NSAppSleepDisabled` from `WineGameMode` and enabled macOS App Nap by default for background Chromium launcher webview helpers while keeping games and `steam.exe` exempt.
+  - Reduced `dxmt` CPU spin, wakeup, and priority overhead (`d3d11_device_mutex` `std::atomic::wait` fallback, `WaitForVBlank` refresh-rate pacing, empty continuation wakeup removal, release-build `UpdateStatistics` guard, `THREAD_PRIORITY_TIME_CRITICAL` reductions, conditional D3D12 `present_semaphore_` allocation, and throttled `WMTQueryDisplaySettingForLayer` queries) and `winecx` syscall, per-frame pipe event, and idle `wineserver` wakeup overhead.
+
 ### Added
 - Expanded MetalFX and DLSS upscaling across `rolling7ho/dxmt` and `GmacKit`:
   - Added full `NVSDK_NGX_D3D12_*` DLSS-to-MetalFX TemporalScaler support alongside hardened `NVSDK_NGX_D3D11_*` handling (subrect fallbacks, exposure scaling, reactive mask wiring, and parameter ownership tracking), added MetalFX spatial swapchain upscaling with configurable `DXMT_METALFX_SPATIAL_FACTOR` and optional RCAS sharpening (`DXMT_METALFX_SHARPNESS`) to both D3D11 and D3D12 DXMT swapchains, and staged 64-bit `nvngx.dll` and `nvapi64.dll` via `scripts/build-gmac-d3d12.sh`.

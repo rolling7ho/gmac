@@ -282,4 +282,27 @@ final class ProcessRunStreamTests: XCTestCase {
             "a silent process should produce no message/error output, got \(outputs)"
         )
     }
+
+    func testRunStreamWithoutEmittingOutputStillLogsAndTerminates() async throws {
+        let logURL = FileManager.default.temporaryDirectory
+            .appending(path: "gmac-runstream-\(UUID().uuidString).log")
+        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        defer { try? FileManager.default.removeItem(at: logURL) }
+
+        let handle = try FileHandle(forWritingTo: logURL)
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sh")
+        process.arguments = ["-c", "printf 'out-line\\n'; printf 'err-line\\n' 1>&2"]
+
+        var outputs: [ProcessOutput] = []
+        let stream = try process.runStream(name: "quietLogTest", fileHandle: handle, emitOutput: false)
+        for await output in stream {
+            outputs.append(output)
+        }
+
+        XCTAssertEqual(outputs, [.started, .terminated(0)])
+        let logContents = try String(contentsOf: logURL, encoding: .utf8)
+        XCTAssertTrue(logContents.contains("out-line"))
+        XCTAssertTrue(logContents.contains("err-line"))
+    }
 }

@@ -113,13 +113,15 @@ extension BridgeRouter {
             )
         }
 
-        return await Task.detached(priority: .userInitiated) {
+        return await Task.detached(priority: .utility) {
             Self.computeLiveStatus(inputs: inputs)
         }.value
     }
 
     private nonisolated static func computeLiveStatus(inputs: [BottleLiveInput]) -> JSONValue {
-        let runtime = HostProcessInspector.hostRuntimeSummary(for: inputs.map(\.url), maxAge: 0)
+        let runtime = HostProcessInspector.hostRuntimeSummary(
+            for: inputs.map(\.url), maxAge: HostProcessInspector.defaultTTL
+        )
         let steamRunning = !runtime.steamPIDs.isEmpty
         let knownSteamPIDs = runtime.steamPIDs.union(runtime.webHelperPIDs)
         let steamUiReady = !runtime.webHelperPIDs.isEmpty && !visibleWindowOwnerPIDs(matching: knownSteamPIDs).isEmpty
