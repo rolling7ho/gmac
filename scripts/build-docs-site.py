@@ -539,15 +539,33 @@ def rewrite_urls(body, doc_path, by_path):
     def href_repl(match):
         return f'href="{resolve_href(html.unescape(match.group(1)), doc_path, by_path)}"'
 
+    def rewrite_asset_url(url):
+        if url.startswith(("http://", "https://", "data:")):
+            return url
+        normalized = os.path.normpath(os.path.join(os.path.dirname(doc_path), url)).replace(os.sep, "/")
+        return raw_url(normalized)
+
     def src_repl(match):
         src = html.unescape(match.group(1))
         if src.startswith(("http://", "https://", "data:")):
             return match.group(0)
-        normalized = os.path.normpath(os.path.join(os.path.dirname(doc_path), src)).replace(os.sep, "/")
-        return f'src="{raw_url(normalized)}"'
+        return f'src="{rewrite_asset_url(src)}"'
+
+    def srcset_repl(match):
+        raw_value = html.unescape(match.group(1))
+        candidates = []
+        for entry in raw_value.split(","):
+            stripped = entry.strip()
+            if not stripped:
+                continue
+            parts = stripped.split(None, 1)
+            rewritten = rewrite_asset_url(parts[0])
+            candidates.append(f"{rewritten} {parts[1]}" if len(parts) > 1 else rewritten)
+        return f'srcset="{", ".join(candidates)}"'
 
     body = re.sub(r'href="([^"]+)"', href_repl, body)
-    return re.sub(r'src="([^"]+)"', src_repl, body)
+    body = re.sub(r'src="([^"]+)"', src_repl, body)
+    return re.sub(r'srcset="([^"]+)"', srcset_repl, body)
 
 
 def render_batch(markdown_by_path):
