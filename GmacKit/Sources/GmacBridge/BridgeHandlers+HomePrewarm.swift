@@ -55,13 +55,15 @@ extension BridgeRouter {
         let bottleURL = bottle.url
         let disableIPv6 = await HostIPv6Probe.isIPv6BlackholedAsync()
         let prewarmEnv = Wine.prewarmEnvironment(for: bottle, disableIPv6: disableIPv6)
+        Wine.recordWineserverIPv6State(for: bottleURL, disabled: disableIPv6)
         let task = Task.detached(priority: .utility) {
             Wine.prewarmPrefix(at: bottleURL, environment: prewarmEnv)
         }
         tracker.beginPrewarm(bottlePath: canonical, task: task)
         let succeeded = await task.value
-        if succeeded {
-            Wine.recordWineserverIPv6State(for: bottleURL, disabled: disableIPv6)
+        if !succeeded,
+           HostProcessInspector.hasRunningWineserver(inBottleAt: bottleURL, maxAge: 0) != true {
+            Wine.clearWineserverIPv6State(for: bottleURL)
         }
         let userExes = HostProcessInspector.runningUserWineExeCount(inBottleAt: bottleURL, maxAge: 0)
         tracker.endPrewarm(
@@ -133,13 +135,68 @@ extension BridgeRouter {
 
 @MainActor
 final class SteamLaunchTracker {
+    enum SerializedLaunchOutcome<T> {
+        case completed(T)
+        case coalesced
+    }
+
     static let shared = SteamLaunchTracker()
 
     private var launchingUntil: [String: Date] = [:]
     private var prewarmTasks: [String: Task<Bool, Never>] = [:]
     private var prewarmedBottles: Set<String> = []
+    private var activeLaunchKeys: [String: String] = [:]
+    private var lockedLaunchBottles: Set<String> = []
+    private var launchWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
 
     private init() {}
+
+    func activeLaunchKey(forBottlePath bottlePath: String) -> String? {
+        activeLaunchKeys[bottlePath]
+    }
+
+    func runSerializedLaunch<T>(
+        bottlePath: String,
+        key: String,
+        operation: @MainActor () async throws -> T
+    ) async throws -> SerializedLaunchOutcome<T> {
+        if activeLaunchKeys[bottlePath] == key {
+            return .coalesced
+        }
+
+        if lockedLaunchBottles.contains(bottlePath) {
+            await withCheckedContinuation { continuation in
+                launchWaiters[bottlePath, default: []].append(continuation)
+            }
+            if activeLaunchKeys[bottlePath] == key {
+                releaseLaunchLock(for: bottlePath)
+                return .coalesced
+            }
+        } else {
+            lockedLaunchBottles.insert(bottlePath)
+        }
+
+        activeLaunchKeys[bottlePath] = key
+        defer {
+            if activeLaunchKeys[bottlePath] == key {
+                activeLaunchKeys.removeValue(forKey: bottlePath)
+            }
+            releaseLaunchLock(for: bottlePath)
+        }
+
+        return .completed(try await operation())
+    }
+
+    private func releaseLaunchLock(for bottlePath: String) {
+        if var queue = launchWaiters[bottlePath], !queue.isEmpty {
+            let next = queue.removeFirst()
+            launchWaiters[bottlePath] = queue.isEmpty ? nil : queue
+            next.resume()
+        } else {
+            launchWaiters.removeValue(forKey: bottlePath)
+            lockedLaunchBottles.remove(bottlePath)
+        }
+    }
 
     func isPrewarming(bottlePath: String) -> Bool {
         prewarmTasks[bottlePath] != nil

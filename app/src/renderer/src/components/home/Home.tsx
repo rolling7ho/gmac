@@ -291,6 +291,16 @@ export function Home({ onOpenOnboarding }: HomeProps) {
           detail: fallbackMessage || 'Preparing Windows prefix and graphics settings...',
           progressPct: 24
         }
+      case 'cleaning_launcher':
+        return {
+          detail: fallbackMessage || 'Waiting for previous launcher session to close...',
+          progressPct: 36
+        }
+      case 'retrying_steam':
+        return {
+          detail: fallbackMessage || 'Retrying Steam startup after clean reset...',
+          progressPct: 48
+        }
       case 'starting_wine':
         return {
           detail: fallbackMessage || `Booting Wine engine for ${name}...`,
@@ -300,6 +310,11 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         return {
           detail: fallbackMessage || 'Launching Steam client (initializing interface)...',
           progressPct: 58
+        }
+      case 'waiting_steam_ready':
+        return {
+          detail: fallbackMessage || 'Waiting for Steam to finish signing in...',
+          progressPct: 64
         }
       case 'launching_game':
         return {
@@ -350,6 +365,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
     kind: LaunchProgressState['kind']
     bottlePath: string
     programName?: string | null
+    steamAppId?: number | null
   }) => {
     stopSteamPolling()
     const startedAt = Date.now()
@@ -358,7 +374,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         stopSteamPolling()
         return
       }
-      if (Date.now() - startedAt >= 90_000) {
+      if (Date.now() - startedAt >= 240_000) {
         stopSteamPolling()
         setLaunchingId((current) => (current === config.id ? null : current))
         setLaunchProgress((current) => (current?.id === config.id ? null : current))
@@ -368,7 +384,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
         return
       }
       void window.gmac
-        .getLauncherStatus(config.bottlePath, config.programName)
+        .getLauncherStatus(config.bottlePath, config.programName, config.steamAppId)
         .then((status) => {
           if (!isMountedRef.current) {
             return
@@ -405,7 +421,18 @@ export function Home({ onOpenOnboarding }: HomeProps) {
               markLaunchCompleted(config.id, config.name)
               return
             }
-            if (config.kind === 'game' && status.steamRunning && !status.steamUiReady) {
+            if (config.kind === 'game' && status.chainedLauncherRunning) {
+              setLaunchProgress((current) =>
+                current?.id === config.id && !current.completed
+                  ? {
+                      ...current,
+                      stage: 'preparing_companion_launcher',
+                      detail: `Preparing ${config.name} via companion launcher...`,
+                      progressPct: Math.min(90, 72 + Math.floor(elapsed / 2500))
+                    }
+                  : current
+              )
+            } else if (config.kind === 'game' && status.steamRunning && !status.steamUiReady) {
               setLaunchProgress((current) =>
                 current?.id === config.id && !current.completed
                   ? {
@@ -423,14 +450,14 @@ export function Home({ onOpenOnboarding }: HomeProps) {
                       ...current,
                       stage: 'waiting_app',
                       detail: `Wine engine active; waiting for ${config.name} window...`,
-                      progressPct: Math.min(92, 64 + Math.floor(elapsed / 1200))
+                      progressPct: Math.min(92, 64 + Math.floor(elapsed / 2000))
                     }
                   : current
               )
             }
           }
 
-          if (elapsed >= 90_000) {
+          if (elapsed >= 240_000) {
             stopSteamPolling()
             setLaunchingId((current) => (current === config.id ? null : current))
             setLaunchProgress((current) => (current?.id === config.id ? null : current))
@@ -440,7 +467,7 @@ export function Home({ onOpenOnboarding }: HomeProps) {
           if (!isMountedRef.current) {
             return
           }
-          if (Date.now() - startedAt >= 90_000) {
+          if (Date.now() - startedAt >= 240_000) {
             stopSteamPolling()
             setLaunchingId((current) => (current === config.id ? null : current))
             setLaunchProgress((current) => (current?.id === config.id ? null : current))
@@ -770,13 +797,20 @@ export function Home({ onOpenOnboarding }: HomeProps) {
     }
   }
 
+  const hasActiveLaunchForBottle = (targetId: string, bottlePath: string): boolean => {
+    if (launchingId === targetId) {
+      return true
+    }
+    return launchProgress !== null && !launchProgress.completed && launchProgress.bottlePath === bottlePath
+  }
+
   const handlePlayGame = async (game: HomeGameItem) => {
     setHomeError(null)
     if (isMockMode) {
       runMockTransientFeedback(game.id)
       return
     }
-    if (!window.gmac) {
+    if (!window.gmac || hasActiveLaunchForBottle(game.id, game.bottlePath)) {
       return
     }
     const exeName = game.programPath
@@ -787,7 +821,8 @@ export function Home({ onOpenOnboarding }: HomeProps) {
       name: game.name,
       kind: (game.launchKind === 'steam' ? 'game' : 'program') as LaunchProgressState['kind'],
       bottlePath: game.bottlePath,
-      programName: exeName
+      programName: exeName,
+      steamAppId: game.steamAppId ?? null
     }
     setLaunchingId(game.id)
     beginLaunchProgress(config)
@@ -817,7 +852,12 @@ export function Home({ onOpenOnboarding }: HomeProps) {
       runMockTransientFeedback(launcherKey)
       return
     }
-    if (!window.gmac || !launcher.bottlePath || !launcher.executablePath) {
+    if (
+      !window.gmac ||
+      !launcher.bottlePath ||
+      !launcher.executablePath ||
+      hasActiveLaunchForBottle(launcherKey, launcher.bottlePath)
+    ) {
       return
     }
     setLaunchingId(launcherKey)
@@ -890,11 +930,11 @@ export function Home({ onOpenOnboarding }: HomeProps) {
       runMockTransientFeedback(`run:${pc.path}`)
       return
     }
-    if (!window.gmac) {
+    const runId = `run:${pc.path}`
+    if (!window.gmac || hasActiveLaunchForBottle(runId, pc.path)) {
       return
     }
     const exeName = programPath.split(/[/\\]/).pop() ?? 'Program'
-    const runId = `run:${pc.path}`
     const config = {
       id: runId,
       name: exeName,

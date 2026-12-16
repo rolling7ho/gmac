@@ -26,8 +26,8 @@ const gmacApi: GmacApi = {
   setThemePreference: (theme) => ipcRenderer.invoke(IPC_CHANNELS.SET_THEME_PREFERENCE, theme),
   getHomeSummary: () => ipcRenderer.invoke(IPC_CHANNELS.GET_HOME_SUMMARY),
   launchHomeItem: (request) => ipcRenderer.invoke(IPC_CHANNELS.LAUNCH_HOME_ITEM, request),
-  getLauncherStatus: (bottlePath, programName) =>
-    ipcRenderer.invoke(IPC_CHANNELS.GET_LAUNCHER_STATUS, bottlePath, programName),
+  getLauncherStatus: (bottlePath, programName, steamAppId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.GET_LAUNCHER_STATUS, bottlePath, programName, steamAppId),
   getLiveStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_LIVE_STATUS),
   installEngine: () => ipcRenderer.invoke(IPC_CHANNELS.INSTALL_ENGINE),
   pickToolkitFile: () => ipcRenderer.invoke(IPC_CHANNELS.PICK_TOOLKIT_FILE),

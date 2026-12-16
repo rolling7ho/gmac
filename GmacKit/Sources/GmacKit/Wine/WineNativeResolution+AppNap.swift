@@ -26,17 +26,17 @@ extension Wine {
         "Battle.net Helper.exe"
     ]
 
-    /// Allows macOS App Nap for background Chromium launcher webview helpers when
-    /// unset in the prefix registry, while leaving `steam.exe` and games exempt.
+    /// Disables macOS App Nap when previously enabled on background Chromium
+    /// launcher helpers so macOS does not suspend off-screen webviews during startup.
     static func launcherAppNapDefaults(bottle: Bottle) -> String {
         var document = ""
         for exe in appNapWebHelperExecutables {
             let key = "HKCU\\Software\\Wine\\AppDefaults\\\(exe)\\Mac Driver"
             let current = WineRegistryFile.readValue(bottleURL: bottle.url, key: key, valueName: "EnableAppNap")
-            guard current == nil
+            guard current?.uppercased() == "Y"
             else { continue }
             let header = "[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\\(exe)\\Mac Driver]"
-            document += "\(header)\n\"EnableAppNap\"=\"Y\"\n\n"
+            document += "\(header)\n\"EnableAppNap\"=\"N\"\n\n"
         }
         return document
     }

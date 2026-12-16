@@ -83,6 +83,7 @@ extension Program {
         importer: Wine.RegistryImporter? = nil,
         bootstrapper: Wine.PrefixBootstrapper = { try await Wine.bootstrapPrefix(bottle: $0) }
     ) async throws -> Wine.PreparedLaunch {
+        _ = await HostIPv6Probe.isIPv6BlackholedAsync()
         try await Wine.prepareBottlePrefix(bottle: bottle, bootstrapper: bootstrapper)
         await Wine.syncAudioRegistry(bottle: bottle)
         let plan = LaunchResolver.plan(programURL: url, userOverrides: settings.overrides)

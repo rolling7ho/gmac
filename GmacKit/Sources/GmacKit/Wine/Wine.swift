@@ -173,7 +173,8 @@ public class Wine {
 
         WineUserProfile.reconcile(bottleURL: bottle.url)
         let hadServer = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true
-        let disableIPv6 = HostIPv6Probe.cachedIsIPv6Blackholed() == true
+        let disableIPv6 = HostIPv6Probe.cachedIsIPv6Blackholed()
+            ?? (hadServer ? recordedWineserverIPv6State(for: bottle.url) == true : false)
         let wineEnvironment = constructWineEnvironment(
             for: bottle, environment: environment, disableIPv6: disableIPv6
         )
@@ -755,6 +756,9 @@ public class Wine {
         overrideWriter: DLLOverrideWriter = { try await syncDLLOverrides(bottle: $0, scopes: $1) },
         importer: RegistryImporter? = nil
     ) async throws -> PreparedLaunch {
+        await acquireBottleLaunchLock(for: bottle.url)
+        defer { releaseBottleLaunchLock(for: bottle.url) }
+
         let disableIPv6 = await resolveDisableIPv6(override: disableIPv6)
         reconcileIdleWineserver(for: bottle, programOverrides: programOverrides, disableIPv6: disableIPv6)
         let launcher = LauncherType.detect(from: url)
@@ -775,6 +779,42 @@ public class Wine {
             sharpExecutables: fasterSets.sharp, importer: importer
         )
         reconcileLaunchPrerequisites(for: url, bottle: bottle, launcher: launcher, disableSteamIPv6: disableIPv6)
+        try deployLaunchBackendFiles(
+            for: url, bottle: bottle, effectiveBackend: effectiveBackend, recommendedBackend: recommendedBackend,
+            steeredLauncher: steeredLauncher, launcher: launcher,
+            programOverrides: programOverrides, overridesApplyToDescendants: overridesApplyToDescendants
+        )
+
+        var wineEnvironment = constructWineEnvironment(
+            for: bottle, environment: environment, programOverrides: programOverrides,
+            programSettings: programSettings, gameProfileEnvironment: gameProfileEnvironment,
+            recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
+            disableIPv6: disableIPv6, ipv6ShimURL: ipv6ShimURL
+        )
+        try await applyDLLOverrides(
+            for: url, bottle: bottle, wineEnvironment: &wineEnvironment,
+            applyToDescendants: overridesApplyToDescendants, descendantExecutables: descendantExecutables,
+            descendantLaunchers: descendantLaunchers, recommendedBackend: recommendedBackend,
+            builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal, writer: overrideWriter
+        )
+        let launchArgs = launchArguments(
+            for: url, args: args, programOverrides: programOverrides, disableSteamIPv6: disableIPv6
+        )
+        return PreparedLaunch(environment: wineEnvironment, arguments: launchArgs)
+    }
+
+    @MainActor
+    // swiftlint:disable:next function_parameter_count
+    private static func deployLaunchBackendFiles(
+        for url: URL,
+        bottle: Bottle,
+        effectiveBackend: GraphicsBackend,
+        recommendedBackend: GraphicsBackend,
+        steeredLauncher: LauncherType?,
+        launcher: LauncherType?,
+        programOverrides: ProgramOverrides?,
+        overridesApplyToDescendants: Bool
+    ) throws {
         try prepareBackendPrefix(effectiveBackend, bottle: bottle)
         syncGmacD3D12(bottle: bottle, launched: url, backend: effectiveBackend)
 
@@ -787,26 +827,11 @@ public class Wine {
         )
         if needsDXVKDeployment(
             effectiveBackend: effectiveBackend, programOverrides: programOverrides,
-            overridesApplyToDescendants: overridesApplyToDescendants, launcher: launcher, bottle: bottle
-        ) { try enableDXVK(bottle: bottle) }
-
-        var wineEnvironment = constructWineEnvironment(
-            for: bottle, environment: environment, programOverrides: programOverrides,
-            programSettings: programSettings, gameProfileEnvironment: gameProfileEnvironment,
-            recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
-            disableIPv6: disableIPv6, ipv6ShimURL: ipv6ShimURL
-        )
-        try await applyDLLOverrides(
-            for: url, bottle: bottle, wineEnvironment: &wineEnvironment,
-            applyToDescendants: overridesApplyToDescendants,
-            descendantExecutables: descendantExecutables, descendantLaunchers: descendantLaunchers,
-            recommendedBackend: recommendedBackend, builtinD3D12IsD3DMetal: builtinD3D12IsD3DMetal,
-            writer: overrideWriter
-        )
-        let launchArgs = launchArguments(
-            for: url, args: args, programOverrides: programOverrides, disableSteamIPv6: disableIPv6
-        )
-        return PreparedLaunch(environment: wineEnvironment, arguments: launchArgs)
+            overridesApplyToDescendants: overridesApplyToDescendants,
+            launcher: launcher, bottle: bottle
+        ) {
+            try enableDXVK(bottle: bottle)
+        }
     }
 
     /// The `wine64` arguments for a launch, with an optional per-program virtual desktop.
@@ -1045,7 +1070,13 @@ public class Wine {
         fileHandle?.writeInfo(for: bottle)
         WineUserProfile.reconcile(bottleURL: bottle.url)
         let hadServer = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true
-        let disableIPv6 = HostIPv6Probe.cachedIsIPv6Blackholed() == true
+        let disableIPv6: Bool = if let cached = HostIPv6Probe.cachedIsIPv6Blackholed() {
+            cached
+        } else if !hadServer {
+            await HostIPv6Probe.isIPv6BlackholedAsync()
+        } else {
+            recordedWineserverIPv6State(for: bottle.url) == true
+        }
         let wineEnvironment = constructWineEnvironment(
             for: bottle, environment: environment, disableIPv6: disableIPv6
         )
@@ -1196,9 +1227,14 @@ public class Wine {
             return
         }
         let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning, Date() < deadline {
+        while Date() < deadline {
+            let serverAlive = HostProcessInspector.hasRunningWineserver(inBottleAt: bottle.url, maxAge: 0) == true
+            if !process.isRunning, !serverAlive {
+                break
+            }
             Thread.sleep(forTimeInterval: 0.05)
         }
+        killServerlessEngineProcesses()
     }
 
     /// Starts a persistent `wineserver` (`-p=180`) and completes initial service boot

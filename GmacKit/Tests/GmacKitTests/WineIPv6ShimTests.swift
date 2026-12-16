@@ -90,6 +90,21 @@ static void verify_active_mode(void) {
     assert(gai == EAI_NONAME && res == NULL);
 
     memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET6;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_flags = AI_V4MAPPED;
+    res = NULL;
+    gai = getaddrinfo("127.0.0.1", "443", &hints, &res);
+    assert(gai == 0 && res != NULL);
+    for (struct addrinfo *cur = res; cur != NULL; cur = cur->ai_next) {
+        assert(cur->ai_family == AF_INET6);
+        assert(cur->ai_addr != NULL);
+        const struct sockaddr_in6 *s6 = (const struct sockaddr_in6 *)cur->ai_addr;
+        assert(IN6_IS_ADDR_V4MAPPED(&s6->sin6_addr));
+    }
+    freeaddrinfo(res);
+
+    memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
     gai = getaddrinfo("localhost", "80", &hints, &res);
     assert(gai == 0 && res != NULL);

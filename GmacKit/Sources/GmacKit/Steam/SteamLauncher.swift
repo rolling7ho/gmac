@@ -24,6 +24,8 @@ public enum SteamLaunchError: LocalizedError, Equatable {
     case steamNotInstalled
     /// No bottle known to Gmac has that App ID installed.
     case gameNotFound(appId: Int)
+    /// Steam did not complete startup within the readiness window.
+    case clientStartupFailed
 
     public var errorDescription: String? {
         switch self {
@@ -31,6 +33,11 @@ public enum SteamLaunchError: LocalizedError, Equatable {
             String(localized: "steam.launch.error.noClient")
         case let .gameNotFound(appId):
             String(localized: "steam.launch.error.gameNotFound \(appId)")
+        case .clientStartupFailed:
+            String(
+                localized: "steam.launch.error.clientStartupFailed",
+                defaultValue: "Steam failed to finish starting. Try launching the game again."
+            )
         }
     }
 }
@@ -75,7 +82,8 @@ public enum SteamLauncher {
         clientIsRunning: Bool = false,
         additionalArgs: [String] = [],
         additionalEnvironment: [String: String] = [:],
-        onOutput: (@MainActor (ProcessOutput) -> Void)? = nil
+        onOutput: (@MainActor (ProcessOutput) -> Void)? = nil,
+        onStage: (@MainActor (String, String) -> Void)? = nil
     ) throws -> Task<Wine.ProgramRunResult, any Error> {
         guard let steamRoot = SteamLibrary.detectInstall(bottleURL: bottle.url) else {
             throw SteamLaunchError.steamNotInstalled
@@ -98,15 +106,19 @@ public enum SteamLauncher {
         let mergedEnvironment = plan.gameProfileEnvironment.merging(additionalEnvironment) { _, new in new }
 
         return Task {
+            _ = await HostIPv6Probe.isIPv6BlackholedAsync()
             try await Wine.prepareBottlePrefix(bottle: bottle)
             await Wine.syncAudioRegistry(bottle: bottle)
-            await prepareClientAndLaunchersForGame(
+            try await prepareClientAndLaunchersForGame(
                 steamRoot: steamRoot,
                 steamExe: steamExe,
                 bottle: bottle,
                 clientIsRunning: clientIsRunning,
-                chainedLaunchers: plan.startsLaunchers
+                chainedLaunchers: plan.startsLaunchers,
+                gameExecutables: gameExecutables,
+                onStage: onStage
             )
+            onStage?("launching_game", "Launching game via Steam...")
             return try await Wine.runProgram(
                 at: steamExe, args: mergedArgs, bottle: bottle,
                 programOverrides: overrides,

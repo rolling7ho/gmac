@@ -97,7 +97,7 @@ export function LaunchProgressBanner({
     ? `${launch.name} is running`
     : `Starting ${launch.name}...`
   const subline = showExtendedHint
-    ? `${launch.detail} First launches, game updates, or shader compilation can take up to a minute.`
+    ? `${launch.detail} First launches, companion launchers, or shader compilation can take a few minutes.`
     : launch.detail
 
   return (
