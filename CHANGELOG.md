@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Fixed the Electron sidebar toggle button (`Home.tsx`) failing to respond to clicks because its `app-no-drag` region preceded the `Sidebar` and titlebar `header` `app-drag` regions in DOM order and relied on a `translate3d` transform offset.
 - Improved game launch reliability across `GmacKit`, `GmacBridge`, `scripts/gmac_noipv6.c`, and the Electron desktop shell:
   - Restored `NSAppSleepDisabled` in `WineGameMode.infoPlist` and repaired existing `EnableAppNap` registry overrides on background launcher webview helpers (`steamwebhelper.exe`, `EpicWebHelper.exe`, `SocialClubHelper.exe`, `Battle.net Helper.exe`) so macOS App Nap no longer throttles headless Wine launchers, services, or webviews during game startup.
   - Closed the `AI_V4MAPPED` IPv6 resolution leak in `scripts/gmac_noipv6.c` by synthesizing IPv4-mapped `AF_INET6` `addrinfo` results from IPv4 lookups and cleaning them up in `my_freeaddrinfo`.
