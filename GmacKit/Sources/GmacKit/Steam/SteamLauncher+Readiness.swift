@@ -19,7 +19,16 @@
 import Foundation
 
 extension SteamLauncher {
+    enum ConsoleLogStartupState: Equatable, Sendable {
+        case inactive
+        case inProgress
+        case completed
+    }
+
     private static let consoleStartupMarker = "System startup time:"
+    private static let consoleClientVersionMarker = "Client version:"
+    private static let consoleLogStartMarker = "Console Log Start"
+    private static let consoleTailWindowBytes: UInt64 = 65_536
 
     /// Returns the byte length of `logs/console_log.txt`, or `0` if absent.
     static func consoleLogLength(steamRoot: URL) -> UInt64 {
@@ -28,30 +37,93 @@ extension SteamLauncher {
         return (attrs?[.size] as? NSNumber)?.uint64Value ?? 0
     }
 
-    /// Returns whether Steam has written its startup completion marker to
-    /// `logs/console_log.txt` after `offset`, accounting for log rotation or truncation.
-    static func hasConsoleLogStartupCompleted(steamRoot: URL, afterOffset offset: UInt64) -> Bool {
+    /// Inspects `logs/console_log.txt` beyond `offset` and distinguishes between
+    /// no new output (`.inactive`), active startup output (`.inProgress`), and
+    /// startup completion (`.completed`).
+    static func consoleLogStartupState(steamRoot: URL, afterOffset offset: UInt64) -> ConsoleLogStartupState {
         let logURL = steamRoot.appending(path: "logs").appending(path: "console_log.txt")
         guard let handle = try? FileHandle(forReadingFrom: logURL) else {
-            return false
+            return .inactive
         }
         defer { try? handle.close() }
 
         let fileSize = (try? handle.seekToEnd()) ?? 0
         guard fileSize > 0 else {
-            return false
+            return .inactive
         }
         let readOffset: UInt64 = fileSize < offset ? 0 : offset
+        guard readOffset < fileSize else {
+            return .inactive
+        }
         do {
             try handle.seek(toOffset: readOffset)
-            guard let data = try handle.readToEnd(),
-                  let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .ascii)
+            guard let data = try handle.readToEnd(), !data.isEmpty,
+                  let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .ascii),
+                  !text.isEmpty
             else {
-                return false
+                return .inactive
             }
-            return text.contains(consoleStartupMarker)
+            return text.contains(consoleStartupMarker) ? .completed : .inProgress
         } catch {
-            return false
+            return .inactive
+        }
+    }
+
+    /// Returns whether Steam has written its startup completion marker to
+    /// `logs/console_log.txt` after `offset`, accounting for log rotation or truncation.
+    static func hasConsoleLogStartupCompleted(steamRoot: URL, afterOffset offset: UInt64) -> Bool {
+        consoleLogStartupState(steamRoot: steamRoot, afterOffset: offset) == .completed
+    }
+
+    /// Returns the file offset of the active Steam session header in `logs/console_log.txt`
+    /// when a recent startup has not yet logged `System startup time:`, or `nil` otherwise.
+    static func latestSessionStartupOffset(
+        steamRoot: URL,
+        maxAge: TimeInterval = 180
+    ) -> UInt64? {
+        let logURL = steamRoot.appending(path: "logs").appending(path: "console_log.txt")
+        let attrs = try? FileManager.default.attributesOfItem(atPath: logURL.path(percentEncoded: false))
+        guard let fileSize = (attrs?[.size] as? NSNumber)?.uint64Value,
+              fileSize > 0,
+              let modifiedAt = attrs?[.modificationDate] as? Date,
+              Date().timeIntervalSince(modifiedAt) <= maxAge
+        else {
+            return nil
+        }
+
+        guard let handle = try? FileHandle(forReadingFrom: logURL) else {
+            return nil
+        }
+        defer { try? handle.close() }
+
+        let windowStart: UInt64 = fileSize > consoleTailWindowBytes ? fileSize - consoleTailWindowBytes : 0
+        do {
+            try handle.seek(toOffset: windowStart)
+            guard let data = try handle.readToEnd(), !data.isEmpty else {
+                return nil
+            }
+            let versionMarker = data.range(of: Data(consoleClientVersionMarker.utf8), options: .backwards)
+            let startMarker = data.range(of: Data(consoleLogStartMarker.utf8), options: .backwards)
+            let latestMarker: Range<Data.Index>? = switch (versionMarker, startMarker) {
+            case let (lhs?, rhs?):
+                lhs.lowerBound >= rhs.lowerBound ? lhs : rhs
+            case let (lhs?, nil):
+                lhs
+            case let (nil, rhs?):
+                rhs
+            case (nil, nil):
+                nil
+            }
+            guard let markerRange = latestMarker else {
+                return nil
+            }
+            let tailSlice = data[markerRange.lowerBound...]
+            if tailSlice.range(of: Data(consoleStartupMarker.utf8)) != nil {
+                return nil
+            }
+            return windowStart + UInt64(markerRange.lowerBound)
+        } catch {
+            return nil
         }
     }
 
@@ -59,16 +131,17 @@ extension SteamLauncher {
     ///
     /// Considers startup complete once `System startup time:` appears in Steam's
     /// console log, or after `steamwebhelper.exe` stays alive for `webHelperFallbackDelay`
-    /// if console logging is disabled. Stops waiting if `steam.exe` exits early or
-    /// `timeout` elapses.
+    /// when console logging is disabled (`hasConsoleLogActivity` is not `true`). Stops
+    /// waiting if `steam.exe` exits early or `timeout` elapses.
     @MainActor
     @discardableResult
     static func waitForColdClientReady(
         hasSteamProcess: @MainActor () async -> Bool,
         hasWebHelperProcess: @MainActor () async -> Bool,
         hasStartupCompleted: @MainActor () -> Bool,
-        timeout: Duration = .seconds(90),
-        webHelperFallbackDelay: Duration = .seconds(8),
+        hasConsoleLogActivity: (@MainActor () -> Bool)? = nil,
+        timeout: Duration = .seconds(120),
+        webHelperFallbackDelay: Duration = .seconds(15),
         pollInterval: Duration = .milliseconds(500)
     ) async -> Bool {
         let clock = ContinuousClock()
@@ -83,7 +156,9 @@ extension SteamLauncher {
             if !steamAlive {
                 return false
             }
-            if await hasWebHelperProcess() {
+            if hasConsoleLogActivity?() == true {
+                webHelperFirstSeenAt = nil
+            } else if await hasWebHelperProcess() {
                 if let firstSeen = webHelperFirstSeenAt {
                     if firstSeen.duration(to: clock.now) >= webHelperFallbackDelay {
                         return true
@@ -110,120 +185,164 @@ extension SteamLauncher {
         steamExe: URL,
         bottle: Bottle,
         clientIsRunning: Bool,
-        chainedLaunchers: [LauncherType]
-    ) async {
-        let running = clientIsRunning ? Set<Int32>() : await hostSteamPIDs()
+        chainedLaunchers: [LauncherType],
+        gameExecutables: [String] = [],
+        onStage: (@MainActor (String, String) -> Void)? = nil
+    ) async throws {
+        if !chainedLaunchers.isEmpty {
+            await waitForChainedLaunchersBeforeLaunch(
+                launchers: chainedLaunchers,
+                bottle: bottle,
+                activeGameExecutables: gameExecutables,
+                onWaiting: {
+                    onStage?("cleaning_launcher", "Waiting for previous launcher session to close...")
+                }
+            )
+        }
+
         let alreadyUp = if clientIsRunning {
             true
         } else {
-            await isClientRunning(bottle: bottle, hostSteamPIDs: running)
+            await isClientRunning(bottle: bottle, hostSteamPIDs: hostSteamPIDs())
         }
+
         if !alreadyUp {
-            Wine.killServerlessEngineProcesses()
-            let consoleOffset = consoleLogLength(steamRoot: steamRoot)
-            let pidStarted = await startClientIfNeeded(
-                isRunning: { false },
-                start: { startClient(steamExe: steamExe, bottle: bottle) },
-                hasStarted: { await !hostSteamPIDs().subtracting(running).isEmpty }
+            try await ensureColdClientReadyWithRetry(
+                steamRoot: steamRoot, steamExe: steamExe, bottle: bottle, onStage: onStage
             )
-            if pidStarted {
-                await waitForColdClientReady(
-                    hasSteamProcess: {
-                        await isClientRunning(bottle: bottle, hostSteamPIDs: hostSteamPIDs())
-                    },
-                    hasWebHelperProcess: {
-                        HostProcessInspector.isProcessRunning(
-                            imageName: "steamwebhelper.exe",
-                            inBottleAt: bottle.url,
-                            maxAge: 0
-                        ) == true
-                    },
-                    hasStartupCompleted: {
-                        hasConsoleLogStartupCompleted(steamRoot: steamRoot, afterOffset: consoleOffset)
-                    }
-                )
-            }
-        } else if !chainedLaunchers.isEmpty {
-            await waitForChainedLaunchersBeforeLaunch(launchers: chainedLaunchers, bottle: bottle)
+            return
+        }
+
+        if let inProgressOffset = latestSessionStartupOffset(steamRoot: steamRoot) {
+            try await awaitInProgressClientOrRecover(
+                steamRoot: steamRoot,
+                steamExe: steamExe,
+                bottle: bottle,
+                consoleOffset: inProgressOffset,
+                onStage: onStage
+            )
         }
     }
 
-    /// Waits for graceful-exit chained launchers (such as Rockstar `Launcher.exe`
-    /// flushing cloud saves) before relaunching, then terminates lingering
-    /// helper or background service processes once the launcher has exited.
     @MainActor
-    static func waitForChainedLaunchersBeforeLaunch(
-        launchers: [LauncherType],
+    private static func ensureColdClientReadyWithRetry(
+        steamRoot: URL,
+        steamExe: URL,
         bottle: Bottle,
-        graceTimeout: Duration = .seconds(15),
-        pollInterval: Duration = .milliseconds(250)
-    ) async {
-        await waitForChainedLaunchersBeforeLaunch(
-            launchers: launchers,
-            graceTimeout: graceTimeout,
-            pollInterval: pollInterval,
-            runningProcessNames: {
-                Set(HostProcessInspector.runningUserWineExeNames(inBottleAt: bottle.url, maxAge: 0)
-                    .map { $0.lowercased() })
-            },
-            forceTerminateImages: { images in
-                await Wine.forceKillProcesses(named: images, bottle: bottle)
+        onStage: (@MainActor (String, String) -> Void)?
+    ) async throws {
+        for attempt in 0 ..< 2 {
+            if attempt == 0 {
+                Wine.killServerlessEngineProcesses()
+            } else {
+                onStage?("retrying_steam", "Retrying Steam startup after clean reset...")
+                resetBottleBeforeSteamRetry(bottle: bottle)
             }
+            if await startColdClientAndWait(
+                steamRoot: steamRoot,
+                steamExe: steamExe,
+                bottle: bottle,
+                onStage: onStage
+            ) {
+                return
+            }
+        }
+        throw SteamLaunchError.clientStartupFailed
+    }
+
+    @MainActor
+    private static func awaitInProgressClientOrRecover(
+        steamRoot: URL,
+        steamExe: URL,
+        bottle: Bottle,
+        consoleOffset: UInt64,
+        onStage: (@MainActor (String, String) -> Void)?
+    ) async throws {
+        onStage?("waiting_steam_ready", "Waiting for Steam to finish signing in...")
+        let ready = await waitForClientReadiness(
+            steamRoot: steamRoot,
+            bottle: bottle,
+            consoleOffset: consoleOffset,
+            forceConsoleActivity: true
+        )
+        guard !ready else { return }
+
+        onStage?("retrying_steam", "Retrying Steam startup after clean reset...")
+        resetBottleBeforeSteamRetry(bottle: bottle)
+        let recovered = await startColdClientAndWait(
+            steamRoot: steamRoot,
+            steamExe: steamExe,
+            bottle: bottle,
+            onStage: onStage
+        )
+        if !recovered {
+            throw SteamLaunchError.clientStartupFailed
+        }
+    }
+
+    @MainActor
+    private static func resetBottleBeforeSteamRetry(bottle: Bottle) {
+        guard HostProcessInspector.runningUserWineExeCount(inBottleAt: bottle.url, maxAge: 0) == 0 else {
+            return
+        }
+        Wine.killBottleAndWait(bottle: bottle, timeout: 5)
+        Wine.invalidateRecentGamingImport(for: bottle.url)
+        Wine.invalidateRecentImportedScopes(for: bottle.url)
+    }
+
+    @MainActor
+    private static func startColdClientAndWait(
+        steamRoot: URL,
+        steamExe: URL,
+        bottle: Bottle,
+        onStage: (@MainActor (String, String) -> Void)?
+    ) async -> Bool {
+        let consoleOffset = consoleLogLength(steamRoot: steamRoot)
+        let running = await hostSteamPIDs()
+        onStage?("starting_steam", "Starting Steam client...")
+        let pidStarted = await startClientIfNeeded(
+            isRunning: { false },
+            start: { startClient(steamExe: steamExe, bottle: bottle) },
+            hasStarted: { await !hostSteamPIDs().subtracting(running).isEmpty },
+            timeout: .seconds(45)
+        )
+        guard pidStarted else {
+            return false
+        }
+        onStage?("waiting_steam_ready", "Waiting for Steam to finish signing in...")
+        return await waitForClientReadiness(
+            steamRoot: steamRoot,
+            bottle: bottle,
+            consoleOffset: consoleOffset,
+            forceConsoleActivity: false
         )
     }
 
     @MainActor
-    static func waitForChainedLaunchersBeforeLaunch(
-        launchers: [LauncherType],
-        graceTimeout: Duration = .seconds(15),
-        pollInterval: Duration = .milliseconds(250),
-        runningProcessNames: @MainActor () async -> Set<String>,
-        forceTerminateImages: @MainActor ([String]) async -> Void
-    ) async {
-        guard !launchers.isEmpty else {
-            return
-        }
-        let gracefulExes = Set(launchers.flatMap(\.gracefulExitExecutables).map { $0.lowercased() })
-        let allHelpers = launchers.flatMap { launcher in
-            launcher.chainExecutables + launcher.backgroundServiceExecutables
-        }
-        var helperCanonicalByLower: [String: String] = [:]
-        for helper in allHelpers {
-            let lower = helper.lowercased()
-            if !gracefulExes.contains(lower), helperCanonicalByLower[lower] == nil {
-                helperCanonicalByLower[lower] = helper
+    private static func waitForClientReadiness(
+        steamRoot: URL,
+        bottle: Bottle,
+        consoleOffset: UInt64,
+        forceConsoleActivity: Bool
+    ) async -> Bool {
+        await waitForColdClientReady(
+            hasSteamProcess: {
+                await isClientRunning(bottle: bottle, hostSteamPIDs: hostSteamPIDs())
+            },
+            hasWebHelperProcess: {
+                HostProcessInspector.isProcessRunning(
+                    imageName: "steamwebhelper.exe",
+                    inBottleAt: bottle.url,
+                    maxAge: 0
+                ) == true
+            },
+            hasStartupCompleted: {
+                hasConsoleLogStartupCompleted(steamRoot: steamRoot, afterOffset: consoleOffset)
+            },
+            hasConsoleLogActivity: {
+                forceConsoleActivity
+                    || consoleLogStartupState(steamRoot: steamRoot, afterOffset: consoleOffset) != .inactive
             }
-        }
-        let helperLowerSet = Set(helperCanonicalByLower.keys)
-        guard !gracefulExes.isEmpty || !helperLowerSet.isEmpty else {
-            return
-        }
-
-        var running = await runningProcessNames()
-        if running.isDisjoint(with: gracefulExes), running.isDisjoint(with: helperLowerSet) {
-            return
-        }
-
-        let deadline = ContinuousClock.now.advanced(by: graceTimeout)
-        while !running.isDisjoint(with: gracefulExes), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: pollInterval)
-            running = await runningProcessNames()
-        }
-
-        // Do not kill helpers or background services while the graceful launcher itself is still active.
-        guard running.isDisjoint(with: gracefulExes) else {
-            return
-        }
-
-        let lingeringHelpers = helperLowerSet
-            .intersection(running)
-            .sorted()
-            .compactMap { helperCanonicalByLower[$0] }
-        guard !lingeringHelpers.isEmpty else {
-            return
-        }
-
-        await forceTerminateImages(lingeringHelpers)
-        try? await Task.sleep(for: pollInterval)
+        )
     }
 }

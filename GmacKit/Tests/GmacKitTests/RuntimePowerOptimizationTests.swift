@@ -22,16 +22,16 @@ import Testing
 
 @Suite("Runtime power optimizations")
 struct RuntimePowerOptimizationTests {
-    @Test("WineGameMode infoPlist keeps Game Mode keys and omits NSAppSleepDisabled")
-    func wineGameModeInfoPlistOmitsAppSleepDisabled() {
+    @Test("WineGameMode infoPlist keeps Game Mode keys and sets NSAppSleepDisabled")
+    func wineGameModeInfoPlistDisablesAppSleep() {
         let plist = WineGameMode.infoPlist(fitBelowNotch: false)
         #expect(plist["LSApplicationCategoryType"] as? String == "public.app-category.games")
         #expect(plist["LSSupportsGameMode"] as? Bool == true)
         #expect(plist["GCSupportsGameMode"] as? Bool == true)
-        #expect(plist["NSAppSleepDisabled"] == nil)
+        #expect(plist["NSAppSleepDisabled"] as? Bool == true)
     }
 
-    @Test("launcherAppNapDefaults sets EnableAppNap on webview helpers and respects overrides")
+    @Test("launcherAppNapDefaults repairs helpers with EnableAppNap=Y and leaves clean bottles empty")
     @MainActor
     func launcherAppNapDefaultsBehavior() throws {
         let bottleURL = FileManager.default.temporaryDirectory
@@ -41,29 +41,43 @@ struct RuntimePowerOptimizationTests {
 
         let bottle = Bottle(bottleUrl: bottleURL, inFlight: false, isAvailable: true)
 
-        let initialDoc = Wine.launcherAppNapDefaults(bottle: bottle)
-        for exe in [
-            "steamwebhelper.exe",
-            "EpicWebHelper.exe",
-            "SocialClubHelper.exe",
-            "Battle.net Helper.exe"
-        ] {
-            #expect(initialDoc.contains("[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\\(exe)\\Mac Driver]"))
-        }
-        #expect(initialDoc.contains("\"EnableAppNap\"=\"Y\""))
-        #expect(!initialDoc.contains("steam.exe"))
+        let cleanDoc = Wine.launcherAppNapDefaults(bottle: bottle)
+        #expect(cleanDoc.isEmpty)
 
-        let userReg = """
+        let disabledUserReg = """
         WINE REGISTRY Version 2
         ;; All keys relative to \\\\User\\\\S-1-5-21-0-0-0-1000
 
         [Software\\\\Wine\\\\AppDefaults\\\\steamwebhelper.exe\\\\Mac Driver] 1700000000
         "EnableAppNap"="N"
         """
-        try Data(userReg.utf8).write(to: bottleURL.appending(path: "user.reg"))
+        try Data(disabledUserReg.utf8).write(to: bottleURL.appending(path: "user.reg"))
 
-        let overriddenDoc = Wine.launcherAppNapDefaults(bottle: bottle)
-        #expect(!overriddenDoc.contains("steamwebhelper.exe"))
-        #expect(overriddenDoc.contains("EpicWebHelper.exe"))
+        #expect(Wine.launcherAppNapDefaults(bottle: bottle).isEmpty)
+
+        let staleUserReg = """
+        WINE REGISTRY Version 2
+        ;; All keys relative to \\\\User\\\\S-1-5-21-0-0-0-1000
+
+        [Software\\\\Wine\\\\AppDefaults\\\\steamwebhelper.exe\\\\Mac Driver] 1700000000
+        "EnableAppNap"="Y"
+
+        [Software\\\\Wine\\\\AppDefaults\\\\SocialClubHelper.exe\\\\Mac Driver] 1700000000
+        "EnableAppNap"="y"
+
+        [Software\\\\Wine\\\\AppDefaults\\\\EpicWebHelper.exe\\\\Mac Driver] 1700000000
+        "EnableAppNap"="N"
+        """
+        try Data(staleUserReg.utf8).write(to: bottleURL.appending(path: "user.reg"))
+
+        let repairedDoc = Wine.launcherAppNapDefaults(bottle: bottle)
+        let steamKey = "[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\steamwebhelper.exe\\Mac Driver]"
+        let socialClubKey = "[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\SocialClubHelper.exe\\Mac Driver]"
+        #expect(repairedDoc.contains(steamKey))
+        #expect(repairedDoc.contains(socialClubKey))
+        #expect(repairedDoc.contains("\"EnableAppNap\"=\"N\""))
+        #expect(!repairedDoc.contains("EpicWebHelper.exe"))
+        #expect(!repairedDoc.contains("Battle.net Helper.exe"))
+        #expect(!repairedDoc.contains("\"EnableAppNap\"=\"Y\""))
     }
 }

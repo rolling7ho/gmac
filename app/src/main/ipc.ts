@@ -298,7 +298,8 @@ export function registerIpcHandlers(
     async (
       _event,
       bottlePath?: string | null,
-      programName?: string | null
+      programName?: string | null,
+      steamAppId?: number | null
     ): Promise<LauncherStatus> => {
       if (process.env.GMAC_FRESH_INSTALL === '1' || !bridge.isAvailable()) {
         return {
@@ -307,7 +308,8 @@ export function registerIpcHandlers(
           steamLaunching: false,
           wineserverRunning: false,
           activeWineProcesses: 0,
-          programRunning: null
+          programRunning: null,
+          chainedLauncherRunning: false
         }
       }
       try {
@@ -318,6 +320,9 @@ export function registerIpcHandlers(
         if (programName) {
           params.programName = programName
         }
+        if (typeof steamAppId === 'number') {
+          params.steamAppId = steamAppId
+        }
         return await bridge.request<LauncherStatus>('home.launcherStatus', params)
       } catch {
         return {
@@ -326,7 +331,8 @@ export function registerIpcHandlers(
           steamLaunching: false,
           wineserverRunning: false,
           activeWineProcesses: 0,
-          programRunning: null
+          programRunning: null,
+          chainedLauncherRunning: false
         }
       }
     }

@@ -145,20 +145,29 @@ extension BridgeRouter {
 
         let targetCanonical = Self.canonicalBottlePath(URL(filePath: rawBottlePath))
         var bottlesList = BottleData()
-        let bottles = bottlesList.loadBottles()
-        guard let bottle = bottles.first(where: { Self.canonicalBottlePath($0.url) == targetCanonical }) else {
+        guard let bottle = bottlesList.loadBottles().first(where: {
+            Self.canonicalBottlePath($0.url) == targetCanonical
+        }) else {
             throw BridgeError.operationFailed("Space not found.")
         }
+        await SteamLaunchTracker.shared.awaitActivePrewarm(forBottlePath: targetCanonical)
         SteamLaunchTracker.shared.clearPrewarmed(bottlePath: targetCanonical)
         HomeSummaryCache.shared.invalidate()
 
-        switch launchKind {
-        case "steam":
-            return try await launchSteamHomeItem(requestID: requestID, params: params, bottle: bottle)
-        case "program":
-            return try await launchProgramHomeItem(requestID: requestID, params: params, bottle: bottle)
-        default:
-            throw BridgeError.invalidParams("Unsupported launch kind: \(launchKind)")
+        let launchKey = try Self.homeLaunchKey(launchKind: launchKind, params: params)
+        let outcome = try await SteamLaunchTracker.shared.runSerializedLaunch(
+            bottlePath: targetCanonical,
+            key: launchKey
+        ) {
+            try await dispatchHomeLaunch(
+                requestID: requestID, launchKind: launchKind, params: params, bottle: bottle
+            )
+        }
+        switch outcome {
+        case let .completed(result):
+            return result
+        case .coalesced:
+            return .object(["launched": .bool(true), "alreadyLaunching": .bool(true)])
         }
     }
 

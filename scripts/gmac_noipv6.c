@@ -60,10 +60,19 @@ struct ifaddrs_tracking {
     struct ifaddrs_tracking *next;
 };
 
+struct v4mapped_addrinfo_tracking {
+    struct addrinfo *head;
+    struct sockaddr_in6 *addrs;
+    char *canonname;
+    struct v4mapped_addrinfo_tracking *next;
+};
+
 static int g_shim_active = 1;
 static int g_shim_debug = 0;
 static pthread_mutex_t g_ifaddrs_mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct ifaddrs_tracking *g_ifaddrs_list = NULL;
+static pthread_mutex_t g_addrinfo_mutex = PTHREAD_MUTEX_INITIALIZER;
+static struct v4mapped_addrinfo_tracking *g_addrinfo_list = NULL;
 
 __attribute__((constructor))
 static void gmac_noipv6_init(void) {
@@ -155,6 +164,109 @@ static ssize_t my_sendmsg(int socket, const struct msghdr *message, int flags) {
 }
 DYLD_INTERPOSE(my_sendmsg, sendmsg)
 
+static int synthesize_v4mapped_getaddrinfo(
+    const char *node,
+    const char *service,
+    const struct addrinfo *hints,
+    struct addrinfo **res
+) {
+    if (res == NULL) {
+        return EAI_NONAME;
+    }
+    *res = NULL;
+
+    struct addrinfo v4_hints = *hints;
+    v4_hints.ai_family = AF_INET;
+    v4_hints.ai_flags &= ~(AI_V4MAPPED | AI_ALL);
+#ifdef AI_V4MAPPED_CFG
+    v4_hints.ai_flags &= ~AI_V4MAPPED_CFG;
+#endif
+
+    struct addrinfo *v4_res = NULL;
+    int gai = getaddrinfo(node, service, &v4_hints, &v4_res);
+    if (gai != 0) {
+        return gai;
+    }
+
+    size_t count = 0;
+    const char *first_canon = NULL;
+    for (struct addrinfo *cur = v4_res; cur != NULL; cur = cur->ai_next) {
+        if (cur->ai_family == AF_INET && cur->ai_addr != NULL
+            && cur->ai_addrlen >= (socklen_t)sizeof(struct sockaddr_in)) {
+            if (first_canon == NULL && cur->ai_canonname != NULL) {
+                first_canon = cur->ai_canonname;
+            }
+            count++;
+        }
+    }
+
+    if (count == 0) {
+        freeaddrinfo(v4_res);
+        return EAI_NONAME;
+    }
+
+    struct addrinfo *nodes = calloc(count, sizeof(struct addrinfo));
+    struct sockaddr_in6 *addrs = calloc(count, sizeof(struct sockaddr_in6));
+    struct v4mapped_addrinfo_tracking *tracking = malloc(sizeof(struct v4mapped_addrinfo_tracking));
+    char *canon_copy = NULL;
+    if (first_canon != NULL) {
+        size_t canon_len = strlen(first_canon);
+        canon_copy = malloc(canon_len + 1);
+        if (canon_copy != NULL) {
+            memcpy(canon_copy, first_canon, canon_len + 1);
+        }
+    }
+
+    if (nodes == NULL || addrs == NULL || tracking == NULL || (first_canon != NULL && canon_copy == NULL)) {
+        free(canon_copy);
+        free(tracking);
+        free(addrs);
+        free(nodes);
+        freeaddrinfo(v4_res);
+        return EAI_MEMORY;
+    }
+
+    size_t idx = 0;
+    for (struct addrinfo *cur = v4_res; cur != NULL; cur = cur->ai_next) {
+        if (cur->ai_family != AF_INET || cur->ai_addr == NULL
+            || cur->ai_addrlen < (socklen_t)sizeof(struct sockaddr_in)) {
+            continue;
+        }
+        const struct sockaddr_in *sin = (const struct sockaddr_in *)cur->ai_addr;
+        addrs[idx].sin6_len = (uint8_t)sizeof(struct sockaddr_in6);
+        addrs[idx].sin6_family = AF_INET6;
+        addrs[idx].sin6_port = sin->sin_port;
+        memset(addrs[idx].sin6_addr.s6_addr, 0, 10);
+        addrs[idx].sin6_addr.s6_addr[10] = 0xFF;
+        addrs[idx].sin6_addr.s6_addr[11] = 0xFF;
+        memcpy(&addrs[idx].sin6_addr.s6_addr[12], &sin->sin_addr.s_addr, 4);
+
+        nodes[idx].ai_flags = cur->ai_flags;
+        nodes[idx].ai_family = AF_INET6;
+        nodes[idx].ai_socktype = cur->ai_socktype;
+        nodes[idx].ai_protocol = cur->ai_protocol;
+        nodes[idx].ai_addrlen = (socklen_t)sizeof(struct sockaddr_in6);
+        nodes[idx].ai_addr = (struct sockaddr *)&addrs[idx];
+        nodes[idx].ai_canonname = (idx == 0) ? canon_copy : NULL;
+        nodes[idx].ai_next = (idx + 1 < count) ? &nodes[idx + 1] : NULL;
+        idx++;
+    }
+
+    freeaddrinfo(v4_res);
+
+    tracking->head = nodes;
+    tracking->addrs = addrs;
+    tracking->canonname = canon_copy;
+    pthread_mutex_lock(&g_addrinfo_mutex);
+    tracking->next = g_addrinfo_list;
+    g_addrinfo_list = tracking;
+    pthread_mutex_unlock(&g_addrinfo_mutex);
+
+    debug_log("synthesized %zu v4-mapped IPv6 entries in getaddrinfo(%s)", count, node);
+    *res = nodes;
+    return 0;
+}
+
 static int my_getaddrinfo(
     const char *node,
     const char *service,
@@ -184,7 +296,7 @@ static int my_getaddrinfo(
             }
             return EAI_NONAME;
         }
-        return getaddrinfo(node, service, hints, res);
+        return synthesize_v4mapped_getaddrinfo(node, service, hints, res);
     }
 
     struct addrinfo local_hints;
@@ -198,6 +310,36 @@ static int my_getaddrinfo(
     return getaddrinfo(node, service, &local_hints, res);
 }
 DYLD_INTERPOSE(my_getaddrinfo, getaddrinfo)
+
+static void my_freeaddrinfo(struct addrinfo *ai) {
+    if (ai == NULL) {
+        return;
+    }
+
+    struct v4mapped_addrinfo_tracking *found = NULL;
+    pthread_mutex_lock(&g_addrinfo_mutex);
+    struct v4mapped_addrinfo_tracking **link = &g_addrinfo_list;
+    while (*link != NULL) {
+        if ((*link)->head == ai) {
+            found = *link;
+            *link = found->next;
+            break;
+        }
+        link = &(*link)->next;
+    }
+    pthread_mutex_unlock(&g_addrinfo_mutex);
+
+    if (found != NULL) {
+        free(found->canonname);
+        free(found->addrs);
+        free(found->head);
+        free(found);
+        return;
+    }
+
+    freeaddrinfo(ai);
+}
+DYLD_INTERPOSE(my_freeaddrinfo, freeaddrinfo)
 
 static int encode_dns_qname(const char *dname, unsigned char *buf, int buf_cap, int *out_len) {
     if (dname == NULL || dname[0] == '\0' || buf_cap < 2) {

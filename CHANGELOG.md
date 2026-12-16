@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Improved game launch reliability across `GmacKit`, `GmacBridge`, `scripts/gmac_noipv6.c`, and the Electron desktop shell:
+  - Restored `NSAppSleepDisabled` in `WineGameMode.infoPlist` and repaired existing `EnableAppNap` registry overrides on background launcher webview helpers (`steamwebhelper.exe`, `EpicWebHelper.exe`, `SocialClubHelper.exe`, `Battle.net Helper.exe`) so macOS App Nap no longer throttles headless Wine launchers, services, or webviews during game startup.
+  - Closed the `AI_V4MAPPED` IPv6 resolution leak in `scripts/gmac_noipv6.c` by synthesizing IPv4-mapped `AF_INET6` `addrinfo` results from IPv4 lookups and cleaning them up in `my_freeaddrinfo`.
+  - Gated `SteamLauncher.waitForColdClientReady` on active `logs/console_log.txt` startup progress, awaited in-progress Steam startup sessions when Steam is already booting, added one clean recovery retry with `SteamLaunchError.clientStartupFailed` propagation when Steam fails to start, and extended chained-launcher graceful-exit waiting with stuck-launcher cleanup when no game process is active.
+  - Added per-bottle launch-preparation serialization (`Wine.withBottleLaunchLock`), coordinated `home.prewarm` and `home.launch` tracking in `GmacBridge`, waited for `wineserver` daemon exit plus serverless cleanup in `Wine.killBottleAndWait`, and probed host IPv6 reachability before cold bottle commands in `Wine.runWineWithBottle` and `Program.prepareLaunch`.
+  - Updated Electron launch status polling (`home.launcherStatus`, `Home.tsx`, and `bridge.ts`) to track Steam game executables and companion launchers via `steamAppId`, guard against duplicate per-bottle launch clicks, and extend launch timeouts to 240 seconds.
+
 ### Changed
 - Reduced runtime CPU, GPU compositor, wakeup, and battery overhead during gameplay without altering resolution, frame rate limits, or active launcher performance:
   - Paused live-status, launch-progress, and process-panel polling timers when the Gmac window is hidden or unfocused, and paused all descendant CSS animations under `html.window-inactive`.

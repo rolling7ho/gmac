@@ -184,6 +184,7 @@ export interface LauncherStatus {
   wineserverRunning?: boolean
   activeWineProcesses?: number
   programRunning?: boolean | null
+  chainedLauncherRunning?: boolean
 }
 
 export interface SpaceLiveStatus {
@@ -549,7 +550,8 @@ export interface GmacApi {
   launchHomeItem: (request: LaunchHomeItemRequest) => Promise<LaunchHomeItemResult>
   getLauncherStatus: (
     bottlePath?: string | null,
-    programName?: string | null
+    programName?: string | null,
+    steamAppId?: number | null
   ) => Promise<LauncherStatus>
   getLiveStatus: () => Promise<LiveStatusSummary>
   installEngine: () => Promise<{ installed: boolean }>

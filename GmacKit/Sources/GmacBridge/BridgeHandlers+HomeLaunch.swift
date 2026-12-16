@@ -22,6 +22,40 @@ import Foundation
 import GmacKit
 
 extension BridgeRouter {
+    static func homeLaunchKey(launchKind: String, params: [String: JSONValue]) throws -> String {
+        switch launchKind {
+        case "steam":
+            guard let appID = params["steamAppId"]?.intValue else {
+                throw BridgeError.invalidParams("Missing Steam app ID.")
+            }
+            return "steam:\(appID)"
+        case "program":
+            guard let programPath = params["programPath"]?.stringValue, !programPath.isEmpty else {
+                throw BridgeError.invalidParams("Missing executable path.")
+            }
+            return "program:\(programPath)"
+        default:
+            throw BridgeError.invalidParams("Unsupported launch kind: \(launchKind)")
+        }
+    }
+
+    @MainActor
+    func dispatchHomeLaunch(
+        requestID: Int,
+        launchKind: String,
+        params: [String: JSONValue],
+        bottle: Bottle
+    ) async throws -> JSONValue {
+        switch launchKind {
+        case "steam":
+            try await launchSteamHomeItem(requestID: requestID, params: params, bottle: bottle)
+        case "program":
+            try await launchProgramHomeItem(requestID: requestID, params: params, bottle: bottle)
+        default:
+            throw BridgeError.invalidParams("Unsupported launch kind: \(launchKind)")
+        }
+    }
+
     @MainActor
     func launchSteamHomeItem(requestID: Int, params: [String: JSONValue], bottle: Bottle) async throws -> JSONValue {
         guard let appID = params["steamAppId"]?.intValue else {
@@ -31,11 +65,14 @@ extension BridgeRouter {
         let steamGame = SteamLibrary.enumerate(bottleURL: bottle.url).first { $0.appId == appID }
         let primaryExe = steamGame.flatMap { SteamLibrary.executableURLs(under: $0.installURL).first }
         let savedSettings = primaryExe.flatMap { Program.persistedSettings(for: $0, bottleURL: bottle.url) }
-        let extraArgs = savedSettings?.arguments.split(separator: " ").map(String.init) ?? []
         var extraEnv = savedSettings?.environment ?? [:]
         if let locale = savedSettings?.locale, locale != .auto {
             extraEnv["LC_ALL"] = locale.rawValue
         }
+
+        let bottleKey = Self.canonicalBottlePath(bottle.url)
+        SteamLaunchTracker.shared.markLaunching(bottlePath: bottleKey, duration: 180)
+        defer { SteamLaunchTracker.shared.clearLaunching(bottlePath: bottleKey) }
 
         let steamHostPIDs = await SteamLauncher.hostSteamProcessIDs().steam
         let steamAlreadyUp = await SteamLauncher.isClientRunning(bottle: bottle, hostSteamPIDs: steamHostPIDs)
@@ -44,21 +81,47 @@ extension BridgeRouter {
             stage: steamAlreadyUp ? "launching_game" : "starting_steam",
             message: steamAlreadyUp ? "Launching game via Steam..." : "Starting Steam engine for game launch..."
         )
+        try await awaitSteamGameSpawn(SteamGameSpawnRequest(
+            requestID: requestID,
+            appID: appID,
+            bottle: bottle,
+            installURL: steamGame?.installURL,
+            steamAlreadyUp: steamAlreadyUp,
+            extraArgs: savedSettings?.arguments.split(separator: " ").map(String.init) ?? [],
+            extraEnv: extraEnv
+        ))
+        return .object(["launched": .bool(true)])
+    }
 
+    private struct SteamGameSpawnRequest {
+        let requestID: Int
+        let appID: Int
+        let bottle: Bottle
+        let installURL: URL?
+        let steamAlreadyUp: Bool
+        let extraArgs: [String]
+        let extraEnv: [String: String]
+    }
+
+    @MainActor
+    private func awaitSteamGameSpawn(_ spawn: SteamGameSpawnRequest) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             let gate = LaunchSpawnGate(continuation)
             do {
                 let launchTask = try SteamLauncher.launch(
-                    appId: appID,
-                    bottle: bottle,
-                    installURL: steamGame?.installURL,
-                    clientIsRunning: steamAlreadyUp,
-                    additionalArgs: extraArgs,
-                    additionalEnvironment: extraEnv,
+                    appId: spawn.appID,
+                    bottle: spawn.bottle,
+                    installURL: spawn.installURL,
+                    clientIsRunning: spawn.steamAlreadyUp,
+                    additionalArgs: spawn.extraArgs,
+                    additionalEnvironment: spawn.extraEnv,
                     onOutput: { output in
                         if case .started = output {
                             gate.resume(.success(()))
                         }
+                    },
+                    onStage: { stage, message in
+                        self.emitLaunchProgress(requestID: spawn.requestID, stage: stage, message: message)
                     }
                 )
                 Task { @MainActor in
@@ -73,7 +136,6 @@ extension BridgeRouter {
                 gate.resume(.failure(error))
             }
         }
-        return .object(["launched": .bool(true)])
     }
 
     @MainActor
@@ -164,61 +226,6 @@ extension BridgeRouter {
     }
 
     @MainActor
-    func launcherStatus(params: [String: JSONValue]) async -> JSONValue {
-        let bottlePath = params["bottlePath"]?.stringValue
-        let programName = params["programName"]?.stringValue
-        let canonicalBottle = bottlePath.flatMap {
-            $0.isEmpty ? nil : Self.canonicalBottlePath(URL(filePath: $0))
-        }
-        let bottleURL = canonicalBottle.map { URL(filePath: $0) }
-
-        let hostProcesses = await SteamLauncher.hostSteamProcessIDs()
-        let steamPIDs = hostProcesses.steam
-        let webHelperPIDs = hostProcesses.webHelper
-        let steamWindowPIDs = visibleWindowOwnerPIDs(matching: steamPIDs.union(webHelperPIDs))
-        let steamUiReady = !webHelperPIDs.isEmpty && !steamWindowPIDs.isEmpty
-        let wineserverRunning = bottleURL.map {
-            HostProcessInspector.hasRunningWineserver(inBottleAt: $0) == true
-        } ?? HostProcessInspector.hasRunningWineserver()
-        let activeWineProcesses = HostProcessInspector.runningWineExeCount(inBottleAt: bottleURL)
-        let programRunning = programName.flatMap { name -> Bool? in
-            guard !name.isEmpty else { return nil }
-            return HostProcessInspector.isProcessRunning(imageName: name, inBottleAt: bottleURL) ?? false
-        }
-
-        let tracker = SteamLaunchTracker.shared
-        let wasLaunching = if let canonicalBottle {
-            tracker.isLaunching(bottlePath: canonicalBottle)
-        } else {
-            tracker.isAnyLaunching()
-        }
-
-        if steamUiReady, wasLaunching {
-            if let canonicalBottle {
-                tracker.clearLaunching(bottlePath: canonicalBottle)
-            } else {
-                tracker.clearAllLaunching()
-            }
-            activateRunningSteamWindows(steamPIDs: steamPIDs, webHelperPIDs: webHelperPIDs)
-        }
-
-        let isLaunching = if let canonicalBottle {
-            tracker.isLaunching(bottlePath: canonicalBottle)
-        } else {
-            tracker.isAnyLaunching()
-        }
-
-        return .object([
-            "steamRunning": .bool(!steamPIDs.isEmpty),
-            "steamUiReady": .bool(steamUiReady),
-            "steamLaunching": .bool(isLaunching),
-            "wineserverRunning": .bool(wineserverRunning),
-            "activeWineProcesses": .int(activeWineProcesses),
-            "programRunning": programRunning.map { .bool($0) } ?? .null
-        ])
-    }
-
-    @MainActor
     private func startProgramUntilSpawned(program: Program, args: [String], bottle: Bottle) async throws {
         let env = program.generateEnvironment()
         let plan = LaunchResolver.plan(programURL: program.url, userOverrides: program.settings.overrides)
@@ -249,76 +256,6 @@ extension BridgeRouter {
                 } catch {
                     gate.resume(.failure(error))
                 }
-            }
-        }
-    }
-
-    func visibleWindowOwnerPIDs(matching targetPIDs: Set<pid_t>) -> [pid_t] {
-        Self.visibleWindowOwnerPIDs(matching: targetPIDs)
-    }
-
-    nonisolated static func visibleWindowOwnerPIDs(matching targetPIDs: Set<pid_t>) -> [pid_t] {
-        guard !targetPIDs.isEmpty,
-              let list = CGWindowListCopyWindowInfo(
-                  [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
-              ) as? [[String: Any]]
-        else {
-            return []
-        }
-
-        var maxAreaByPID: [pid_t: Double] = [:]
-        for window in list {
-            guard (window[kCGWindowLayer as String] as? Int ?? 0) == 0,
-                  let pidValue = window[kCGWindowOwnerPID as String] as? NSNumber,
-                  let bounds = window[kCGWindowBounds as String] as? [String: Any],
-                  let width = (bounds["Width"] as? NSNumber)?.doubleValue,
-                  let height = (bounds["Height"] as? NSNumber)?.doubleValue,
-                  width >= 200,
-                  height >= 100
-            else {
-                continue
-            }
-            let pid = pid_t(pidValue.int32Value)
-            guard targetPIDs.contains(pid) else { continue }
-            let area = width * height
-            maxAreaByPID[pid] = max(maxAreaByPID[pid] ?? 0, area)
-        }
-
-        return maxAreaByPID
-            .sorted { $0.value > $1.value }
-            .map(\.key)
-    }
-
-    @MainActor
-    func activateRunningSteamWindows(steamPIDs: Set<Int32>, webHelperPIDs: Set<Int32>) {
-        let knownPIDs = steamPIDs.union(webHelperPIDs)
-        let visiblePIDs = visibleWindowOwnerPIDs(matching: knownPIDs)
-        if !visiblePIDs.isEmpty {
-            for pid in visiblePIDs {
-                if let app = NSRunningApplication(processIdentifier: pid) {
-                    app.activate(options: [.activateAllWindows])
-                }
-            }
-            return
-        }
-
-        let wineRoot = GmacWineInstaller.libraryFolder.path(percentEncoded: false)
-        var candidates: [NSRunningApplication] = []
-        for pid in knownPIDs {
-            if let app = NSRunningApplication(processIdentifier: pid) {
-                candidates.append(app)
-            }
-        }
-        for app in NSWorkspace.shared.runningApplications {
-            if let path = app.executableURL?.path(percentEncoded: false), path.hasPrefix(wineRoot) {
-                candidates.append(app)
-            }
-        }
-
-        var seen = Set<pid_t>()
-        for app in candidates where seen.insert(app.processIdentifier).inserted {
-            if app.activationPolicy == .regular {
-                app.activate(options: [.activateAllWindows])
             }
         }
     }

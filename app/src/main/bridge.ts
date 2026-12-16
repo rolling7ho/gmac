@@ -14,7 +14,7 @@ interface PendingRequest {
 }
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 25_000
-const LONG_REQUEST_TIMEOUT_MS = 180_000
+const LONG_REQUEST_TIMEOUT_MS = 240_000
 export const LONG_RUNNING_METHODS = new Set([
   'home.launch',
   'bottles.killBottle',

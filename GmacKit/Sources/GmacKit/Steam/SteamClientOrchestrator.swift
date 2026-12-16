@@ -259,9 +259,38 @@ public final class SteamClientOrchestrator: ObservableObject {
         if Self.shouldApplyLauncherFixes(settings: bottle.settings) {
             driver.applyLauncherFixes()
         }
+        let steamRoot = steamExe.deletingLastPathComponent()
+        let usesRealWineDriver = driver is WineSteamClientDriver
+            && FileManager.default.fileExists(atPath: steamExe.path(percentEncoded: false))
+        let consoleOffset = usesRealWineDriver ? SteamLauncher.consoleLogLength(steamRoot: steamRoot) : 0
         driver.startClient(steamExe: steamExe)
 
         if await clientWatch.waitForAny(of: ["steam.exe"], timeout: timing.clientReadyTimeout) {
+            if usesRealWineDriver {
+                _ = await SteamLauncher.waitForColdClientReady(
+                    hasSteamProcess: { [weak self] in
+                        await self?.clientIsUp() == true
+                    },
+                    hasWebHelperProcess: { [bottleURL = bottle.url] in
+                        HostProcessInspector.isProcessRunning(
+                            imageName: "steamwebhelper.exe",
+                            inBottleAt: bottleURL,
+                            maxAge: 0
+                        ) == true
+                    },
+                    hasStartupCompleted: {
+                        SteamLauncher.hasConsoleLogStartupCompleted(
+                            steamRoot: steamRoot, afterOffset: consoleOffset
+                        )
+                    },
+                    hasConsoleLogActivity: {
+                        SteamLauncher.consoleLogStartupState(
+                            steamRoot: steamRoot, afterOffset: consoleOffset
+                        ) != .inactive
+                    },
+                    timeout: .seconds(max(Int64(timing.clientReadyTimeout), 1))
+                )
+            }
             driver.clientDidBecomeReady()
             return
         }
