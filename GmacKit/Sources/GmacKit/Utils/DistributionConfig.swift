@@ -41,9 +41,9 @@ public enum DistributionConfig {
     /// Published on this fork's releases; its version, release tag and the
     /// archive's SHA-256.
     public static let gamingRuntime = (
-        version: SemanticVersion(4, 6, 12),
-        tag: "4.6.12-gaming.1",
-        sha256: "c921be15b98fcb63cf9ef2a1b0f4c1eb5da161fcccf2b5267ec5bec6df785088"
+        version: SemanticVersion(4, 6, 13),
+        tag: "4.6.13-gaming.1",
+        sha256: "e5f0831c771dde9e456d2ddff577aceb488ff5f49562101457456dc80d227aa2"
     )
 
     /// Where this edition's engine releases live.

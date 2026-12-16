@@ -71,7 +71,7 @@ cd app && npm install && cd ..
 app/scripts/install-local.sh
 ```
 
-The script compiles `GmacBridge` and `GmacCmd` in Release configuration, builds the Electron bundle, packages `/Applications/Gmac.app`, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.79 MiB for `v4.6.12-gaming.1`).
+The script compiles `GmacBridge` and `GmacCmd` in Release configuration, builds the Electron bundle, packages `/Applications/Gmac.app`, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.86 MiB for `v4.6.13-gaming.1`).
 
 ### Migrating from Vodka or Whisky
 
@@ -109,7 +109,7 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## License and credits
 
-Gmac is free software under the [GNU GPL v3](LICENSE). Wine is licensed under the LGPL. Apple D3DMetal is proprietary to Apple and is not included; Gmac installs it only from a user-supplied Game Porting Toolkit disk image.
+Gmac is free software under the [GNU GPL v3](LICENSE). Wine, DXMT, and Winetricks are licensed under the GNU LGPL v2.1 or later. Apple D3DMetal is proprietary to Apple and is not included; Gmac installs it only from a user-supplied Game Porting Toolkit disk image.
 
 Gmac builds on the work of:
 

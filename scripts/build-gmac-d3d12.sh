@@ -49,6 +49,11 @@ mkdir -p "$OUT/x64" "$OUT/x32" "$OUT/unix"
 cp "$DXMT"/install-gmac64/system32/{d3d12,dxgi,nvngx,nvapi64}.dll "$DXMT/install-gmac64/x86_64-windows/gmacmetal.dll" "$OUT/x64/"
 cp "$DXMT"/install-gmac32/syswow64/{d3d12,dxgi}.dll "$DXMT/install-gmac32/i386-windows/gmacmetal.dll" "$OUT/x32/"
 cp "$DXMT/install-gmac64/x86_64-unix/gmacmetal.so" "$OUT/unix/"
+for notice in LICENSE COPYING.LIB; do
+    if [ -f "$DXMT/$notice" ]; then
+        cp "$DXMT/$notice" "$OUT/$notice"
+    fi
+done
 # Record the DXMT source commit when building from a Git checkout.
 if git -C "$DXMT" rev-parse --git-dir >/dev/null 2>&1; then
     DXMT_REF="$(git -C "$DXMT" rev-parse --short HEAD)"

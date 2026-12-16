@@ -210,8 +210,8 @@ export async function checkUpdatesAndBroadcast(): Promise<UpdateCheckResult> {
       appReleaseTitle: null,
       appReleaseUrl: null,
       engineUpdateAvailable: false,
-      currentEngineVersion: '4.6.12',
-      latestEngineVersion: '4.6.12'
+      currentEngineVersion: '4.6.13',
+      latestEngineVersion: '4.6.13'
     }
   }
 

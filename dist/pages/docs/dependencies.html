@@ -70,7 +70,7 @@
   <aside class="doc-toc" aria-label="On this page">
     <p class="toc-title">On this page</p>
     <ul class="toc-list">
-      <li class="toc-item toc-l2"><a href="#active-gaming-runtime-v4612-gaming1">Active gaming runtime (v4.6.12-gaming.1)</a></li>
+      <li class="toc-item toc-l2"><a href="#active-gaming-runtime-v4613-gaming1">Active gaming runtime (v4.6.13-gaming.1)</a></li>
       <li class="toc-item toc-l3"><a href="#runtime-selection-logic">Runtime selection logic</a></li>
       <li class="toc-item toc-l3"><a href="#source-and-bundled-translation-layers">Source and bundled translation layers</a></li>
       <li class="toc-item toc-l2"><a href="#user-supplied-apple-d3dmetal-game-porting-toolkit">User-supplied Apple D3DMetal (Game Porting Toolkit)</a></li>
@@ -86,7 +86,7 @@
     <div class="doc-body">
 <p>Gmac builds its native macOS application from this repository, downloads a pinned Wine gaming runtime (<code>Libraries.tar.gz</code>) during setup, optionally embeds a custom DirectX 12 bridge (<code>gmacmetal</code>), and consumes user-supplied Apple D3DMetal from Game Porting Toolkit. This document records the pinned versions, source repositories, SHA-256 digests, and update cadence so builds remain reproducible.</p>
 <p>See <a href="release-workflow.html"><code>ReleaseWorkflow.md</code></a> for the release and runtime publication procedures, and <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/.github/workflows/RuntimeTrack.yml"><code>.github/workflows/RuntimeTrack.yml</code></a> for automated upstream drift tracking.</p>
-<h2 id="active-gaming-runtime-v4612-gaming1">Active gaming runtime (<code>v4.6.12-gaming.1</code>)</h2>
+<h2 id="active-gaming-runtime-v4613-gaming1">Active gaming runtime (<code>v4.6.13-gaming.1</code>)</h2>
 <p>The application pins <code>DistributionConfig.gamingRuntime</code> in <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift"><code>GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift</code></a>:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -97,29 +97,29 @@
 </thead>
 <tbody><tr>
 <td><strong>Version</strong></td>
-<td><code>4.6.12</code></td>
+<td><code>4.6.13</code></td>
 </tr>
 <tr>
 <td><strong>Release tag</strong></td>
-<td><code>v4.6.12-gaming.1</code></td>
+<td><code>v4.6.13-gaming.1</code></td>
 </tr>
 <tr>
 <td><strong>Download URL</strong></td>
-<td><code>https://github.com/rolling7ho/gmac/releases/download/v4.6.12-gaming.1/Libraries.tar.gz</code></td>
+<td><code>https://github.com/rolling7ho/gmac/releases/download/v4.6.13-gaming.1/Libraries.tar.gz</code></td>
 </tr>
 <tr>
 <td><strong>Asset size</strong></td>
-<td><code>458.79 MiB</code></td>
+<td><code>458.86 MiB</code></td>
 </tr>
 <tr>
 <td><strong>SHA-256</strong></td>
-<td><code>c921be15b98fcb63cf9ef2a1b0f4c1eb5da161fcccf2b5267ec5bec6df785088</code></td>
+<td><code>e5f0831c771dde9e456d2ddff577aceb488ff5f49562101457456dc80d227aa2</code></td>
 </tr>
 </tbody></table></div>
 <h3 id="runtime-selection-logic">Runtime selection logic</h3>
-<p>At setup and update time (<code>GmacWineInstaller.shouldUpdateGmacWine()</code>), Gmac fetches <code>DistributionConfig.versionPlistURL</code> (<code>https://frankea.github.io/Whisky/WhiskyWineVersion.plist</code>). When the legacy channel version (<code>3.1.1</code>) is older than <code>DistributionConfig.gamingRuntime.version</code> (<code>4.6.12</code>), Gmac downloads <code>DistributionConfig.gamingRuntimeURL</code> instead and verifies the archive against <code>DistributionConfig.gamingRuntime.sha256</code> before extraction. The installer fails closed on any SHA-256 mismatch.</p>
+<p>At setup and update time (<code>GmacWineInstaller.shouldUpdateGmacWine()</code>), Gmac fetches <code>DistributionConfig.versionPlistURL</code> (<code>https://frankea.github.io/Whisky/WhiskyWineVersion.plist</code>). When the legacy channel version (<code>3.1.1</code>) is older than <code>DistributionConfig.gamingRuntime.version</code> (<code>4.6.13</code>), Gmac downloads <code>DistributionConfig.gamingRuntimeURL</code> instead and verifies the archive against <code>DistributionConfig.gamingRuntime.sha256</code> before extraction. The installer fails closed on any SHA-256 mismatch.</p>
 <h3 id="source-and-bundled-translation-layers">Source and bundled translation layers</h3>
-<p><code>v4.6.12-gaming.1</code> is built from the <code>winecx-gptk</code> lane (CrossOver 26 changes on Wine 11.16) using <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/runtime/local-build.rb"><code>runtime/local-build.rb</code></a> with <code>MACOSX_DEPLOYMENT_TARGET=15.0</code> and <code>HAVE_PIPE2</code> left undefined so the Mac display driver (<code>winemac.so</code>) runs on macOS 15 and macOS 26 as well as newer releases.</p>
+<p><code>v4.6.13-gaming.1</code> is built from the <code>winecx-gptk</code> lane (CrossOver 26 changes on Wine 11.16) using <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/runtime/local-build.rb"><code>runtime/local-build.rb</code></a> with <code>MACOSX_DEPLOYMENT_TARGET=15.0</code> and <code>HAVE_PIPE2</code> left undefined so the Mac display driver (<code>winemac.so</code>) runs on macOS 15 and macOS 26 as well as newer releases.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -137,9 +137,9 @@
 </tr>
 <tr>
 <td><strong>DXMT</strong></td>
-<td><code>0.80</code></td>
+<td><code>0.81</code></td>
 <td><a href="https://github.com/3Shain/dxmt/releases">3Shain/dxmt</a></td>
-<td>Direct3D 11 and 10 to Metal. Last MIT-licensed release (<code>v1.0</code> and later are LGPL; moving past <code>0.80</code> requires an explicit relicensing decision). Native <code>d3d11.dll</code>, <code>dxgi.dll</code>, and <code>d3d10core.dll</code> reside in <code>Libraries/DXMT/{x64,x32}</code> for per-bottle deployment, while builtin <code>winemetal.dll</code> and <code>winemetal.so</code> reside in the Wine library tree.</td>
+<td>Direct3D 11 and 10 to Metal. Licensed under GNU LGPL v2.1 or later starting at <code>v0.81</code>, which is compatible with Gmac under GNU GPL v3 or later and matches Wine and Winetricks. Native <code>d3d11.dll</code>, <code>dxgi.dll</code>, and <code>d3d10core.dll</code> plus <code>LICENSE</code> and <code>COPYING.LIB</code> reside in <code>Libraries/DXMT/</code>, while builtin <code>winemetal.dll</code> and <code>winemetal.so</code> reside in the Wine library tree. Corresponding Source is published at <a href="https://github.com/3Shain/dxmt/releases/tag/v0.81">3Shain/dxmt v0.81</a>.</td>
 </tr>
 <tr>
 <td><strong>DXVK (macOS)</strong></td>
@@ -164,8 +164,8 @@
 <p>Apple D3DMetal is proprietary software owned by Apple and is never bundled in <code>Libraries.tar.gz</code> or committed to this repository. Users obtain the Game Porting Toolkit disk image directly from <a href="https://developer.apple.com/games/game-porting-toolkit/">Apple Developer</a> and import it through <strong>Gmac Settings › Graphics</strong> or the PC <strong>Graphics</strong> picker.</p>
 <p><code>GPTKImporter</code> verifies Apple&#39;s code signature on every binary and checks that <code>external/</code> contains no unsealed items, stores the payload outside <code>Libraries/</code> so it persists across runtime updates, and deploys it into <code>Libraries/Wine/lib/</code> only when the installed Wine runtime is GPTK-capable. When D3DMetal is not deployed, <code>GraphicsBackendResolver</code> selects <strong>DXMT</strong> (or <strong>DXVK</strong> if DXMT is unavailable) for Automatic bottles.</p>
 <h2 id="optional-gmac-directx-12-layer-gmacd3d12">Optional Gmac DirectX 12 layer (<code>GmacD3D12</code>)</h2>
-<p>Gmac includes support for a separate DirectX 12 to Metal bridge (<code>gmacmetal</code>) built from <a href="https://github.com/rolling7ho/dxmt">rolling7ho/dxmt</a> (<code>teardown</code> branch). Because its unix-call bridge uses the <code>gmacmetal</code> name instead of <code>winemetal</code>, it sits beside the runtime&#39;s DirectX 11 DXMT payload without interfering with it.</p>
-<p><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/build-gmac-d3d12.sh"><code>scripts/build-gmac-d3d12.sh</code></a> cross-compiles the 64-bit and 32-bit DLLs and unixlib from a sibling <code>../dxmt</code> checkout (or <code>$GMAC_DXMT_DIR</code>) and stages them into <code>build/gmac-d3d12/</code>. <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/app/scripts/install-local.sh"><code>app/scripts/install-local.sh</code></a> embeds <code>build/gmac-d3d12/</code> into <code>Gmac.app/Contents/Resources/GmacD3D12/</code> when present.</p>
+<p>Gmac includes support for a separate DirectX 12 to Metal bridge (<code>gmacmetal</code>) built from <a href="https://github.com/rolling7ho/dxmt">rolling7ho/dxmt</a> (<code>teardown</code> branch, licensed under GNU LGPL v2.1 or later). Because its unix-call bridge uses the <code>gmacmetal</code> name instead of <code>winemetal</code>, it sits beside the runtime&#39;s DirectX 11 DXMT payload without interfering with it.</p>
+<p><a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/build-gmac-d3d12.sh"><code>scripts/build-gmac-d3d12.sh</code></a> cross-compiles the 64-bit and 32-bit DLLs and unixlib from a sibling <code>../dxmt</code> checkout (or <code>$GMAC_DXMT_DIR</code>) and stages them alongside <code>LICENSE</code>, <code>COPYING.LIB</code>, and <code>SOURCE</code> into <code>build/gmac-d3d12/</code>. <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/app/scripts/install-local.sh"><code>app/scripts/install-local.sh</code></a> embeds <code>build/gmac-d3d12/</code> into <code>Gmac.app/Contents/Resources/GmacD3D12/</code> when present.</p>
 <h2 id="bundled-inside-the-application">Bundled inside the application</h2>
 <p>Several tools ship directly inside <code>Gmac.app/Contents/Resources/</code> rather than inside <code>Libraries.tar.gz</code>, so updates reach users through normal application releases without a runtime download.</p>
 <div class="table-wrap"><table>
@@ -215,7 +215,7 @@
 <li><a href="https://github.com/swiftlang/swift-docc-plugin">swift-docc-plugin</a>: DocC documentation generation for <code>GmacKit</code>.</li>
 </ul>
 <h2 id="legacy-channel-v311-and-archive-integrity">Legacy channel (<code>v3.1.1</code>) and archive integrity</h2>
-<p>Prior to the custom <code>rolling7ho/winecx</code> gaming runtime, the upstream fork channel published <code>Libraries.tar.gz</code> assemblies via <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/assemble-runtime.sh"><code>scripts/assemble-runtime.sh</code></a> and <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/dist/pages/WhiskyWineVersion.plist"><code>dist/pages/WhiskyWineVersion.plist</code></a>. <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/.github/workflows/RuntimeTrack.yml"><code>.github/workflows/RuntimeTrack.yml</code></a> continues to track upstream Wine (<code>Gcenx/macOS_Wine_builds</code> <code>11.0_1</code>), DXVK (<code>Gcenx/DXVK-macOS</code> <code>v1.10.3-20230507-repack</code>), and DXMT (<code>3Shain/dxmt</code> <code>v0.80</code>) weekly.</p>
+<p>Prior to the custom <code>rolling7ho/winecx</code> gaming runtime, the upstream fork channel published <code>Libraries.tar.gz</code> assemblies via <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/scripts/assemble-runtime.sh"><code>scripts/assemble-runtime.sh</code></a> and <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/dist/pages/WhiskyWineVersion.plist"><code>dist/pages/WhiskyWineVersion.plist</code></a>. <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/.github/workflows/RuntimeTrack.yml"><code>.github/workflows/RuntimeTrack.yml</code></a> continues to track upstream Wine (<code>Gcenx/macOS_Wine_builds</code> <code>11.0_1</code>), DXVK (<code>Gcenx/DXVK-macOS</code> <code>v1.10.3-20230507-repack</code>), and DXMT (<code>3Shain/dxmt</code> <code>v0.81</code>) weekly.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -224,6 +224,10 @@
 </tr>
 </thead>
 <tbody><tr>
+<td><code>Libraries.tar.gz</code> (<code>v4.6.13-gaming.1</code>)</td>
+<td><code>e5f0831c771dde9e456d2ddff577aceb488ff5f49562101457456dc80d227aa2</code></td>
+</tr>
+<tr>
 <td><code>Libraries.tar.gz</code> (<code>v4.6.12-gaming.1</code>)</td>
 <td><code>c921be15b98fcb63cf9ef2a1b0f4c1eb5da161fcccf2b5267ec5bec6df785088</code></td>
 </tr>
@@ -323,30 +327,30 @@ Gmac builds its native macOS application from this repository, downloads a pinne
 
 See [`ReleaseWorkflow.md`](ReleaseWorkflow.md) for the release and runtime publication procedures, and [`.github/workflows/RuntimeTrack.yml`](../.github/workflows/RuntimeTrack.yml) for automated upstream drift tracking.
 
-## Active gaming runtime (`v4.6.12-gaming.1`)
+## Active gaming runtime (`v4.6.13-gaming.1`)
 
 The application pins `DistributionConfig.gamingRuntime` in [`GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift`](../GmacKit/Sources/GmacKit/Utils/DistributionConfig.swift):
 
 | Field | Value |
 |---|---|
-| **Version** | `4.6.12` |
-| **Release tag** | `v4.6.12-gaming.1` |
-| **Download URL** | `https://github.com/rolling7ho/gmac/releases/download/v4.6.12-gaming.1/Libraries.tar.gz` |
-| **Asset size** | `458.79 MiB` |
-| **SHA-256** | `c921be15b98fcb63cf9ef2a1b0f4c1eb5da161fcccf2b5267ec5bec6df785088` |
+| **Version** | `4.6.13` |
+| **Release tag** | `v4.6.13-gaming.1` |
+| **Download URL** | `https://github.com/rolling7ho/gmac/releases/download/v4.6.13-gaming.1/Libraries.tar.gz` |
+| **Asset size** | `458.86 MiB` |
+| **SHA-256** | `e5f0831c771dde9e456d2ddff577aceb488ff5f49562101457456dc80d227aa2` |
 
 ### Runtime selection logic
 
-At setup and update time (`GmacWineInstaller.shouldUpdateGmacWine()`), Gmac fetches `DistributionConfig.versionPlistURL` (`https://frankea.github.io/Whisky/WhiskyWineVersion.plist`). When the legacy channel version (`3.1.1`) is older than `DistributionConfig.gamingRuntime.version` (`4.6.12`), Gmac downloads `DistributionConfig.gamingRuntimeURL` instead and verifies the archive against `DistributionConfig.gamingRuntime.sha256` before extraction. The installer fails closed on any SHA-256 mismatch.
+At setup and update time (`GmacWineInstaller.shouldUpdateGmacWine()`), Gmac fetches `DistributionConfig.versionPlistURL` (`https://frankea.github.io/Whisky/WhiskyWineVersion.plist`). When the legacy channel version (`3.1.1`) is older than `DistributionConfig.gamingRuntime.version` (`4.6.13`), Gmac downloads `DistributionConfig.gamingRuntimeURL` instead and verifies the archive against `DistributionConfig.gamingRuntime.sha256` before extraction. The installer fails closed on any SHA-256 mismatch.
 
 ### Source and bundled translation layers
 
-`v4.6.12-gaming.1` is built from the `winecx-gptk` lane (CrossOver 26 changes on Wine 11.16) using [`runtime/local-build.rb`](../runtime/local-build.rb) with `MACOSX_DEPLOYMENT_TARGET=15.0` and `HAVE_PIPE2` left undefined so the Mac display driver (`winemac.so`) runs on macOS 15 and macOS 26 as well as newer releases.
+`v4.6.13-gaming.1` is built from the `winecx-gptk` lane (CrossOver 26 changes on Wine 11.16) using [`runtime/local-build.rb`](../runtime/local-build.rb) with `MACOSX_DEPLOYMENT_TARGET=15.0` and `HAVE_PIPE2` left undefined so the Mac display driver (`winemac.so`) runs on macOS 15 and macOS 26 as well as newer releases.
 
 | Component | Version or commit | Source | Notes |
 |---|---|---|---|
 | **Wine / CrossOver (`winecx`)** | `cea5139d87afca768e1d77d8f263492ae45172a3` | [rolling7ho/winecx](https://github.com/rolling7ho/winecx) (`d3dmetal-errno` branch) | Wine 11.16 with CrossOver 26 changes, the Retina fix for hosted Metal layers, Steam Dock/menu/fullscreen fixes, and the `ntdll` `errno` stack fix for D3DMetal 4 worker threads. |
-| **DXMT** | `0.80` | [3Shain/dxmt](https://github.com/3Shain/dxmt/releases) | Direct3D 11 and 10 to Metal. Last MIT-licensed release (`v1.0` and later are LGPL; moving past `0.80` requires an explicit relicensing decision). Native `d3d11.dll`, `dxgi.dll`, and `d3d10core.dll` reside in `Libraries/DXMT/{x64,x32}` for per-bottle deployment, while builtin `winemetal.dll` and `winemetal.so` reside in the Wine library tree. |
+| **DXMT** | `0.81` | [3Shain/dxmt](https://github.com/3Shain/dxmt/releases) | Direct3D 11 and 10 to Metal. Licensed under GNU LGPL v2.1 or later starting at `v0.81`, which is compatible with Gmac under GNU GPL v3 or later and matches Wine and Winetricks. Native `d3d11.dll`, `dxgi.dll`, and `d3d10core.dll` plus `LICENSE` and `COPYING.LIB` reside in `Libraries/DXMT/`, while builtin `winemetal.dll` and `winemetal.so` reside in the Wine library tree. Corresponding Source is published at [3Shain/dxmt v0.81](https://github.com/3Shain/dxmt/releases/tag/v0.81). |
 | **DXVK (macOS)** | `1.10.3` | [Gcenx/DXVK-macOS](https://github.com/Gcenx/DXVK-macOS/releases) | Frozen at `1.10.x` by design. DXVK `2.x` requires Vulkan 1.3 features that MoltenVK and macOS do not expose. |
 | **MoltenVK** | Bundled in the runtime lane | [KhronosGroup/MoltenVK](https://github.com/KhronosGroup/MoltenVK/releases) | Vulkan to Metal translation underpinning the DXVK path. |
 | **msync** | Included in `winecx` | [marzent/wine-msync](https://github.com/marzent/wine-msync) | Mach-based synchronization patch integrated into the Wine build. |
@@ -359,9 +363,9 @@ Apple D3DMetal is proprietary software owned by Apple and is never bundled in `L
 
 ## Optional Gmac DirectX 12 layer (`GmacD3D12`)
 
-Gmac includes support for a separate DirectX 12 to Metal bridge (`gmacmetal`) built from [rolling7ho/dxmt](https://github.com/rolling7ho/dxmt) (`teardown` branch). Because its unix-call bridge uses the `gmacmetal` name instead of `winemetal`, it sits beside the runtime's DirectX 11 DXMT payload without interfering with it.
+Gmac includes support for a separate DirectX 12 to Metal bridge (`gmacmetal`) built from [rolling7ho/dxmt](https://github.com/rolling7ho/dxmt) (`teardown` branch, licensed under GNU LGPL v2.1 or later). Because its unix-call bridge uses the `gmacmetal` name instead of `winemetal`, it sits beside the runtime's DirectX 11 DXMT payload without interfering with it.
 
-[`scripts/build-gmac-d3d12.sh`](../scripts/build-gmac-d3d12.sh) cross-compiles the 64-bit and 32-bit DLLs and unixlib from a sibling `../dxmt` checkout (or `$GMAC_DXMT_DIR`) and stages them into `build/gmac-d3d12/`. [`app/scripts/install-local.sh`](../app/scripts/install-local.sh) embeds `build/gmac-d3d12/` into `Gmac.app/Contents/Resources/GmacD3D12/` when present.
+[`scripts/build-gmac-d3d12.sh`](../scripts/build-gmac-d3d12.sh) cross-compiles the 64-bit and 32-bit DLLs and unixlib from a sibling `../dxmt` checkout (or `$GMAC_DXMT_DIR`) and stages them alongside `LICENSE`, `COPYING.LIB`, and `SOURCE` into `build/gmac-d3d12/`. [`app/scripts/install-local.sh`](../app/scripts/install-local.sh) embeds `build/gmac-d3d12/` into `Gmac.app/Contents/Resources/GmacD3D12/` when present.
 
 ## Bundled inside the application
 
@@ -383,10 +387,11 @@ Swift Package Manager dependencies declared in `GmacKit/Package.swift`:
 
 ## Legacy channel (`v3.1.1`) and archive integrity
 
-Prior to the custom `rolling7ho/winecx` gaming runtime, the upstream fork channel published `Libraries.tar.gz` assemblies via [`scripts/assemble-runtime.sh`](../scripts/assemble-runtime.sh) and [`dist/pages/WhiskyWineVersion.plist`](../dist/pages/WhiskyWineVersion.plist). [`.github/workflows/RuntimeTrack.yml`](../.github/workflows/RuntimeTrack.yml) continues to track upstream Wine (`Gcenx/macOS_Wine_builds` `11.0_1`), DXVK (`Gcenx/DXVK-macOS` `v1.10.3-20230507-repack`), and DXMT (`3Shain/dxmt` `v0.80`) weekly.
+Prior to the custom `rolling7ho/winecx` gaming runtime, the upstream fork channel published `Libraries.tar.gz` assemblies via [`scripts/assemble-runtime.sh`](../scripts/assemble-runtime.sh) and [`dist/pages/WhiskyWineVersion.plist`](../dist/pages/WhiskyWineVersion.plist). [`.github/workflows/RuntimeTrack.yml`](../.github/workflows/RuntimeTrack.yml) continues to track upstream Wine (`Gcenx/macOS_Wine_builds` `11.0_1`), DXVK (`Gcenx/DXVK-macOS` `v1.10.3-20230507-repack`), and DXMT (`3Shain/dxmt` `v0.81`) weekly.
 
 | Artifact | SHA-256 |
 |---|---|
+| `Libraries.tar.gz` (`v4.6.13-gaming.1`) | `e5f0831c771dde9e456d2ddff577aceb488ff5f49562101457456dc80d227aa2` |
 | `Libraries.tar.gz` (`v4.6.12-gaming.1`) | `c921be15b98fcb63cf9ef2a1b0f4c1eb5da161fcccf2b5267ec5bec6df785088` |
 | `Libraries.tar.gz` (`v3.1.1`) | `01f3a1b43b98065fe20c529c1023b61dd79a6d2ad93bba6040865f646481ccf3` |
 | `Libraries.tar.gz` (`v3.1.0`) | `86e2d54a60736f27e6ce82cacf2a91e500c20f6d32ae959a16afd912e6b03096` |

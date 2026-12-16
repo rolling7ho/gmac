@@ -29,11 +29,12 @@ env:
   WINE_PINNED: "11.0_1"
   DXVK_REPO: Gcenx/DXVK-macOS
   DXVK_PINNED: v1.10.3-20230507-repack
-  # v0.80 is the last MIT-licensed DXMT release (v1.0+ is LGPL); bundled since
-  # runtime v3.1.0. Bumping past it is a deliberate relicensing decision — see
-  # docs/DEPENDENCIES.md — not a routine drift fix.
+  # DXMT moved from MIT (v0.80) to GNU LGPL v2.1 or later in v0.81. Gmac adopts
+  # LGPL-2.1-or-later DXMT (compatible with Gmac's GPL-3.0-or-later license),
+  # matching Wine and Winetricks. Runtime bundles must include DXMT LICENSE and
+  # COPYING.LIB and link Corresponding Source. See docs/DEPENDENCIES.md.
   DXMT_REPO: 3Shain/dxmt
-  DXMT_PINNED: v0.80
+  DXMT_PINNED: v0.81
 
 jobs:
   track:
