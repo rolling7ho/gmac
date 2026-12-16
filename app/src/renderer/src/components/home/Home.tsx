@@ -1272,27 +1272,6 @@ export function Home({ onOpenOnboarding }: HomeProps) {
       <a href="#main-content" className="skip-to-content">
         Skip to content
       </a>
-      <button
-        type="button"
-        onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
-        aria-label={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
-        aria-expanded={!isSidebarCollapsed}
-        title={isSidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'}
-        style={{
-          transform: `translate3d(${toggleX}px, 0, 0)`,
-          willChange: isResizing ? 'auto' : 'transform',
-          transition: isResizing
-            ? 'none'
-            : `transform ${toggleTiming}, background-color 150ms, color 150ms`
-        }}
-        className={`app-no-drag group fixed top-[8px] left-0 z-30 inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-[var(--r-xs)] text-[var(--muted)] transition-colors hover:text-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-ink)] ${
-          isSidebarCollapsed
-            ? 'border border-[var(--line-strong)] bg-[var(--g-surface)] hover:bg-[var(--g-surface-alt)]'
-            : 'hover:bg-[var(--g-hover)]'
-        }`}
-      >
-        <SidebarToggleIcon className="h-[18px] w-[18px]" />
-      </button>
 
       <Sidebar
         activeDestination={activeDestination}
@@ -1604,6 +1583,28 @@ export function Home({ onOpenOnboarding }: HomeProps) {
           </Suspense>
         )}
       </div>
+
+      {/* Render after Sidebar and header so app-no-drag overrides their app-drag regions in DOM order. */}
+      <button
+        type="button"
+        onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+        aria-label={isSidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+        aria-expanded={!isSidebarCollapsed}
+        title={isSidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'}
+        style={{
+          left: toggleX,
+          transition: isResizing
+            ? 'none'
+            : `left ${toggleTiming}, background-color 150ms, color 150ms`
+        }}
+        className={`app-no-drag group fixed top-[8px] z-30 inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-[var(--r-xs)] text-[var(--muted)] transition-colors hover:text-[var(--accent-ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-ink)] ${
+          isSidebarCollapsed
+            ? 'border border-[var(--line-strong)] bg-[var(--g-surface)] hover:bg-[var(--g-surface-alt)]'
+            : 'hover:bg-[var(--g-hover)]'
+        }`}
+      >
+        <SidebarToggleIcon className="h-[18px] w-[18px]" />
+      </button>
 
       {isCreateModalOpen && (
         <Suspense fallback={null}>
