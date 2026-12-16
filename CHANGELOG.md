@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Updated Electron launch status polling (`home.launcherStatus`, `Home.tsx`, and `bridge.ts`) to track Steam game executables and companion launchers via `steamAppId`, guard against duplicate per-bottle launch clicks, and extend launch timeouts to 240 seconds.
 
 ### Changed
+- Adopted GNU LGPL v2.1 or later DXMT (`v0.81`) in gaming runtime `v4.6.13-gaming.1` while keeping Gmac licensed under GNU GPL v3 or later:
+  - Updated bundled DXMT from `v0.80` (MIT) to `v0.81` (`LGPL-2.1-or-later`) in `Libraries.tar.gz` (`DistributionConfig.gamingRuntime`), shipping `LICENSE` and `COPYING.LIB` under `Libraries/DXMT/` and staging `LICENSE` and `COPYING.LIB` in `scripts/build-gmac-d3d12.sh` and `scripts/assemble-runtime.sh`.
+  - Updated `.github/workflows/RuntimeTrack.yml` (`DXMT_PINNED: v0.81`), `docs/DEPENDENCIES.md`, `README.md`, `AGENTS.md`, and `app/src/main/runtime.ts`.
 - Reduced runtime CPU, GPU compositor, wakeup, and battery overhead during gameplay without altering resolution, frame rate limits, or active launcher performance:
   - Paused live-status, launch-progress, and process-panel polling timers when the Gmac window is hidden or unfocused, and paused all descendant CSS animations under `html.window-inactive`.
   - Lowered `home.liveStatus` inspection to `.utility` QoS with `HostProcessInspector.defaultTTL` snapshot reuse, skipped UTF-8 decoding and `AsyncStream` output yields for detached Wine launches while keeping log capture and pipe draining active, and replaced the prewarm polling sleep loop with `DispatchSemaphore`.

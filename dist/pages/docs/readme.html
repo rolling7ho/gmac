@@ -134,7 +134,7 @@ cd gmac
 cd app &amp;&amp; npm install &amp;&amp; cd ..
 app/scripts/install-local.sh
 </code></pre></div>
-<p>The script compiles <code>GmacBridge</code> and <code>GmacCmd</code> in Release configuration, builds the Electron bundle, packages <code>/Applications/Gmac.app</code>, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (<code>Libraries.tar.gz</code>), which is approximately 460 MB compressed (458.79 MiB for <code>v4.6.12-gaming.1</code>).</p>
+<p>The script compiles <code>GmacBridge</code> and <code>GmacCmd</code> in Release configuration, builds the Electron bundle, packages <code>/Applications/Gmac.app</code>, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (<code>Libraries.tar.gz</code>), which is approximately 460 MB compressed (458.86 MiB for <code>v4.6.13-gaming.1</code>).</p>
 <h3 id="migrating-from-vodka-or-whisky">Migrating from Vodka or Whisky</h3>
 <ul>
 <li><strong>Earlier builds of this fork</strong> (<code>com.rolling7ho.Vodka</code> and <code>com.rolling7ho.Whisky</code>) migrate automatically the first time Gmac opens: PCs, the Wine runtime, logs, settings, and Dock shortcut bundles are moved and updated to <code>com.rolling7ho.Gmac</code>.</li>
@@ -161,7 +161,7 @@ rm -f  ~/Library/Preferences/com.rolling7ho.Gmac.plist
 <h2 id="contributing">Contributing</h2>
 <p>Bug reports and pull requests are welcome. Read <a href="contributing.html">CONTRIBUTING.md</a> for building, testing, and code style, and <a href="security.html">SECURITY.md</a> for private vulnerability reporting. Every change lands through a pull request targeting <code>main</code>; direct pushes to <code>main</code> are not accepted.</p>
 <h2 id="license-and-credits">License and credits</h2>
-<p>Gmac is free software under the <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/LICENSE">GNU GPL v3</a>. Wine is licensed under the LGPL. Apple D3DMetal is proprietary to Apple and is not included; Gmac installs it only from a user-supplied Game Porting Toolkit disk image.</p>
+<p>Gmac is free software under the <a href="https://raw.githubusercontent.com/rolling7ho/gmac/main/LICENSE">GNU GPL v3</a>. Wine, DXMT, and Winetricks are licensed under the GNU LGPL v2.1 or later. Apple D3DMetal is proprietary to Apple and is not included; Gmac installs it only from a user-supplied Game Porting Toolkit disk image.</p>
 <p>Gmac builds on the work of:</p>
 <ul>
 <li><a href="https://github.com/whisky-app/whisky">Whisky</a> by Isaac Marovitz and contributors</li>
@@ -323,7 +323,7 @@ cd app && npm install && cd ..
 app/scripts/install-local.sh
 ```
 
-The script compiles `GmacBridge` and `GmacCmd` in Release configuration, builds the Electron bundle, packages `/Applications/Gmac.app`, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.79 MiB for `v4.6.12-gaming.1`).
+The script compiles `GmacBridge` and `GmacCmd` in Release configuration, builds the Electron bundle, packages `/Applications/Gmac.app`, and signs it ad hoc for the local Mac. During first-run setup, Gmac downloads its Wine runtime (`Libraries.tar.gz`), which is approximately 460 MB compressed (458.86 MiB for `v4.6.13-gaming.1`).
 
 ### Migrating from Vodka or Whisky
 
@@ -361,7 +361,7 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## License and credits
 
-Gmac is free software under the [GNU GPL v3](LICENSE). Wine is licensed under the LGPL. Apple D3DMetal is proprietary to Apple and is not included; Gmac installs it only from a user-supplied Game Porting Toolkit disk image.
+Gmac is free software under the [GNU GPL v3](LICENSE). Wine, DXMT, and Winetricks are licensed under the GNU LGPL v2.1 or later. Apple D3DMetal is proprietary to Apple and is not included; Gmac installs it only from a user-supplied Game Porting Toolkit disk image.
 
 Gmac builds on the work of:
 

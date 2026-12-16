@@ -15,7 +15,7 @@ NEW_VERSION="${1:?usage: assemble-runtime.sh <new-version>, e.g. 3.1.0}"
 # ---- pinned inputs ----------------------------------------------------------
 BASE_TAG="v3.0.0"
 BASE_SHA256="9c3d2a7d9bb682ae8398d8bae458e3cb52bb9f5a3345fb0830a64d9b6a1025f8"
-DXMT_VERSION="0.80"
+DXMT_VERSION="0.81"
 DXMT_ARCHIVE_DIR="${DXMT_ARCHIVE_DIR:-$HOME/Projects/Gmac-runtime-archive/dxmt-v$DXMT_VERSION}"
 DXVK_VERSION="1.10.3"   # carried over unchanged from the base runtime
 REPO="frankea/Whisky"
@@ -61,7 +61,11 @@ echo "Workdir: $WORKDIR"
 ( cd "$DXMT_ARCHIVE_DIR" && shasum -a 256 -c SHA256SUMS --ignore-missing ) \
   || { echo "error: DXMT archive digest mismatch" >&2; exit 1; }
 mkdir -p "$WORKDIR/dxmt"
-tar -xzf "$DXMT_ARCHIVE_DIR/dxmt-v$DXMT_VERSION-builtin.tar.gz" -C "$WORKDIR/dxmt"
+if [ -f "$DXMT_ARCHIVE_DIR/dxmt-v$DXMT_VERSION.tar.gz" ]; then
+  tar -xzf "$DXMT_ARCHIVE_DIR/dxmt-v$DXMT_VERSION.tar.gz" -C "$WORKDIR/dxmt"
+else
+  tar -xzf "$DXMT_ARCHIVE_DIR/dxmt-v$DXMT_VERSION-builtin.tar.gz" -C "$WORKDIR/dxmt"
+fi
 DXMT_SRC="$WORKDIR/dxmt/v$DXMT_VERSION"
 [ -d "$DXMT_SRC/x86_64-windows" ] || { echo "error: unexpected DXMT payload layout" >&2; exit 1; }
 
@@ -106,7 +110,10 @@ cp "$LIB/DXMT/x64/winemetal.dll" "$LIB/Wine/lib/wine/x86_64-windows/winemetal.dl
 I386_BUILTIN="$LIB/Wine/lib/wine/i386-windows"
 [ -d "$I386_BUILTIN" ] && cp "$LIB/DXMT/x32/winemetal.dll" "$I386_BUILTIN/winemetal.dll"
 
-cp "$DXMT_ARCHIVE_DIR/LICENSE" "$LIB/DXMT/LICENSE"   # MIT: text must ship with the binaries
+cp "$DXMT_ARCHIVE_DIR/LICENSE" "$LIB/DXMT/LICENSE"   # LGPL-2.1-or-later: text must ship with the binaries
+if [ -f "$DXMT_ARCHIVE_DIR/COPYING.LIB" ]; then
+  cp "$DXMT_ARCHIVE_DIR/COPYING.LIB" "$LIB/DXMT/COPYING.LIB"
+fi
 xattr -rc "$LIB/DXMT" "$UNIXLIB/winemetal.so" \
   "$LIB/Wine/lib/wine/x86_64-windows/winemetal.dll" "$I386_BUILTIN/winemetal.dll" 2>/dev/null || true
 
